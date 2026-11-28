@@ -307,10 +307,11 @@ async function persistImportRecovery(services, b, selection) {
   let cancelled = false;
   for (;;) {
     const before = importRecoveryContext(selection, b),
+      proofGuard = recoveryProofGuard(services.recordIntegrity),
       staged = { ...services.draftBundle(), work: cancelled ? clone(editor.WORK) : importOnlyWork(editor.WORK, b.bundle.work) };
     if (!(await services.idbSet("drafts", staged)))
       throw new Error("Browser storage could not save the latest recovery work. Keep this tab open and download a workspace backup.");
-    if (before !== importRecoveryContext(selection, b)) {
+    if (before !== importRecoveryContext(selection, b) || !proofGuard.unchanged()) {
       // A cancelled restore must remove its staged import from storage too. An unrelated edit is rebased instead.
       cancelled ||= recoverySelectionChanged(selection, b) || services.hasSetupWork();
       continue;
@@ -347,10 +348,11 @@ async function restoreImportRecovery(services, b) {
 
 async function retainCurrentCaseWorkspace(services, selection, b) {
   for (;;) {
-    const before = importRecoveryContext(selection, b);
+    const before = importRecoveryContext(selection, b),
+      proofGuard = recoveryProofGuard(services.recordIntegrity);
     if (!(await persistCaseRecovery(services, clone(services.draftBundle()), clone(workspace.PENDING))))
       throw new Error("The latest work could not be saved. Keep this tab open and download a workspace backup.");
-    if (before === importRecoveryContext(selection, b))
+    if (before === importRecoveryContext(selection, b) && proofGuard.unchanged())
       throw new Error("Restore cancelled because the workspace changed. The newer work has been saved; select the backup again when ready.");
   }
 }

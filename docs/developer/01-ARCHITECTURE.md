@@ -357,3 +357,6 @@ Import recovery preserves later unrelated work through refreshed snapshots. Indi
 
 
 Folder-backed Open saved case and Browse enumerate through one private workspace-event continuation. Its latest-request token and originating view/rendered-content checks keep late directory results from replacing later dialogs or navigation. The local native picker stays synchronous; records and folder permissions remain with the existing file owners.
+
+
+Recovery refresh loops check the same retained-proof/revision context as domain data before accepting a device write. A proof change during import recovery or cancelled-case/workspace refresh causes another current snapshot, preserving the latest proof bytes without changing the live verification verdict or claiming successful storage after refusal.
