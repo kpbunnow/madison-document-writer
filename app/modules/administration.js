@@ -237,12 +237,18 @@ export function initAdministration(services) {
       services.toast("Connect the local helper and case folder first.");
       return;
     }
+    const context = services.navigation.utilityContext(),
+      dialog = document.getElementById("utility-dialog"),
+      content = dialog?.firstElementChild;
+    const current = () =>
+      services.navigation.utilityCurrent(context) && document.getElementById("utility-dialog") === dialog && dialog?.firstElementChild === content;
     try {
       const { letter } = await services.helperJSON("/administration/snow-letter");
+      if (!current()) return;
       services.A11Y.utility("Administrator snow-letter review", letterFormHTML(letter));
       document.getElementById("admin-snow-letter-form").onsubmit = (e) => saveLetter(services, letter, e);
     } catch (error) {
-      services.toast(error.message);
+      if (current()) services.toast(error.message);
     }
   }
   document.addEventListener("click", (e) => {

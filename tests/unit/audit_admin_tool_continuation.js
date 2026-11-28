@@ -32,6 +32,7 @@ const assert = require("node:assert/strict"),
   const quiet = () => {},
     messages = [];
   const services = {
+    navigation: { utilityContext: () => ({}), utilityCurrent: () => true },
     isLocked: () => false,
     toast: (m) => messages.push(m),
     render: quiet,
