@@ -102,11 +102,12 @@ function backupRestoreContext() {
 async function retainChangedWorkspace(services) {
   for (;;) {
     const before = backupRestoreContext(),
+      proofGuard = recoveryProofGuard(services.recordIntegrity),
       current = clone(services.draftBundle()),
       pending = clone(workspace.PENDING);
     if (!(await services.idbSet("drafts", current)) || !(await services.idbSet("pending", pending)))
       throw new Error("The latest work could not be saved. Keep this tab open and download a workspace backup.");
-    if (before === backupRestoreContext())
+    if (before === backupRestoreContext() && proofGuard.unchanged())
       throw new Error("Restore cancelled because the workspace changed. The newer work has been saved; select the backup again when ready.");
   }
 }
