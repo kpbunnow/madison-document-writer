@@ -451,6 +451,6 @@ if (process.argv[2] === "reports") {
     payload +
       "\n(" +
       writer.toString() +
-      ")().then(()=>{const r=spawnSync(process.execPath,[__filename,'reports'],{stdio:'inherit'});process.exit(r.status)}).catch(e=>{console.error(e);process.exit(1)});",
+      ")().then(()=>{const r=spawnSync(process.execPath,[__filename,'reports'],{stdio:'inherit'});if(r.error)console.error(r.error);if(r.signal)console.error('Reports checks terminated by '+r.signal);process.exit(r.status??1)}).catch(e=>{console.error(e);process.exit(1)});",
   );
 }
