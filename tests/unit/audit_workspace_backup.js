@@ -147,6 +147,8 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
       RECORD_ATTEMPTS: {},
       SAVE_CHECKPOINTS: {},
       seq: 99,
+      WORK_PATCH: null,
+      LOCAL_SAVE_CHAIN: null,
       PENDING: [],
       state: { screen: "tools", modal: "settings" },
     });
@@ -231,6 +233,13 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
   before = copy(s);
   const pending = api.restoreWorkspaceBackup(value);
   await tick();
+  // A new snapshot barrier is the only intentional coordination-state change while storage is held.
+  // Keep the complete state comparison and separately check its type and eventual release.
+  const patch = s.WORK_PATCH;
+  if (patch) {
+    assert.ok(patch instanceof Promise);
+    before.WORK_PATCH = patch;
+  }
   assert.deepEqual(s, before);
   releaseWrite();
   await tick();
@@ -238,6 +247,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
   assert.equal(calls.at(-1)[0], "integrity");
   releaseIntegrity();
   assert.equal(await pending, true);
+  assert.equal(s.WORK_PATCH, null, "the restore barrier releases after applying the workspace");
   assert.equal(s.seq, 99);
   assert.equal(s.CASES[0].id, "case");
   assert.equal(s.DOCS[0].id, "draft");

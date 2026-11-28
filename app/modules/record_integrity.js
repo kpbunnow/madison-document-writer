@@ -181,13 +181,58 @@ function integrityBannerHTML(R, s) {
     ". No automatic repair.</p></div>"
   );
 }
+// Recovery compares retained proof bytes too; domain state alone cannot reveal a newer integrity refusal.
+export function recoveryProofGuard(integrity, incoming = []) {
+  const read = () => integrity?.snapshot?.() || [],
+    current = read(),
+    before = canonicalJSON(current),
+    revision = integrity?.verificationRevision?.(),
+    expected = new Map(current.map((file) => [file.case?.number, file]));
+  for (const file of incoming) expected.set(file.case?.number, file);
+  const installed = canonicalJSON([...expected.values()]);
+  return {
+    unchanged: () => before === canonicalJSON(read()) && revision === integrity?.verificationRevision?.(),
+    installed: () =>
+      (!integrity?.snapshot || installed === canonicalJSON(read())) &&
+      (revision === undefined || integrity.verificationRevision() === revision + (incoming.length ? 1 : 0)),
+  };
+}
+
+async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance }) {
+  // Recovery installs the complete proof set only while its acknowledged workspace is still current.
+  // Do not reserve serials during verification: a newer shared check must retain priority.
+  const prepared = (values || []).map((file) => {
+    const key = canonicalJSON(file),
+      copy = JSON.parse(key),
+      number = copy.case?.number;
+    return { key, copy, number, serial: serials.get(number) };
+  });
+  for (const entry of prepared) {
+    const result = await verifyIntegrity(entry.copy);
+    entry.status = { ...result, anchored: false, label: result.label };
+  }
+  if (!stillCurrent() || prepared.some((entry) => serials.get(entry.number) !== entry.serial)) return false;
+  for (const entry of prepared) {
+    serials.set(entry.number, (serials.get(entry.number) || 0) + 1);
+    proofs.delete(entry.key);
+    proofs.set(entry.key, entry.status);
+    while (proofs.size > 128) proofs.delete(proofs.keys().next().value);
+    statuses.set(entry.number, entry.status);
+    records.set(entry.number, entry.copy);
+  }
+  if (prepared.length) advance();
+  return true;
+}
+
 export function initRecordIntegrity(R) {
   const store = R.store || R;
   const proofs = new Map(),
     statuses = new Map(),
     records = new Map(),
     serials = new Map();
+  let verificationRevision = 0;
   async function verify(file, helperStatus) {
+    verificationRevision++;
     const number = file.case?.number,
       serial = (serials.get(number) || 0) + 1;
     serials.set(number, serial);
@@ -208,6 +253,7 @@ export function initRecordIntegrity(R) {
       statuses.set(number, status);
       records.set(number, JSON.parse(canonicalJSON(file)));
     }
+    verificationRevision++;
     return status;
   }
   const status = (k) =>
@@ -218,8 +264,12 @@ export function initRecordIntegrity(R) {
       s = status(k);
     return integrityBannerHTML(R, s);
   }
-  async function restore(values) {
-    for (const f of values || []) await verify(f);
+  async function restore(values, stillCurrent) {
+    if (!stillCurrent) {
+      for (const f of values || []) await verify(f);
+      return;
+    }
+    return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance: () => verificationRevision++ });
   }
   async function refresh() {
     if (!store.HELPER?.ok || !store.CASEDIR?.helper) return;
@@ -249,5 +299,6 @@ export function initRecordIntegrity(R) {
     restore,
     refresh,
     snapshot: () => Array.from(records.values()),
+    verificationRevision: () => verificationRevision,
   };
 }

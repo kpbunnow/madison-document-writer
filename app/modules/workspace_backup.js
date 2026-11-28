@@ -3,11 +3,11 @@ import { editorState as editor } from "./editor_state.js";
 import { recordDay } from "../assets/shared.js";
 import { badIds, caseFileFault, ID_OK } from "./case_file_rules.js";
 import { project } from "./case_records.js";
-import { clone } from "./record_values.js";
+import { clone, stableJSON } from "./record_values.js";
 import { SCHEMA } from "./document_types.js";
 import { nowISO } from "./calendar.js";
 import { BUILD } from "./data/build_identity.js";
-import { canonicalJSON, verifyIntegrity } from "./record_integrity.js";
+import { canonicalJSON, verifyIntegrity, recoveryProofGuard } from "./record_integrity.js";
 
 function requireEmptyWorkspaceForBackup(services) {
   if (workspace.CASES.length || services.hasSetupWork() || Object.values(editor.WORK.recordForms || {}).some((x) => x.text || x.external))
@@ -84,6 +84,94 @@ function validateWorkspaceBackupRecords(b, value) {
   return ids;
 }
 
+function backupRestoreContext() {
+  return stableJSON([
+    workspace.CASES,
+    workspace.DOCS,
+    workspace.REINSP,
+    workspace.EVENTS,
+    workspace.PENDING,
+    workspace.SAVE_CHECKPOINTS,
+    workspace.seq,
+    editor.WORK,
+    editor.RECORD_ATTEMPTS,
+    editor.state,
+  ]);
+}
+
+async function retainChangedWorkspace(services) {
+  for (;;) {
+    const before = backupRestoreContext(),
+      current = clone(services.draftBundle()),
+      pending = clone(workspace.PENDING);
+    if (!(await services.idbSet("drafts", current)) || !(await services.idbSet("pending", pending)))
+      throw new Error("The latest work could not be saved. Keep this tab open and download a workspace backup.");
+    if (before === backupRestoreContext())
+      throw new Error("Restore cancelled because the workspace changed. The newer work has been saved; select the backup again when ready.");
+  }
+}
+
+function restoredWorkspaceBundle(services, b) {
+  return {
+    ...services.draftBundle(),
+    cases: workspace.CASES.concat(b.cases),
+    docs: workspace.DOCS.filter((d) => d.draft).concat(b.docs),
+    reinsp: workspace.REINSP.filter((r) => r.draft).concat(b.reinsp),
+    events: { ...workspace.EVENTS, ...b.events },
+    recordAttempts: { ...editor.RECORD_ATTEMPTS, ...(b.recordAttempts || {}) },
+    checkpoints: { ...workspace.SAVE_CHECKPOINTS, ...(b.checkpoints || {}) },
+    integrityRecords: b.integrityRecords || [],
+    seq: Math.max(workspace.seq, b.seq || 0),
+    work: clone(b.work || editor.WORK),
+  };
+}
+
+function installWorkspaceBackup(merged, value, ids) {
+  workspace.CASES = merged.cases;
+  workspace.EVENTS = merged.events;
+  workspace.DOCS = merged.docs;
+  workspace.REINSP = merged.reinsp;
+  editor.RECORD_ATTEMPTS = merged.recordAttempts;
+  workspace.SAVE_CHECKPOINTS = merged.checkpoints;
+  editor.WORK = merged.work;
+  editor.WORK.entry = editor.WORK.entry || {};
+  editor.WORK.recordForms = editor.WORK.recordForms || {};
+  editor.state.acc = editor.WORK.acc || null;
+  workspace.seq = merged.seq;
+  // Recoverable case snapshots remain in bundle.events even if queue storage fails.
+  workspace.PENDING = workspace.PENDING.concat((value.pending || []).filter((p) => ids.has(p.cid)));
+}
+
+async function restoreWorkspaceBackupOnce(services, value) {
+  if (!value || value.format !== "madison-workspace-backup" || ![1, 2].includes(value.version) || !value.bundle)
+    throw new Error("Choose a Madison workspace backup.");
+  const b = value.bundle;
+  requireEmptyWorkspaceForBackup(services);
+  if (!Array.isArray(b.cases) || !Array.isArray(b.docs) || !Array.isArray(b.reinsp) || !b.events || badIds(b))
+    throw new Error("The backup has invalid working records.");
+  const ids = validateWorkspaceBackupRecords(b, value);
+  const before = backupRestoreContext();
+  await requireRestorableIntegrity(b.integrityRecords);
+  requireEmptyWorkspaceForBackup(services);
+  if (before !== backupRestoreContext()) throw new Error("Restore cancelled because the workspace changed. Current work has been kept.");
+  const merged = restoredWorkspaceBundle(services, b),
+    proofGuard = recoveryProofGuard(services.recordIntegrity, merged.integrityRecords);
+  if (!(await services.idbSet("drafts", merged))) throw new Error("This device cannot save the restored workspace. Nothing has been changed.");
+  const stillCurrent = () => before === backupRestoreContext() && proofGuard.unchanged();
+  if (!stillCurrent()) await retainChangedWorkspace(services);
+  const restored = await services.recordIntegrity.restore(merged.integrityRecords, stillCurrent);
+  if (restored === false || before !== backupRestoreContext() || !proofGuard.installed()) await retainChangedWorkspace(services);
+  installWorkspaceBackup(merged, value, ids);
+  const view = stableJSON(editor.state);
+  await services.idbSet("pending", workspace.PENDING);
+  project();
+  if (view !== stableJSON(editor.state)) return true;
+  editor.state.screen = "cases";
+  editor.state.modal = null;
+  services.render();
+  return true;
+}
+
 // Whole-workspace backup coordination; the file picker and integrity/storage authority stay supplied.
 export function createWorkspaceBackup(services) {
   function downloadWorkspace() {
@@ -101,51 +189,28 @@ export function createWorkspaceBackup(services) {
   }
 
   async function restoreWorkspaceBackup(value) {
-    if (!value || value.format !== "madison-workspace-backup" || ![1, 2].includes(value.version) || !value.bundle)
-      throw new Error("Choose a Madison workspace backup.");
-    const b = value.bundle;
-    requireEmptyWorkspaceForBackup(services);
-    if (!Array.isArray(b.cases) || !Array.isArray(b.docs) || !Array.isArray(b.reinsp) || !b.events || badIds(b))
-      throw new Error("The backup has invalid working records.");
-    const ids = validateWorkspaceBackupRecords(b, value);
-    await requireRestorableIntegrity(b.integrityRecords);
-    requireEmptyWorkspaceForBackup(services);
-    const merged = {
-      ...services.draftBundle(),
-      cases: workspace.CASES.concat(b.cases),
-      docs: workspace.DOCS.filter((d) => d.draft).concat(b.docs),
-      reinsp: workspace.REINSP.filter((r) => r.draft).concat(b.reinsp),
-      events: { ...workspace.EVENTS, ...b.events },
-      recordAttempts: { ...editor.RECORD_ATTEMPTS, ...(b.recordAttempts || {}) },
-      checkpoints: { ...workspace.SAVE_CHECKPOINTS, ...(b.checkpoints || {}) },
-      integrityRecords: b.integrityRecords || [],
-      seq: Math.max(workspace.seq, b.seq || 0),
-      work: clone(b.work || editor.WORK),
-    };
-    if (!(await services.idbSet("drafts", merged))) throw new Error("This device cannot save the restored workspace. Nothing has been changed.");
-    await services.recordIntegrity.restore(merged.integrityRecords);
-    workspace.CASES = merged.cases;
-    workspace.EVENTS = merged.events;
-    workspace.DOCS = merged.docs;
-    workspace.REINSP = merged.reinsp;
-    editor.RECORD_ATTEMPTS = merged.recordAttempts;
-    workspace.SAVE_CHECKPOINTS = merged.checkpoints;
-    editor.WORK = merged.work;
-    editor.WORK.entry = editor.WORK.entry || {};
-    editor.WORK.recordForms = editor.WORK.recordForms || {};
-    editor.state.acc = editor.WORK.acc || null;
-    workspace.seq = merged.seq;
-    // Recoverable case snapshots remain in bundle.events even if queue storage fails.
-    workspace.PENDING = workspace.PENDING.concat((value.pending || []).filter((p) => ids.has(p.cid)));
-    await services.idbSet("pending", workspace.PENDING);
-    project();
-    editor.state.screen = "cases";
-    editor.state.modal = null;
-    services.render();
-    await services.saveDrafts();
-    await services.refreshArtifactLocations();
-    services.toast("Workspace restored. Unfinished work is ready to continue; nothing was issued by restoring it.");
-    return true;
+    if (editor.WORK_PATCH) throw new Error("Another workspace change is saving");
+    const previousPatch = editor.WORK_PATCH;
+    let unlock;
+    editor.WORK_PATCH = new Promise((resolve) => {
+      unlock = resolve;
+    });
+    let restored;
+    try {
+      const requested = backupRestoreContext();
+      await editor.LOCAL_SAVE_CHAIN;
+      if (requested !== backupRestoreContext()) throw new Error("Restore cancelled because the workspace changed. Current work has been kept.");
+      restored = await restoreWorkspaceBackupOnce(services, value);
+    } finally {
+      editor.WORK_PATCH = previousPatch;
+      unlock();
+    }
+    if (restored) {
+      await services.saveDrafts();
+      await services.refreshArtifactLocations();
+      services.toast("Workspace restored. Unfinished work is ready to continue; nothing was issued by restoring it.");
+    }
+    return restored;
   }
   return { downloadWorkspace, restoreWorkspaceBackup };
 }
