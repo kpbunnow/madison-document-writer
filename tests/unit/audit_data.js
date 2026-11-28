@@ -248,6 +248,7 @@ const assert = require("node:assert/strict"),
   );
 
   console.log("\n" + (issues.length ? issues.length + " DATA ISSUE(S)" : "no data issues"));
+  assert.deepEqual(issues, [], "catalog, inspector and seed-case integrity errors must fail the audit");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
