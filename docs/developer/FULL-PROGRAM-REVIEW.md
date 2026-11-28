@@ -284,3 +284,6 @@ Five new actual-owner cases cover ordinary proof updates, refreshed-write refusa
 
 
 Checkpoint-23 targeted checks passed: five new durability cases; all preceding 25 case/workspace and seven import continuations; unchanged retained-owner parities; safety-copy and retained/malformed integrity checks; ordered database/draft storage; 10,000 recovery-action comparisons (1,519 interrupted); 17 report-facts expressions; unchanged 167-module/670-reference boundaries and zero-new-JavaScript complexity ratchet; ESLint; production build; six repository checks and full formatting. Exact-head GitHub verification remains required.
+
+
+PR #598 passed complete exact-head Full run [46186693221](https://github.com/kpbunnow/madison-document-writer/actions/runs/46186693221), PR format, CodeQL and Windows recovery [46186693212](https://github.com/kpbunnow/madison-document-writer/actions/runs/46186693212) at `907fb0f181715a0534f870e20b77c3f9c28822f7`. Guarded normal merge `7a23c91a05a2c5cf6c855285b9b0e01dd0aa7d18` preserves its verified tree. PR #597's own main Full run [46186342523](https://github.com/kpbunnow/madison-document-writer/actions/runs/46186342523), Windows recovery and security all passed. The current proof-durability correction incorporates that new main and requires its own complete exact-head gate; post-merge main checks remain separate.
