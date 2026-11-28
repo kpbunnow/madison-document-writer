@@ -981,6 +981,7 @@
     "tests/unit/audit_import_plan_rules.js",
     "tests/unit/audit_import_r13.js",
     "tests/unit/audit_import_r13.py",
+    "tests/unit/audit_import_recovery_continuation.js",
     "tests/unit/audit_import_report_rules.js",
     "tests/unit/audit_import_service.js",
     "tests/unit/audit_imports_state.js",
