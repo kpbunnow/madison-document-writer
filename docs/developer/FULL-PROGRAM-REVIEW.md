@@ -50,6 +50,7 @@ A resumable file/hash/range ledger is retained in the execution workspace at `/w
 | FULL-031 | P3 | The citation-resolution comparison reads the frozen ordinance resolver but does not install it in the retained owner. Both sides use the maintained resolver, so making every ordinance unresolved still passes. | Include the retained ordinance function in the existing splice. All original scenarios and assertions pass; the same in-memory mutation now fails instead of comparing the faulty function with itself. |
 
 | FULL-032 | P2 | A slow administrator snow-letter read opens its review after the inspector navigates, cancels or opens another utility, replacing later work. Reordered reads can also show older seasonal content. | Bind opening to the existing navigation request context and originating utility content. A real-owner deferred-read regression preserves later work, newer requests and cancellation; current refusals still report. No seasonal content or administrator authorization changes. |
+| FULL-033 | P3 | The catalog/inspector data audit collects explicit integrity errors but never fails for them. A duplicate inspector ID and missing inspector reference print as two data issues while exiting successfully, allowing a false passing result. | Assert the collected error list is empty after retaining every diagnostic. An in-memory generated-data mutation passes before correction and fails afterward; ordinary data still passes. No production data, catalog policy or expected hashes change. |
 
 ## Checkpoint 1: helper transport and integrity
 
@@ -194,3 +195,9 @@ FULL-032 failed before the correction: the actual administrator owner opened a r
 Remaining test, fixture and input/documentation ranges stay pending. The whole-program review is still in progress, including the previously identified unconfirmed recovery concurrency window.
 
 Targeted checks passed: eight new opening continuations, 1,500 seasonal-form comparisons, 3,520 administrator-override comparisons, administrator draft/save continuations, six independent Writer owners, feature boundaries, all 58 event registrations, 400 Tools renderings, 364 saved-work focus cases, 17 report-facts expressions, module/service boundaries, unchanged complexity ratchet, production build, six repository checks and complete formatting. Two initial commands used nonexistent navigation/registration suite names; no tests ran under those names. The actual Writer-services and singular event-registration suites were then located and passed. Exact-head GitHub verification is still required.
+
+## Checkpoint 17: data-audit failure reporting
+
+FULL-033 is a verification failure, not a claim that current production inspector data is damaged. An external esbuild preload changes only in-memory generated inspector IDs. The maintained audit reports both the duplicate ID and its missing seed-case reference but originally exits zero. With the added empty-error-list assertion, ordinary data passes and the identical mutation exits one with both original diagnostics and the assertion. No production/generated/frozen data file is edited; all earlier audit diagnostics remain.
+
+Targeted report facts (17 expressions), six repository checks and complete formatting pass. PR #592 separately delivers FULL-032 and still requires its exact-head gate before merge. The data-audit correction will require its own complete exact-head gate. Remaining review ranges are still pending.
