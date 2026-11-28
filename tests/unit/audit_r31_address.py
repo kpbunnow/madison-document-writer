@@ -23,6 +23,22 @@ class AddressTests(unittest.TestCase):
         self.assertTrue(keys[0])
         self.assertEqual(len(set(keys)), 1)
 
+    def test_standard_suffixes_remain_standard_when_parsed_again(self):
+        # MDW is the standard singular Meadow abbreviation; MDWS is plural Meadows.
+        # Publication 28 also lists MDW as a plural alias, so standard spellings must win.
+        for suffix, canonical in [("MEADOW", "MDW"), ("MDW", "MDW"), ("MEADOWS", "MDWS"), ("MDWS", "MDWS")]:
+            raw = "100 TEST " + suffix + ", MADISON WI 53703"
+            with self.subTest(suffix=suffix):
+                first = parser.parse_address(raw)
+                self.assertEqual(first["raw"], raw)
+                self.assertEqual(first["standardized"], ["100 TEST " + canonical, "MADISON, WI 53703"])
+                second = parser.parse_address(", ".join(first["standardized"]))
+                self.assertEqual(second["standardized"], first["standardized"])
+                self.assertEqual(second["ownerKey"], first["ownerKey"])
+        for alias, canonical in parser.SUFFIX.items():
+            with self.subTest(alias=alias):
+                self.assertEqual(parser.SUFFIX.get(canonical, canonical), canonical, "normalization output must be stable")
+
     def test_corpus(self):
         answers = []
         for row in json.loads(Path("tests/fixtures/address_corpus.json").read_text()):
