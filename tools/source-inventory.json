@@ -1307,6 +1307,7 @@
     "tests/unit/audit_workspace_dispatch.js",
     "tests/unit/audit_workspace_document_reads.js",
     "tests/unit/audit_workspace_documents.js",
+    "tests/unit/audit_workspace_folder_continuation.js",
     "tests/unit/audit_workspace_html.js",
     "tests/unit/audit_workspace_jump.js",
     "tests/unit/audit_workspace_open_cases.js",
