@@ -347,3 +347,10 @@ Individual-case recovery now restores retained proof records through the existin
 Court scheduling imports the pure `citationNumberKey` from `record_values.js` to reserve citation numbers under the same identity rule as publication. Its dependency allowlist includes that leaf module; it introduces no service, UI or startup dependency. Existing architectural assertions and acyclic boundaries remain enforced.
 
 Catalog device initialization reads the two existing optional storage keys through `catalog_state.catalogDeviceState` and a supplied read callback. A damaged review history stays unverified as a whole, avoiding a partial approval/retirement baseline; unsent review forms load independently and original browser data is not rewritten. Shared `server.catalog_events` checks the same consumed event field shapes and finite JSON before returning history or allowing an append. This does not authenticate operator review names or replace locked publication checks.
+
+
+## Recovery continuation guards (whole-program review)
+
+Import recovery preserves later unrelated work through refreshed snapshots. Individual-case and whole-workspace restores cancel if the current workspace/view changes after staging and durably refresh current work before returning, warning explicitly if that refresh fails. They use the existing WORK_PATCH/LOCAL_SAVE_CHAIN snapshot barrier; older saves finish first and newer autosave snapshots wait. Ordinary pending-queue and retained-format behavior remains.
+
+`recordIntegrity.restore(records, stillCurrent)` adds an optional guarded batch mode for those restores: verify retained proofs without changing live maps, then synchronously install only if context and per-case serials still match. A newer shared check wins. Callers without the predicate retain their existing sequential restore contract. Invalid retained evidence stays read-only. These guards do not claim atomicity across browser storage and helper files or promise successful recovery from a refused device write. See FULL-PROGRAM-REVIEW.md, FULL-037/FULL-038, for reproductions and limits.

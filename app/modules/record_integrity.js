@@ -181,6 +181,31 @@ function integrityBannerHTML(R, s) {
     ". No automatic repair.</p></div>"
   );
 }
+async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials }) {
+  // Recovery installs the complete proof set only while its acknowledged workspace is still current.
+  // Do not reserve serials during verification: a newer shared check must retain priority.
+  const prepared = (values || []).map((file) => {
+    const key = canonicalJSON(file),
+      copy = JSON.parse(key),
+      number = copy.case?.number;
+    return { key, copy, number, serial: serials.get(number) };
+  });
+  for (const entry of prepared) {
+    const result = await verifyIntegrity(entry.copy);
+    entry.status = { ...result, anchored: false, label: result.label };
+  }
+  if (!stillCurrent() || prepared.some((entry) => serials.get(entry.number) !== entry.serial)) return false;
+  for (const entry of prepared) {
+    serials.set(entry.number, (serials.get(entry.number) || 0) + 1);
+    proofs.delete(entry.key);
+    proofs.set(entry.key, entry.status);
+    while (proofs.size > 128) proofs.delete(proofs.keys().next().value);
+    statuses.set(entry.number, entry.status);
+    records.set(entry.number, entry.copy);
+  }
+  return true;
+}
+
 export function initRecordIntegrity(R) {
   const store = R.store || R;
   const proofs = new Map(),
@@ -218,8 +243,12 @@ export function initRecordIntegrity(R) {
       s = status(k);
     return integrityBannerHTML(R, s);
   }
-  async function restore(values) {
-    for (const f of values || []) await verify(f);
+  async function restore(values, stillCurrent) {
+    if (!stillCurrent) {
+      for (const f of values || []) await verify(f);
+      return;
+    }
+    return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials });
   }
   async function refresh() {
     if (!store.HELPER?.ok || !store.CASEDIR?.helper) return;

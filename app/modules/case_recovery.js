@@ -169,12 +169,6 @@ function applyRecoveredCase(staged, pending) {
   workspace.seq = staged.seq;
 }
 
-async function applyConfirmedRecovery(services, staged, pending, b) {
-  // Invalid verdicts remain restorable as read-only evidence; no proof changes before durable acknowledgment.
-  if (b.bundle.integrityRecords?.length) await services.recordIntegrity.restore(b.bundle.integrityRecords);
-  applyRecoveredCase(staged, pending);
-}
-
 async function scopedListRecovery(services) {
   const token = ++recovery.RECOVERY_SELECT_SEQ;
   recovery.RECOVERY.loading = true;
@@ -267,9 +261,17 @@ async function confirmRecoveryReplacement(services, b, k, local, selection) {
   const same = recoveryWorkMatches(b, k);
   if (!same) {
     const copy = services.recoverySnapshot(k.id, services.recoveryCaseKey(k.id));
+    const before = importRecoveryContext(selection, b);
     copy.preReplacement = true;
     await services.helperJSON("/draft-backups/write", { workspace: services.RECOVERY_WORKSPACE, case: copy.case, backup: copy });
     if (recoverySelectionChanged(selection, b)) return false;
+    requireCompatibleLocalHistory(
+      b,
+      k,
+      workspace.CASES.find((c) => c.id === k.id || c.number === k.number),
+    );
+    if (before !== importRecoveryContext(selection, b))
+      throw new Error("Local work changed while its safety copy was saving. Select the backup again.");
     if (
       !services.confirm(
         "Local work differs (" +
@@ -343,6 +345,60 @@ async function restoreImportRecovery(services, b) {
   }
 }
 
+async function retainCurrentCaseWorkspace(services, selection, b) {
+  for (;;) {
+    const before = importRecoveryContext(selection, b);
+    if (!(await persistCaseRecovery(services, clone(services.draftBundle()), clone(workspace.PENDING))))
+      throw new Error("The latest work could not be saved. Keep this tab open and download a workspace backup.");
+    if (before === importRecoveryContext(selection, b))
+      throw new Error("Restore cancelled because the workspace changed. The newer work has been saved; select the backup again when ready.");
+  }
+}
+
+async function restoreCaseRecovery(services, b, k, selection) {
+  if (editor.WORK_PATCH) throw new Error("Another workspace change is saving");
+  const previousPatch = editor.WORK_PATCH;
+  let unlock;
+  editor.WORK_PATCH = new Promise((resolve) => {
+    unlock = resolve;
+  });
+  try {
+    await editor.LOCAL_SAVE_CHAIN;
+    if (recoverySelectionChanged(selection, b)) return;
+    const current = workspace.CASES.find((c) => c.id === k.id || c.number === k.number);
+    requireCompatibleLocalHistory(b, k, current);
+    const local = current && services.caseUnsaved(current);
+    if (current && !(await confirmRecoveryReplacement(services, b, k, local, selection))) return;
+    // A pending save can confirm new history while the replacement safety copy is written.
+    requireCompatibleLocalHistory(
+      b,
+      k,
+      workspace.CASES.find((c) => c.id === k.id || c.number === k.number),
+    );
+    const staged = stageRecoveredCase(services, b, k);
+    const pending = workspace.PENDING.filter((p) => p.cid !== k.id).concat(clone(b.pending));
+    const before = importRecoveryContext(selection, b);
+    if (!(await persistCaseRecovery(services, staged, pending)))
+      throw new Error("Browser storage could not commit the recovery; previous work was retained.");
+    const stillCurrent = () => before === importRecoveryContext(selection, b);
+    if (!stillCurrent()) await retainCurrentCaseWorkspace(services, selection, b);
+    // Proof restoration is all-or-nothing and cannot supersede a newer shared verification.
+    const restored = b.bundle.integrityRecords?.length ? await services.recordIntegrity.restore(b.bundle.integrityRecords, stillCurrent) : true;
+    if (restored === false || !stillCurrent()) await retainCurrentCaseWorkspace(services, selection, b);
+    applyRecoveredCase(staged, pending);
+    services.clearWalk();
+    project();
+    editor.state.modal = null;
+    editor.state.screen = "cases";
+    services.render();
+    await services.refreshArtifactLocations();
+    services.toast("Recovered " + k.number + " as unfinished work. No document was issued.");
+  } finally {
+    editor.WORK_PATCH = previousPatch;
+    unlock();
+  }
+}
+
 export function createCaseRecovery(services) {
   async function selectRecovery(row) {
     const token = ++recovery.RECOVERY_SELECT_SEQ;
@@ -384,28 +440,7 @@ export function createCaseRecovery(services) {
       const k = b.bundle.cases[0];
       // Awaited inside the try, so a refusal still reaches the catch below.
       if (!k) return await restoreImportRecovery(services, b);
-      const current = workspace.CASES.find((c) => c.id === k.id || c.number === k.number);
-      requireCompatibleLocalHistory(b, k, current);
-      const local = current && services.caseUnsaved(current);
-      if (current && !(await confirmRecoveryReplacement(services, b, k, local, selection))) return;
-      // A pending save can confirm new history while the replacement safety copy is written.
-      requireCompatibleLocalHistory(
-        b,
-        k,
-        workspace.CASES.find((c) => c.id === k.id || c.number === k.number),
-      );
-      const staged = stageRecoveredCase(services, b, k);
-      const pending = workspace.PENDING.filter((p) => p.cid !== k.id).concat(clone(b.pending));
-      if (!(await persistCaseRecovery(services, staged, pending)))
-        throw new Error("Browser storage could not commit the recovery; previous work was retained.");
-      await applyConfirmedRecovery(services, staged, pending, b);
-      services.clearWalk();
-      project();
-      editor.state.modal = null;
-      editor.state.screen = "cases";
-      services.render();
-      await services.refreshArtifactLocations();
-      services.toast("Recovered " + k.number + " as unfinished work. No document was issued.");
+      await restoreCaseRecovery(services, b, k, selection);
     } catch (e) {
       services.toast("Recovery kept the current workspace: " + e.message);
     }
