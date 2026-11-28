@@ -21,6 +21,7 @@ globalThis.__TEST_BUILD__ = false;
     "history",
     "proof-note",
     "proof-newer",
+    "write-status",
     "write-newer",
     "write-newer-legacy",
     "failed-refresh",
@@ -86,6 +87,7 @@ globalThis.__TEST_BUILD__ = false;
       return digest.apply(this, args);
     };
     try {
+      if (change === "write-status") assert.equal((await integrity.verify(structuredClone(original))).valid, true);
       const storage = {
         IDB_OK: false,
         idbGet: async (key) => disk[key],
@@ -150,6 +152,9 @@ globalThis.__TEST_BUILD__ = false;
       }
       await tick();
       assert.equal(writes.length, 1, "queued autosave snapshots wait for recovery");
+      if (change === "write-status") {
+        assert.equal((await integrity.verify(structuredClone(original), { valid: false, label: "Synthetic later anchor refusal" })).valid, false);
+      }
       if (change.startsWith("write-newer")) {
         const newer = structuredClone(original);
         newer.case.owner = "Synthetic later rewrite";
@@ -187,7 +192,10 @@ globalThis.__TEST_BUILD__ = false;
       assert.deepEqual(disk.drafts.cases, s.CASES);
       assert.deepEqual(disk.drafts.events[original.case.id] || [], s.EVENTS[original.case.id] || []);
       assert.deepEqual(disk.pending, s.PENDING);
-      if (change === "proof-newer" || change.startsWith("write-newer")) {
+      if (change === "write-status") {
+        assert.equal(integrity.status(original.case).valid, false, "same proof bytes cannot hide a newer helper refusal");
+        assert.deepEqual(disk.drafts.integrityRecords, [original]);
+      } else if (change === "proof-newer" || change.startsWith("write-newer")) {
         assert.equal(integrity.status(original.case).valid, false);
         assert.equal(disk.drafts.integrityRecords[0].case.owner, "Synthetic later rewrite");
       } else assert.deepEqual(integrity.snapshot(), [], "stale recovery cannot install its proof");
@@ -201,7 +209,7 @@ globalThis.__TEST_BUILD__ = false;
       crypto.subtle.digest = digest;
     }
   }
-  console.log("PASS eleven individual recovery continuations with current notes/history/navigation, proof priority and prior/queued saves");
+  console.log("PASS twelve individual recovery continuations with current notes/history/navigation, proof priority and prior/queued saves");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

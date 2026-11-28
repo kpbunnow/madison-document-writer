@@ -21,6 +21,7 @@ globalThis.__TEST_BUILD__ = false;
     "cancel",
     "proof-lookup",
     "proof-newer",
+    "write-status",
     "write-newer",
     "write-newer-legacy",
     "failed-refresh",
@@ -66,6 +67,7 @@ globalThis.__TEST_BUILD__ = false;
       return digest.apply(this, args);
     };
     try {
+      if (change === "write-status") assert.equal((await integrity.verify(structuredClone(original))).valid, true);
       const storage = {
         async idbSet(key, value) {
           const snapshot = structuredClone(value);
@@ -145,6 +147,9 @@ globalThis.__TEST_BUILD__ = false;
       if (change === "cancel") Object.assign(s.state, { screen: "import", modal: null });
       await tick();
       assert.equal(writes.length, 1, "queued autosaves do not write an older snapshot over recovery");
+      if (change === "write-status") {
+        assert.equal((await integrity.verify(structuredClone(original), { valid: false, label: "Synthetic later anchor refusal" })).valid, false);
+      }
       if (change.startsWith("write-newer")) {
         const newer = structuredClone(original);
         newer.case.owner = "Synthetic later rewrite";
@@ -188,7 +193,10 @@ globalThis.__TEST_BUILD__ = false;
       assert.deepEqual(disk.drafts.work, s.WORK, "cancellation saves the latest work, not the staged backup");
       assert.deepEqual(disk.drafts.cases, s.CASES);
       assert.deepEqual(disk.pending, s.PENDING);
-      if (change === "proof-newer" || change.startsWith("write-newer")) {
+      if (change === "write-status") {
+        assert.equal(integrity.status(original.case).valid, false, "same proof bytes cannot hide a newer helper refusal");
+        assert.deepEqual(disk.drafts.integrityRecords, [original]);
+      } else if (change === "proof-newer" || change.startsWith("write-newer")) {
         assert.equal(integrity.status(original.case).valid, false, "a later integrity refusal wins over the older recovery proof");
         assert.equal(disk.drafts.integrityRecords[0].case.owner, "Synthetic later rewrite");
       } else assert.deepEqual(integrity.snapshot(), [], "cancelled recovery installs no proofs");
@@ -197,7 +205,7 @@ globalThis.__TEST_BUILD__ = false;
       crypto.subtle.digest = digest;
     }
   }
-  console.log("PASS twelve workspace backup continuations with actual draft/proof owners, cancellation persistence and prior/queued saves");
+  console.log("PASS thirteen workspace backup continuations with actual draft/proof owners, cancellation persistence and prior/queued saves");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

@@ -186,16 +186,19 @@ export function recoveryProofGuard(integrity, incoming = []) {
   const read = () => integrity?.snapshot?.() || [],
     current = read(),
     before = canonicalJSON(current),
+    revision = integrity?.verificationRevision?.(),
     expected = new Map(current.map((file) => [file.case?.number, file]));
   for (const file of incoming) expected.set(file.case?.number, file);
   const installed = canonicalJSON([...expected.values()]);
   return {
-    unchanged: () => before === canonicalJSON(read()),
-    installed: () => !integrity?.snapshot || installed === canonicalJSON(read()),
+    unchanged: () => before === canonicalJSON(read()) && revision === integrity?.verificationRevision?.(),
+    installed: () =>
+      (!integrity?.snapshot || installed === canonicalJSON(read())) &&
+      (revision === undefined || integrity.verificationRevision() === revision + (incoming.length ? 1 : 0)),
   };
 }
 
-async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials }) {
+async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance }) {
   // Recovery installs the complete proof set only while its acknowledged workspace is still current.
   // Do not reserve serials during verification: a newer shared check must retain priority.
   const prepared = (values || []).map((file) => {
@@ -217,6 +220,7 @@ async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, 
     statuses.set(entry.number, entry.status);
     records.set(entry.number, entry.copy);
   }
+  if (prepared.length) advance();
   return true;
 }
 
@@ -226,7 +230,9 @@ export function initRecordIntegrity(R) {
     statuses = new Map(),
     records = new Map(),
     serials = new Map();
+  let verificationRevision = 0;
   async function verify(file, helperStatus) {
+    verificationRevision++;
     const number = file.case?.number,
       serial = (serials.get(number) || 0) + 1;
     serials.set(number, serial);
@@ -247,6 +253,7 @@ export function initRecordIntegrity(R) {
       statuses.set(number, status);
       records.set(number, JSON.parse(canonicalJSON(file)));
     }
+    verificationRevision++;
     return status;
   }
   const status = (k) =>
@@ -262,7 +269,7 @@ export function initRecordIntegrity(R) {
       for (const f of values || []) await verify(f);
       return;
     }
-    return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials });
+    return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance: () => verificationRevision++ });
   }
   async function refresh() {
     if (!store.HELPER?.ok || !store.CASEDIR?.helper) return;
@@ -292,5 +299,6 @@ export function initRecordIntegrity(R) {
     restore,
     refresh,
     snapshot: () => Array.from(records.values()),
+    verificationRevision: () => verificationRevision,
   };
 }
