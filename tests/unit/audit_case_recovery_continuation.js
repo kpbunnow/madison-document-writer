@@ -14,7 +14,19 @@ globalThis.__TEST_BUILD__ = false;
   );
   const original = JSON.parse(fs.readFileSync("tests/fixtures/reference/integrity-case.json", "utf8")),
     tick = () => new Promise(setImmediate);
-  for (const change of ["none", "note", "cancel", "history", "proof-note", "proof-newer", "failed-refresh", "queued-save", "prior-save"]) {
+  for (const change of [
+    "none",
+    "note",
+    "cancel",
+    "history",
+    "proof-note",
+    "proof-newer",
+    "write-newer",
+    "write-newer-legacy",
+    "failed-refresh",
+    "queued-save",
+    "prior-save",
+  ]) {
     const b = {
         format: "madison-draft-recovery",
         version: 1,
@@ -52,6 +64,7 @@ globalThis.__TEST_BUILD__ = false;
       WRITER_ACCESS: true,
       WORKSPACE_RESTORED: true,
     });
+    if (change === "write-newer-legacy") delete b.bundle.integrityRecords;
     const integrity = initRecordIntegrity({ store: s, kase: (id) => s.CASES.find((k) => k.id === id) }),
       disk = {},
       writes = [],
@@ -137,6 +150,11 @@ globalThis.__TEST_BUILD__ = false;
       }
       await tick();
       assert.equal(writes.length, 1, "queued autosave snapshots wait for recovery");
+      if (change.startsWith("write-newer")) {
+        const newer = structuredClone(original);
+        newer.case.owner = "Synthetic later rewrite";
+        assert.equal((await integrity.verify(newer)).valid, false);
+      }
       releaseWrite();
       if (change.startsWith("proof-")) {
         while (!releaseProof) await tick();
@@ -169,7 +187,7 @@ globalThis.__TEST_BUILD__ = false;
       assert.deepEqual(disk.drafts.cases, s.CASES);
       assert.deepEqual(disk.drafts.events[original.case.id] || [], s.EVENTS[original.case.id] || []);
       assert.deepEqual(disk.pending, s.PENDING);
-      if (change === "proof-newer") {
+      if (change === "proof-newer" || change.startsWith("write-newer")) {
         assert.equal(integrity.status(original.case).valid, false);
         assert.equal(disk.drafts.integrityRecords[0].case.owner, "Synthetic later rewrite");
       } else assert.deepEqual(integrity.snapshot(), [], "stale recovery cannot install its proof");
@@ -183,7 +201,7 @@ globalThis.__TEST_BUILD__ = false;
       crypto.subtle.digest = digest;
     }
   }
-  console.log("PASS nine individual recovery continuations with current notes/history/navigation, proof priority and prior/queued saves");
+  console.log("PASS eleven individual recovery continuations with current notes/history/navigation, proof priority and prior/queued saves");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

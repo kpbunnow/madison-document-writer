@@ -181,6 +181,20 @@ function integrityBannerHTML(R, s) {
     ". No automatic repair.</p></div>"
   );
 }
+// Recovery compares retained proof bytes too; domain state alone cannot reveal a newer integrity refusal.
+export function recoveryProofGuard(integrity, incoming = []) {
+  const read = () => integrity?.snapshot?.() || [],
+    current = read(),
+    before = canonicalJSON(current),
+    expected = new Map(current.map((file) => [file.case?.number, file]));
+  for (const file of incoming) expected.set(file.case?.number, file);
+  const installed = canonicalJSON([...expected.values()]);
+  return {
+    unchanged: () => before === canonicalJSON(read()),
+    installed: () => !integrity?.snapshot || installed === canonicalJSON(read()),
+  };
+}
+
 async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials }) {
   // Recovery installs the complete proof set only while its acknowledged workspace is still current.
   // Do not reserve serials during verification: a newer shared check must retain priority.

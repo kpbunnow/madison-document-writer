@@ -7,7 +7,7 @@ import { clone, stableJSON } from "./record_values.js";
 import { SCHEMA } from "./document_types.js";
 import { nowISO } from "./calendar.js";
 import { BUILD } from "./data/build_identity.js";
-import { canonicalJSON, verifyIntegrity } from "./record_integrity.js";
+import { canonicalJSON, verifyIntegrity, recoveryProofGuard } from "./record_integrity.js";
 
 function requireEmptyWorkspaceForBackup(services) {
   if (workspace.CASES.length || services.hasSetupWork() || Object.values(editor.WORK.recordForms || {}).some((x) => x.text || x.external))
@@ -126,24 +126,7 @@ function restoredWorkspaceBundle(services, b) {
   };
 }
 
-async function restoreWorkspaceBackupOnce(services, value) {
-  if (!value || value.format !== "madison-workspace-backup" || ![1, 2].includes(value.version) || !value.bundle)
-    throw new Error("Choose a Madison workspace backup.");
-  const b = value.bundle;
-  requireEmptyWorkspaceForBackup(services);
-  if (!Array.isArray(b.cases) || !Array.isArray(b.docs) || !Array.isArray(b.reinsp) || !b.events || badIds(b))
-    throw new Error("The backup has invalid working records.");
-  const ids = validateWorkspaceBackupRecords(b, value);
-  const before = backupRestoreContext();
-  await requireRestorableIntegrity(b.integrityRecords);
-  requireEmptyWorkspaceForBackup(services);
-  if (before !== backupRestoreContext()) throw new Error("Restore cancelled because the workspace changed. Current work has been kept.");
-  const merged = restoredWorkspaceBundle(services, b);
-  if (!(await services.idbSet("drafts", merged))) throw new Error("This device cannot save the restored workspace. Nothing has been changed.");
-  const stillCurrent = () => before === backupRestoreContext();
-  if (!stillCurrent()) await retainChangedWorkspace(services);
-  const restored = await services.recordIntegrity.restore(merged.integrityRecords, stillCurrent);
-  if (restored === false || !stillCurrent()) await retainChangedWorkspace(services);
+function installWorkspaceBackup(merged, value, ids) {
   workspace.CASES = merged.cases;
   workspace.EVENTS = merged.events;
   workspace.DOCS = merged.docs;
@@ -157,6 +140,28 @@ async function restoreWorkspaceBackupOnce(services, value) {
   workspace.seq = merged.seq;
   // Recoverable case snapshots remain in bundle.events even if queue storage fails.
   workspace.PENDING = workspace.PENDING.concat((value.pending || []).filter((p) => ids.has(p.cid)));
+}
+
+async function restoreWorkspaceBackupOnce(services, value) {
+  if (!value || value.format !== "madison-workspace-backup" || ![1, 2].includes(value.version) || !value.bundle)
+    throw new Error("Choose a Madison workspace backup.");
+  const b = value.bundle;
+  requireEmptyWorkspaceForBackup(services);
+  if (!Array.isArray(b.cases) || !Array.isArray(b.docs) || !Array.isArray(b.reinsp) || !b.events || badIds(b))
+    throw new Error("The backup has invalid working records.");
+  const ids = validateWorkspaceBackupRecords(b, value);
+  const before = backupRestoreContext();
+  await requireRestorableIntegrity(b.integrityRecords);
+  requireEmptyWorkspaceForBackup(services);
+  if (before !== backupRestoreContext()) throw new Error("Restore cancelled because the workspace changed. Current work has been kept.");
+  const merged = restoredWorkspaceBundle(services, b),
+    proofGuard = recoveryProofGuard(services.recordIntegrity, merged.integrityRecords);
+  if (!(await services.idbSet("drafts", merged))) throw new Error("This device cannot save the restored workspace. Nothing has been changed.");
+  const stillCurrent = () => before === backupRestoreContext() && proofGuard.unchanged();
+  if (!stillCurrent()) await retainChangedWorkspace(services);
+  const restored = await services.recordIntegrity.restore(merged.integrityRecords, stillCurrent);
+  if (restored === false || before !== backupRestoreContext() || !proofGuard.installed()) await retainChangedWorkspace(services);
+  installWorkspaceBackup(merged, value, ids);
   const view = stableJSON(editor.state);
   await services.idbSet("pending", workspace.PENDING);
   project();

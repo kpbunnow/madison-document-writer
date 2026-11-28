@@ -6,7 +6,7 @@ import { SCHEMA } from "./document_types.js";
 import { stableJSON, clone } from "./record_values.js";
 import { doc, eventsFor } from "./writer_queries.js";
 import { project } from "./case_records.js";
-import { canonicalJSON } from "./record_integrity.js";
+import { canonicalJSON, recoveryProofGuard } from "./record_integrity.js";
 
 /* The fields an import-only recovery owns: the case-number lookup entry and the retained import review. Everything else
    in the working context belongs to cases already in the workspace. */
@@ -377,14 +377,16 @@ async function restoreCaseRecovery(services, b, k, selection) {
     );
     const staged = stageRecoveredCase(services, b, k);
     const pending = workspace.PENDING.filter((p) => p.cid !== k.id).concat(clone(b.pending));
-    const before = importRecoveryContext(selection, b);
+    const before = importRecoveryContext(selection, b),
+      proofGuard = recoveryProofGuard(services.recordIntegrity, b.bundle.integrityRecords);
     if (!(await persistCaseRecovery(services, staged, pending)))
       throw new Error("Browser storage could not commit the recovery; previous work was retained.");
-    const stillCurrent = () => before === importRecoveryContext(selection, b);
+    const stillCurrent = () => before === importRecoveryContext(selection, b) && proofGuard.unchanged();
     if (!stillCurrent()) await retainCurrentCaseWorkspace(services, selection, b);
     // Proof restoration is all-or-nothing and cannot supersede a newer shared verification.
     const restored = b.bundle.integrityRecords?.length ? await services.recordIntegrity.restore(b.bundle.integrityRecords, stillCurrent) : true;
-    if (restored === false || !stillCurrent()) await retainCurrentCaseWorkspace(services, selection, b);
+    if (restored === false || before !== importRecoveryContext(selection, b) || !proofGuard.installed())
+      await retainCurrentCaseWorkspace(services, selection, b);
     applyRecoveredCase(staged, pending);
     services.clearWalk();
     project();

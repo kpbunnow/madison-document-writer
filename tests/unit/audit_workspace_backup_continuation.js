@@ -21,6 +21,8 @@ globalThis.__TEST_BUILD__ = false;
     "cancel",
     "proof-lookup",
     "proof-newer",
+    "write-newer",
+    "write-newer-legacy",
     "failed-refresh",
     "queued-save",
     "prior-save",
@@ -115,6 +117,7 @@ globalThis.__TEST_BUILD__ = false;
           work: { entry: {}, recordForms: {} },
         },
       };
+      if (change === "write-newer-legacy") delete value.bundle.integrityRecords;
       let finishPrior;
       if (change === "prior-save")
         s.LOCAL_SAVE_CHAIN = new Promise((resolve) => {
@@ -142,6 +145,11 @@ globalThis.__TEST_BUILD__ = false;
       if (change === "cancel") Object.assign(s.state, { screen: "import", modal: null });
       await tick();
       assert.equal(writes.length, 1, "queued autosaves do not write an older snapshot over recovery");
+      if (change.startsWith("write-newer")) {
+        const newer = structuredClone(original);
+        newer.case.owner = "Synthetic later rewrite";
+        assert.equal((await integrity.verify(newer)).valid, false);
+      }
       releaseWrite();
       if (change.startsWith("proof-")) {
         while (!releaseProof) await tick();
@@ -180,7 +188,7 @@ globalThis.__TEST_BUILD__ = false;
       assert.deepEqual(disk.drafts.work, s.WORK, "cancellation saves the latest work, not the staged backup");
       assert.deepEqual(disk.drafts.cases, s.CASES);
       assert.deepEqual(disk.pending, s.PENDING);
-      if (change === "proof-newer") {
+      if (change === "proof-newer" || change.startsWith("write-newer")) {
         assert.equal(integrity.status(original.case).valid, false, "a later integrity refusal wins over the older recovery proof");
         assert.equal(disk.drafts.integrityRecords[0].case.owner, "Synthetic later rewrite");
       } else assert.deepEqual(integrity.snapshot(), [], "cancelled recovery installs no proofs");
@@ -189,7 +197,7 @@ globalThis.__TEST_BUILD__ = false;
       crypto.subtle.digest = digest;
     }
   }
-  console.log("PASS ten workspace backup continuations with actual draft/proof owners, cancellation persistence and prior/queued saves");
+  console.log("PASS twelve workspace backup continuations with actual draft/proof owners, cancellation persistence and prior/queued saves");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
