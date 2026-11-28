@@ -239,8 +239,9 @@ export const administration = initAdministration(
       citationPricing: () => citationPricing,
       isLocked: () => isLocked,
       snow: () => snow,
+      navigation: () => navigation,
     },
-    ["A11Y", "citationPricing", "snow"],
+    ["A11Y", "citationPricing", "snow", "navigation"],
   ),
 );
 export const libraryReview = initReviewedLibrary();

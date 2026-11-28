@@ -66,7 +66,11 @@ function run(api, sc) {
     },
     "A11Y.utility": (title, html) => (document.getElementById("utility-dialog").innerHTML = html) && undefined,
   };
-  const services = recorder(calls, returns, {}, x.fail);
+  // Keep the original presentation/submit trace and interruption positions exact. The newly added
+  // request-context guard is exercised with the actual navigation owner in audit_admin_letter_open_continuation.
+  const recorded = recorder(calls, returns, {}, x.fail),
+    navigation = { utilityContext: () => ({}), utilityCurrent: () => true },
+    services = new Proxy(recorded, { get: (target, key) => (key === "navigation" ? navigation : target[key]) });
   const owner = api.initAdministration(services);
   return (async () => {
     let error;
