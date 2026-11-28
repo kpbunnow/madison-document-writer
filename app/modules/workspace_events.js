@@ -5,6 +5,39 @@ import { startupState as startup } from "./startup_state.js";
 /* Workspace event ownership. Construction is inert; core registers at the original startup positions. */
 import { registerEventOnce } from "./event_registration.js";
 import { kase, doc } from "./writer_queries.js";
+let folderSequence = 0;
+function folderView() {
+  return {
+    state: editor.state,
+    screen: editor.state.screen,
+    modal: editor.state.modal,
+    docId: editor.state.docId,
+    reinspId: editor.state.reinspId,
+    root: typeof document === "undefined" ? null : document.querySelector?.("#app")?.firstElementChild,
+    utility: typeof document === "undefined" ? null : document.querySelector?.("#utility-dialog")?.firstElementChild,
+  };
+}
+function folderViewCurrent(view) {
+  const current = folderView();
+  return Object.keys(view).every((key) => view[key] === current[key]);
+}
+async function showCaseFolder(services) {
+  const request = ++folderSequence,
+    view = folderView();
+  let files;
+  try {
+    files = await services.cases.listCaseFolder();
+  } catch (error) {
+    if (request === folderSequence && folderViewCurrent(view))
+      services.ui.toast("Could not read the case folder — " + (error?.message || String(error)));
+    return;
+  }
+  if (request !== folderSequence || !folderViewCurrent(view)) return;
+  editor.state.folder = files;
+  editor.state.modal = "folder";
+  services.ui.render();
+}
+
 const workspaceActions = [
   {
     id: "t-undo",
@@ -38,11 +71,7 @@ const workspaceActions = [
     matches: (t, e) => t.id === "btn-openfile" || t.hasAttribute("data-openfile"),
     run: (services, t, e, d) => {
       if (services.cases.storageMode() === "folder") {
-        services.cases.listCaseFolder().then((fs) => {
-          editor.state.folder = fs;
-          editor.state.modal = "folder";
-          services.ui.render();
-        });
+        void showCaseFolder(services);
         return;
       }
       services.cases.pickCaseFile();
@@ -69,11 +98,7 @@ const workspaceActions = [
     id: "btn-browse",
     matches: (t, e) => t.id === "btn-browse",
     run: (services, t, e, d) => {
-      services.cases.listCaseFolder().then((fs) => {
-        editor.state.folder = fs;
-        editor.state.modal = "folder";
-        services.ui.render();
-      });
+      void showCaseFolder(services);
       return;
     },
   },
