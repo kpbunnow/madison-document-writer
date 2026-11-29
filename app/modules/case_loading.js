@@ -104,6 +104,10 @@ export function createCaseLoading(services) {
       services.toast("That case file was not loaded — " + fault);
       return null;
     }
+    if (!workspace.CASES.some((c) => c.number === f.case.number) && workspace.CASES.some((c) => c.id === f.case.id)) {
+      services.toast("That case file was not loaded — another loaded case uses its identifier. Keep both case records for review.");
+      return null;
+    }
     // nothing is touched until the whole file has been accepted and replayed
     const undo = caseLoadUndo();
     let k = null,
