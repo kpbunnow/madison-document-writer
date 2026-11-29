@@ -29,19 +29,30 @@ function openOutboxViewers(count) {
   }
 }
 
+/* Capture one display read before testing ownership, preserving operation-local read accounting. */
+function artifactDisplayEntry(entries, id) {
+  const value = entries?.[id];
+  return entries && Object.hasOwn(entries, id) ? value : undefined;
+}
+
 export function pdfTransferState(d) {
   if (deliveredByCitation(d)) return "included in citation PDF";
   if (!effectiveFiled(d)) return "unfiled";
   if (!d.filedArtifact) return "historical / location unverified";
   if (
-    ownValue(workspace.ARTIFACT_IDENTITY, d.id) &&
-    ownValue(workspace.ARTIFACT_IDENTITY, d.id) !== d.filedArtifact.filename + "|" + d.filedArtifact.sha256
+    artifactDisplayEntry(workspace.ARTIFACT_IDENTITY, d.id) &&
+    artifactDisplayEntry(workspace.ARTIFACT_IDENTITY, d.id) !== d.filedArtifact.filename + "|" + d.filedArtifact.sha256
   )
     return "location unverified";
-  if (ownValue(workspace.ARTIFACT_VERIFY, d.id) === "invalid") return "invalid artifact identity";
-  if (ownValue(workspace.ARTIFACT_VERIFY, d.id) === "unavailable" || ownValue(workspace.ARTIFACT_VERIFY, d.id) === "incomplete")
-    return ownValue(workspace.ARTIFACT_LOCATIONS, d.id) ? "last verified location; refresh unavailable" : "location verification unavailable";
-  const places = ownValue(workspace.ARTIFACT_LOCATIONS, d.id);
+  if (artifactDisplayEntry(workspace.ARTIFACT_VERIFY, d.id) === "invalid") return "invalid artifact identity";
+  if (
+    artifactDisplayEntry(workspace.ARTIFACT_VERIFY, d.id) === "unavailable" ||
+    artifactDisplayEntry(workspace.ARTIFACT_VERIFY, d.id) === "incomplete"
+  )
+    return artifactDisplayEntry(workspace.ARTIFACT_LOCATIONS, d.id)
+      ? "last verified location; refresh unavailable"
+      : "location verification unavailable";
+  const places = artifactDisplayEntry(workspace.ARTIFACT_LOCATIONS, d.id);
   if (!places) return "location unverified";
   if (places.some((x) => x.includes("conflict"))) return "artifact conflict";
   if (places.includes("shared")) return "shared";
