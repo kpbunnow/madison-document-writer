@@ -104,6 +104,8 @@ const assert = require("node:assert/strict"),
       },
       draftBundle() {
         log("draftBundle", []);
+        // Normalize only the new proof-guard adapter lookup; retain every original effect, scenario and assertion.
+        if (api === legacy) void services.recordIntegrity;
         return { kept: true };
       },
       async idbSet(...args) {
