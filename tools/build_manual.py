@@ -28,6 +28,7 @@ import struct
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from xml.dom import minidom
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -342,6 +343,53 @@ def neutral_running_text(reference):
             target.writestr(infos[name], raw)
 
 
+def word_style_key(node):
+    """Style properties compare independently of attribute/rPr property ordering."""
+    children = [word_style_key(child) for child in node]
+    if node.tag == "{" + WORD["w"] + "}rPr" and len({child.tag for child in node}) == len(children):
+        children.sort(key=lambda child: child[0])
+    return node.tag, tuple(sorted(node.attrib.items())), (node.text or "").strip(), tuple(children)
+
+
+def deduplicate_word_styles(word):
+    """Pandoc carries reference styles and adds highlighting styles again; retain equivalent definitions once.
+    Refuse ambiguous definitions in staging. DOM serialization retains namespace declarations, including prefixes
+    referenced only by compatibility attributes; unrelated ZIP parts stay byte-identical."""
+    with zipfile.ZipFile(word) as source:
+        infos = source.infolist()
+        parts = {info.filename: source.read(info.filename) for info in infos}
+    raw = parts.get("word/styles.xml")
+    if raw is None:
+        return
+    ns = "{" + WORD["w"] + "}"
+    seen, remove = {}, []
+    for style in ET.fromstring(raw).findall(ns + "style"):
+        key, value = style.get(ns + "styleId"), word_style_key(style)
+        if key in seen and seen[key] != value:
+            raise ValueError("Conflicting Word style definitions: " + str(key))
+        remove.append(key in seen)
+        seen[key] = value
+    if not any(remove):
+        return
+    document = minidom.parseString(raw)
+    try:
+        styles = [
+            node
+            for node in document.documentElement.childNodes
+            if node.nodeType == node.ELEMENT_NODE and node.namespaceURI == WORD["w"] and node.localName == "style"
+        ]
+        for node, duplicate in zip(styles, remove, strict=True):
+            if duplicate:
+                node.parentNode.removeChild(node)
+                node.unlink()
+        parts["word/styles.xml"] = document.toxml(encoding="utf-8")
+    finally:
+        document.unlink()
+    with zipfile.ZipFile(word, "w") as target:
+        for info in infos:
+            target.writestr(info, parts[info.filename])
+
+
 SEARCH_PANEL = (
     '<section class="manual-search" aria-labelledby="manual-search-title" data-manual-search hidden><h2 id="manual-search-title">Search this manual</h2>'
     "<p>Type a word or phrase, such as <em>due date</em>, <em>reinspection</em> or <em>backup</em>. Results link to the matching section.</p>"
@@ -395,6 +443,7 @@ def render(staff, staging, digest, pandoc=run_pandoc, printer=print_pdf):
     reference = staging / ".reference.docx"
     shutil.copyfile(staff / EDITIONS[1], reference)
     neutral_running_text(reference)
+    deduplicate_word_styles(reference)
     word = MEDIA_MARK.sub(lambda m: word_figure(media[m[1]], staff, numbers[m[1]]), markdown)
     pandoc(
         [
@@ -407,6 +456,7 @@ def render(staff, staging, digest, pandoc=run_pandoc, printer=print_pdf):
         word.rstrip("\n") + "\n\n" + colophon(digest) + "\n",
     )
     reference.unlink()
+    deduplicate_word_styles(staging / EDITIONS[1])
     printer(staging / EDITIONS[0], staging / EDITIONS[2])
 
 
