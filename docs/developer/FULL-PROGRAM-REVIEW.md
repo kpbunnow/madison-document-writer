@@ -360,3 +360,6 @@ Six actual-loader cases cover saved/held imports with empty or populated incomin
 
 
 PR #602 passed complete exact-head Full run [46210016945](https://github.com/kpbunnow/madison-document-writer/actions/runs/46210016945), PR format, CodeQL and Windows recovery [46210016882](https://github.com/kpbunnow/madison-document-writer/actions/runs/46210016882) at `e7c14208f25cb505b67bba0e3d8ee5da68eb01c9`. Guarded normal merge `4ac891f47b51d55ec327e9f87203932303fd477e` preserves its verified tree. PR #601’s own main Full run [46209960007](https://github.com/kpbunnow/madison-document-writer/actions/runs/46209960007), Windows recovery and security all passed. The case-key/identity correction incorporates this main normally and requires its own exact-head gate; main verification after #602 is monitored separately.
+
+
+The final identity-batch ratchet check refused the first inline collision predicate because it raised loadCaseFile complexity to 21. The same predicate now has a named private coordination helper; no threshold or ratchet identity was relaxed. All six collision/alias cases and the 35 own-key cases remain. Targeted checks and the superseding full gate verify the final helper-based source.

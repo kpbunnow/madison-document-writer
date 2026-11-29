@@ -73,6 +73,10 @@ async function mergeSharedCaseBeforeSave(services, cid, name) {
   return added;
 }
 
+function loadedCaseIdentityCollision(k) {
+  return !workspace.CASES.some((c) => c.number === k.number) && workspace.CASES.some((c) => c.id === k.id);
+}
+
 // Verification/load/rollback orchestration; helper trust and UI actions stay supplied.
 export function createCaseLoading(services) {
   function loadCaseFile(text, isSaved = true) {
@@ -104,7 +108,7 @@ export function createCaseLoading(services) {
       services.toast("That case file was not loaded — " + fault);
       return null;
     }
-    if (!workspace.CASES.some((c) => c.number === f.case.number) && workspace.CASES.some((c) => c.id === f.case.id)) {
+    if (loadedCaseIdentityCollision(f.case)) {
       services.toast("That case file was not loaded — another loaded case uses its identifier. Keep both case records for review.");
       return null;
     }
