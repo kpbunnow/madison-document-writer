@@ -222,6 +222,7 @@ covers, or a new suite under its feature.
 | `audit_authoring.js`, `audit_authoring.py` | Reversible selection, grouped manual deadlines, write gates through the store; numbered units and exact legacy/current frozen mailing projections |
 | `audit_data.js` | Catalog/inspector/seed-case audit: duplicate identities, malformed inspector contacts and missing seed-case references fail; titles, ordinances and provenance retain their diagnostics. |
 | `audit_r26.js`, `audit_r26_helper.py` | Scoped new-document actions, restrictions and inspection reuse |
+| `audit_document_family_count.js` | Actual chooser counts all listed families for ordinary/referred cases with outstanding/corrected results; retains issued documents and the single create action |
 | `audit_r42_editor.js` | Document tasks, readiness, publication routing, print packets |
 | `audit_r59_editor_flow.js` | Warning and error messages clear after 15 seconds (history kept, hover/focus pause, re-shown interval, progress persists) without clearing their condition; Violation Items opens the picker without scrolling; one Review dialog (blocking, advisory, no-concerns, check links, focus return); Issue label, no draft Print preview, validation at issuance; return to Workspace with the issued case highlighted and focused; failed and unconfirmed saves stay; one issuance per double click |
 | `audit_r47_language.js` | Catalog truth, private draft identity, asynchronous isolation |

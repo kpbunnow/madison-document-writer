@@ -299,7 +299,10 @@ const tests = async () => {
   const before = JSON.stringify(r.results);
   r.followupIntent = "";
   const chooser = newDocuments.chooser(r);
-  assert.ok(chooser.includes("All document types (10 families)"));
+  assert.ok(chooser.includes("All document types (11 families)"));
+  const familyList = document.createElement("section");
+  familyList.innerHTML = chooser;
+  assert.equal(familyList.querySelectorAll("details > ul > li").length, 11, "count includes the imported-only Reinspection Notice family");
   assert.equal((chooser.match(/data-create-action/g) || []).length, 1);
   assert.ok(!chooser.includes(" checked"));
   r.followupIntent = "summaryAbatement";
