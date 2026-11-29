@@ -2,7 +2,7 @@ import { inspAt } from "./inspection_facts.js";
 import { validISO } from "./calendar.js";
 import { recordCorrectionTypeAllowed, isEffective, isHistoryDoc, specialType } from "./document_rules.js";
 import { recordDay } from "../assets/shared.js";
-import { stableJSON, clone } from "./record_values.js";
+import { stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 import { CASE_CORRECTION_FIELDS, FIELD_NAMES } from "./document_types.js";
 import { correctionSource, doc, docCase, docInsp, docsFor, eventsFor, kase, recordHead, reinsp, reinspFor } from "./writer_queries.js";
 import { isLLC } from "./mailing_rules.js";
@@ -61,7 +61,7 @@ function correctionItemChanges(d, old, it, add, view) {
   const visit = view.visitOf(old.fromReinspId),
     res = visit && (visit.results || {})[it.srcItemId];
   if (res && !res.carried) {
-    const oc = (d.correction.outcomes || {})[it.id] || res.oc;
+    const oc = ownValue(d.correction.outcomes, it.id) || res.oc;
     add("visit.item." + it.no + ".outcome", "Visit · item " + it.no + " outcome", res.oc, oc);
   }
   correctionCitationChanges(d, old, it, add);
@@ -110,7 +110,7 @@ function correctionTypeFits(src, type, historyOnly, view) {
 }
 
 function correctionVisitOutcome(d, old, it, res) {
-  return (d.correction.outcomes || {})[it.id] || (it.done ? "corrected" : old.done ? "none" : res.oc);
+  return ownValue(d.correction.outcomes, it.id) || (it.done ? "corrected" : old.done ? "none" : res.oc);
 }
 
 function correctionVisitDate(result, d, r, it, res) {
@@ -139,7 +139,7 @@ function correctionVisitPatchFor(d, view) {
   const results = {};
   d.items.forEach((it) => {
     const changed = correctionVisitResult(d, src, r, it);
-    if (changed) results[changed[0]] = changed[1];
+    if (changed) assignOwnData(results, { [changed[0]]: changed[1] });
   });
   if (!Object.keys(results).length && d.inspDate === src.inspDate && d.inspTime === src.inspTime) return null;
   return { id: r.id, baseEventId: r.eventId, date: d.inspDate || r.date, time: d.inspTime || "", results };

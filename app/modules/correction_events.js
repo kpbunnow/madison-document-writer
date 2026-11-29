@@ -3,7 +3,7 @@ import { editorState as editor } from "./editor_state.js";
 /* Correction event ownership. Construction is inert; core registers at the original startup positions. */
 import { kase, correctionSource, doc } from "./writer_queries.js";
 import { nowISO } from "./calendar.js";
-import { clone } from "./record_values.js";
+import { clone, assignOwnData } from "./record_values.js";
 import { DOCBODY } from "./document_types.js";
 import { isHistoryDoc } from "./document_rules.js";
 import { recordDay } from "../assets/shared.js";
@@ -85,7 +85,7 @@ function correctionChangeTypeOrOutcome(services, e) {
     const it = d.items.find((x) => x.id === e.target.dataset.correctionOutcome);
     if (it) {
       d.correction.outcomes = d.correction.outcomes || {};
-      d.correction.outcomes[it.id] = e.target.value;
+      assignOwnData(d.correction.outcomes, { [it.id]: e.target.value });
       it.done = e.target.value === "corrected";
       it.doneOn = it.done ? it.doneOn || d.inspDate || recordDay(today) : "";
     }

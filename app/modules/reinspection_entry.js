@@ -89,7 +89,7 @@ export function createReinspectionEntry(services) {
     };
     continuingItemsForVisits(src, reinspFor(src.caseId)).forEach((it) => {
       const carried = carriedResult(it);
-      if (carried) r.results[it.id] = carried;
+      if (carried) Object.defineProperty(r.results, it.id, { value: carried, enumerable: true, writable: true, configurable: true });
     });
     editor.WORK.walk = null;
     workspace.REINSP.push(r);
