@@ -143,7 +143,7 @@ function caseRecordFault(k) {
 
 // The first fault among the events, in file order.
 function caseEventsFault(f) {
-  const seen = {};
+  const seen = Object.create(null);
   const evs = f.events || [];
   for (let n = 0; n < evs.length; n++) {
     const e = evs[n],

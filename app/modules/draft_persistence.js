@@ -71,7 +71,7 @@ export function createDraftPersistence(services) {
     // the history a draft depends on, restored before the draft is shown
     const evs = b.events || {};
     Object.keys(evs).forEach((cid) => {
-      const have = {};
+      const have = Object.create(null);
       eventsFor(cid).forEach((e) => {
         have[e.id] = 1;
       });
