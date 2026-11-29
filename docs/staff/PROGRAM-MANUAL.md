@@ -332,7 +332,7 @@ One physical visit may support a primary follow-up and compatible scoped documen
 <!-- guide:chapter-10:start -->
 ## 10 Choose follow ups and document families
 
-After every item has a result, the worksheet's Choose next action card asks What should happen next? Select Give more time, Take enforcement action, Restrict occupancy or Confirm compliance. Then choose a document under Available documents and Create draft. Choices are labeled primary follow-ups or additional scoped documents. Open All document types (10 families) / why unavailable for the complete list and reasons. The program explains eligibility; it does not recommend a legal action.
+After every item has a result, the worksheet's Choose next action card asks What should happen next? Select Give more time, Take enforcement action, Restrict occupancy or Confirm compliance. Then choose a document under Available documents and Create draft. Choices are labeled primary follow-ups or additional scoped documents. Open All document types / why unavailable for the complete list and reasons; its heading counts the families listed for this case. The program explains eligibility; it does not recommend a legal action.
 
 <!-- media:follow-up-chooser -->
 

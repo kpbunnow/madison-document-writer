@@ -1315,7 +1315,7 @@ function scopedChooser(nd, r) {
     picked
       ? e((DOC_TYPES.find((t) => t.id === picked) || {}).label) + ": " + scopedReadyText(faults)
       : "No action selected. Your outcomes stay on this worksheet; check the save status before leaving.",
-  )}</p><button class="btn btn-primary" data-create-action ${raw(faults.length ? "disabled" : "")}>Create draft</button><details><summary>All document types (10 families) / why unavailable</summary><ul><li>Official Notice — initial imported inspection only.</li>${raw(
+  )}</p><button class="btn btn-primary" data-create-action ${raw(faults.length ? "disabled" : "")}>Create draft</button><details><summary>All document types (${list.length + 1} families) / why unavailable</summary><ul><li>Official Notice — initial imported inspection only.</li>${raw(
     list
       .map(
         (c) =>

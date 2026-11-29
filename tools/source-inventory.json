@@ -937,6 +937,7 @@
     "tests/unit/audit_diagnostic_orchestration.py",
     "tests/unit/audit_document_action_templates.js",
     "tests/unit/audit_document_delivery.js",
+    "tests/unit/audit_document_family_count.js",
     "tests/unit/audit_document_pagination.js",
     "tests/unit/audit_document_readiness.js",
     "tests/unit/audit_document_renderer.js",
