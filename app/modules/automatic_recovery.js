@@ -3,7 +3,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { recoveryState as recovery } from "./recovery_state.js";
 import { stableJSON, clone } from "./record_values.js";
-import { doc, eventsFor, kase } from "./writer_queries.js";
+import { checkpointFor, doc, eventsFor, kase } from "./writer_queries.js";
 import { nowISO } from "./calendar.js";
 import { BUILD } from "./data/build_identity.js";
 
@@ -72,7 +72,7 @@ function autoRecoverySnapshot(services, cid, key) {
       reinsp: clone(b.reinsp.filter((r) => r.caseId === cid)),
       events: { [cid]: clone(eventsFor(cid)) },
       recordAttempts: Object.fromEntries(Object.entries(editor.RECORD_ATTEMPTS).filter(([, v]) => v.cid === cid)),
-      checkpoints: { [cid]: clone(workspace.SAVE_CHECKPOINTS[cid] || null) },
+      checkpoints: { [cid]: clone(checkpointFor(cid) || null) },
       seq: b.seq,
       work: {
         entry: {},

@@ -57,7 +57,7 @@ export function createSharedCaseStorage(services) {
         const file = JSON.parse(body),
           base = services.COMMITTED.get(summaryName(file.case));
         const local = workspaceState.CASES.find((k) => k.number === file.case.number),
-          checkpoint = local && workspaceState.SAVE_CHECKPOINTS[local.id];
+          checkpoint = local && (Object.hasOwn(workspaceState.SAVE_CHECKPOINTS, local.id) ? workspaceState.SAVE_CHECKPOINTS[local.id] : undefined);
         const result = await saveCaseStore(services.helperJSON, name, file, base, checkpoint, undefined, services);
         if (result.file.schema >= 5) await services.recordIntegrity.verify(result.file, result.integrity);
         services.COMMITTED.set(summaryName(result.file.case), result);

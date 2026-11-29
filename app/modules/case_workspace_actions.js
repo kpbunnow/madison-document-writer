@@ -2,13 +2,13 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { caseDetails, stableJSON } from "./record_values.js";
 import { caseFileName } from "./case_file_rules.js";
-import { doc, docsFor, eventsFor, reinsp } from "./writer_queries.js";
+import { checkpointFor, doc, docsFor, eventsFor, reinsp } from "./writer_queries.js";
 
 // a case that exists only as the draft just discarded (nothing issued, no events, no saved checkpoint, no other
 // draft) starts over, so its copies and email recipients do not leak into the next notice written for it
 function forgetRecipientsOfUnstartedCase(caseId) {
   const k = caseId && workspace.CASES.find((c) => c.id === caseId);
-  if (!k || docsFor(caseId).length || eventsFor(caseId).length || workspace.SAVE_CHECKPOINTS[caseId]) return;
+  if (!k || docsFor(caseId).length || eventsFor(caseId).length || checkpointFor(caseId)) return;
   if (workspace.DOCS.some((x) => x.caseId === caseId) || workspace.REINSP.some((x) => x.caseId === caseId)) return;
   delete k.ccList;
   delete k.emails;
@@ -76,9 +76,9 @@ export function createCaseWorkspaceActions(services) {
     const drafts = workspace.DOCS.some((d) => d.draft && d.caseId === k.id) || workspace.REINSP.some((r) => r.draft && r.caseId === k.id);
     if (drafts) return "unfinished drafts";
     if (unfinishedRecordForm(k.id)) return "unfinished record notes";
-    if (!evs.length && !workspace.SAVE_CHECKPOINTS[k.id]) return "case details saved only on this device";
+    if (!evs.length && !checkpointFor(k.id)) return "case details saved only on this device";
     if (!k.savedAt) return "issued documents never written to the share";
-    const checkpoint = workspace.SAVE_CHECKPOINTS[k.id];
+    const checkpoint = checkpointFor(k.id);
     if (checkpoint) {
       const known = new Set(checkpoint.events || []);
       return evs.some((e) => !known.has(e.id)) || stableJSON(caseDetails(k)) !== stableJSON(caseDetails(checkpoint.case))

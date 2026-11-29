@@ -1,7 +1,7 @@
 import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { startupState as startup } from "./startup_state.js";
-import { clone, byTime } from "./record_values.js";
+import { clone, byTime, assignOwnData } from "./record_values.js";
 import { eventsFor } from "./writer_queries.js";
 import { clearProhibitedCitations } from "./document_rules.js";
 import { nowISO } from "./calendar.js";
@@ -24,7 +24,7 @@ export function createDraftPersistence(services) {
     const events = {};
     cases.forEach((k) => {
       const evs = eventsFor(k.id);
-      if (evs.length) events[k.id] = clone(evs);
+      if (evs.length) assignOwnData(events, { [k.id]: clone(evs) });
     });
     return {
       docs: workspace.DOCS.filter((d) => d.draft),

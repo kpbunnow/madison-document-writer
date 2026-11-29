@@ -4,7 +4,7 @@ import { caseFileFault, mergeCaseDetails } from "./case_file_rules.js";
 import { migrate } from "./case_migrations.js";
 import { clone, assignOwnData } from "./record_values.js";
 import { bumpSeq, mergeCaseEvents, project, replay, rememberSaved } from "./case_records.js";
-import { kase } from "./writer_queries.js";
+import { checkpointFor, kase } from "./writer_queries.js";
 import { INSPECTORS } from "./data/inspectors.js";
 
 function loadedCaseMessage(inc, st, added) {
@@ -73,6 +73,10 @@ async function mergeSharedCaseBeforeSave(services, cid, name) {
   return added;
 }
 
+function loadedCaseIdentityCollision(k) {
+  return !workspace.CASES.some((c) => c.number === k.number) && workspace.CASES.some((c) => c.id === k.id);
+}
+
 // Verification/load/rollback orchestration; helper trust and UI actions stay supplied.
 export function createCaseLoading(services) {
   function loadCaseFile(text, isSaved = true) {
@@ -104,6 +108,10 @@ export function createCaseLoading(services) {
       services.toast("That case file was not loaded — " + fault);
       return null;
     }
+    if (loadedCaseIdentityCollision(f.case)) {
+      services.toast("That case file was not loaded — another loaded case uses its identifier. Keep both case records for review.");
+      return null;
+    }
     // nothing is touched until the whole file has been accepted and replayed
     const undo = caseLoadUndo();
     let k = null,
@@ -119,7 +127,7 @@ export function createCaseLoading(services) {
         k = clone(inc);
         workspace.CASES.push(k);
       } else if (isSaved) {
-        const combined = mergeCaseDetails(k, inc, workspace.SAVE_CHECKPOINTS[k.id] && workspace.SAVE_CHECKPOINTS[k.id].case);
+        const combined = mergeCaseDetails(k, inc, checkpointFor(k.id) && checkpointFor(k.id).case);
         Object.keys(k).forEach((key) => delete k[key]);
         assignOwnData(k, combined);
       }
