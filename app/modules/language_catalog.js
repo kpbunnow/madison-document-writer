@@ -594,7 +594,7 @@ function languageCatalogResolvedCaseFields(services, local, shared, comparison, 
     if (f.field === "id" || f.field === "number") throw new Error("Case identity cannot be merged");
     if (typeof value !== typeof f.local && typeof value !== typeof f.shared) throw new Error("The merged " + f.field + " has the wrong value type");
     if (value === undefined) delete merged[f.field];
-    else merged[f.field] = clone(value);
+    else assignOwnData(merged, { [f.field]: clone(value) });
   }
   merged.id = local.id;
   merged.number = local.number;
@@ -644,7 +644,7 @@ async function languageCatalogApplyConflict(services) {
       throw new Error("Confirm the pending official save before merging case details");
     if (c.comparison.added && languageCatalogLocalCaseWork(services, c.cid))
       throw new Error("Shared history changed while local work is unfinished. Export local work and review the shared case before merging fields.");
-    const choices = {};
+    const choices = Object.create(null);
     c.comparison.fields.forEach((f, n) => {
       const el = document.querySelector('[data-conflict-choice="' + n + '"]');
       if (!el) return;

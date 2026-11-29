@@ -62,6 +62,22 @@ globalThis.__TEST_BUILD__ = false;
   );
   assert.equal(Object.hasOwn(comparison.merged, "__proto__"), true);
   checked++;
+  for (const kind of ["mine", "shared", "merge"]) {
+    const changedLocal = metadata(copy(base), { copyOwner: false }),
+      baseline = metadata(copy(base), { baseline: true }),
+      conflict = catalog.compareSharedCase(changedLocal, [], file(), { case: baseline, events: [] }, false),
+      choices = { ["__proto__"]: { kind, value: { merged: true } } };
+    assert.equal(conflict.kind, "conflict");
+    const resolved = catalog.resolvedCaseFields(changedLocal, remote, conflict, choices);
+    assert.equal(Object.getPrototypeOf(resolved), Object.prototype, "manual field choices cannot replace a case prototype");
+    assert.equal(api.copiesOwner(resolved), true);
+    if (kind === "shared") assert.equal(Object.hasOwn(resolved, "__proto__"), false);
+    else {
+      assert.equal(Object.hasOwn(resolved, "__proto__"), true);
+      assert.deepEqual(resolved.__proto__, kind === "mine" ? { copyOwner: false } : { merged: true });
+    }
+    checked++;
+  }
   for (const schema of [2, 3]) {
     const incoming = metadata({ ...file(), schema }, { exportedBy: "Synthetic injected actor" });
     const migrated = api.migrate(copy(incoming));
