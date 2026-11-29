@@ -138,6 +138,7 @@ function caseEventFault(e, seen, at) {
 function caseRecordFault(k) {
   if (!k || typeof k !== "object") return "it carries no case";
   if (!String(k.id || "").trim() || !String(k.number || "").trim()) return "the case has no number";
+  if (typeof k.id !== "string" || typeof k.number !== "string") return "the case identity and number must be text";
   return caseRecipientFault(k);
 }
 
