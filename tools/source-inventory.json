@@ -1167,6 +1167,7 @@
     "tests/unit/audit_record_commit_rules.js",
     "tests/unit/audit_record_helper_adapters.js",
     "tests/unit/audit_record_history_markup_rules.js",
+    "tests/unit/audit_record_identifier_lookups.js",
     "tests/unit/audit_record_integrity_rules.js",
     "tests/unit/audit_record_rules.js",
     "tests/unit/audit_record_workflows.js",

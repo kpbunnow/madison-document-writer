@@ -88,7 +88,7 @@ export function mergeCaseEvents(k, f) {
   });
   const fault = correctionHistoryFault(Array.from(combined.values()));
   if (fault) throw new Error(fault);
-  const have = {};
+  const have = Object.create(null);
   eventsFor(k.id).forEach((e) => {
     have[e.id] = 1;
   });

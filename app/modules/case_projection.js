@@ -107,7 +107,7 @@ function linkVoids(docs, voided) {
 
 export function replayEvents(list) {
   const evs = (list || []).slice().sort(byTime);
-  const state = { docs: [], reins: [], voided: {} };
+  const state = { docs: [], reins: [], voided: Object.create(null) };
   evs.forEach((ev) => replayEvent(state, ev));
   linkVoids(state.docs, state.voided);
   return { documents: state.docs.reverse(), reinspections: state.reins }; // newest document first
@@ -183,7 +183,7 @@ function caseStatus(k, { restrictions, lastItems, lastDoc, comp, everReferred })
 
 /* a reissue re-records its visit; the visit it replaced no longer counts */
 function activeVisits(reinspections, docs) {
-  const superseded = {};
+  const superseded = Object.create(null);
   reinspections.forEach((r) => {
     if (!r.replaces) return;
     const vd = docs.find((d) => d.id === r.replaces);
@@ -220,7 +220,7 @@ function citationRow(d, it, c, nameOf) {
 
 function citationRows(live, nameOf) {
   const citations = [],
-    seen = {};
+    seen = Object.create(null);
   live
     .filter((d) => d.type === "citation")
     .forEach((d) =>
