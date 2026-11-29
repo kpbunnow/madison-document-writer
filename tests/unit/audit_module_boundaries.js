@@ -310,6 +310,7 @@ const scopedServices = {
   ],
   "inspection_history.js": ["./inspection_facts.js", "./document_rules.js", "./writer_queries.js"],
   "correction_ui.js": [
+    "./record_values.js",
     "../assets/shared.js",
     "./document_rules.js",
     "./citation_policy.js",

@@ -3,7 +3,7 @@ import { html, raw } from "./screen_html.js";
 import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { recordDay, validCaseNumber } from "../assets/shared.js";
-import { stableJSON, clone } from "./record_values.js";
+import { stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 import { DOC_TYPES, OUTCOMES, REFERRED_ONLY, courtTime } from "./document_types.js";
 import {
   doc,
@@ -854,13 +854,13 @@ function repaintAfterOutcome(services) {
 function reinspectionRecordReinspectionOutcome(services, id, outcome) {
   const r = reinsp(editor.state.reinspId);
   if (walkOutcomeRefused(services, r, id, outcome)) return false;
-  const cur = r.results[id] || {};
+  const cur = ownValue(r.results, id) || {};
   if (cur.oc === outcome) return false;
   const before = Object.prototype.hasOwnProperty.call(r.results, id) ? clone(cur) : null;
   const result = recordedOutcomeResult(cur, outcome, r);
   if (editor.state.riWalk) editor.state.riWalkUndo = { context: reinspectionWalkIdentity(services, r), itemId: id, before, after: clone(result) };
   else editor.state.riWalkUndo = null;
-  r.results[id] = result;
+  assignOwnData(r.results, { [id]: result });
   editor.state.riWalkSkipped = editor.state.riWalkSkipped.filter((x) => x !== id);
   if (editor.state.riWalk) advanceWalkAfterOutcome(services, r, id);
   workspace.DIRTY = true;

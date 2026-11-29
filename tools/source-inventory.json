@@ -1295,6 +1295,7 @@
     "tests/unit/audit_verified_update_rules.py",
     "tests/unit/audit_violator_contact.js",
     "tests/unit/audit_violator_pricing.py",
+    "tests/unit/audit_visit_result_keys.js",
     "tests/unit/audit_visit_validation_rules.py",
     "tests/unit/audit_walk_shortcut_rules.js",
     "tests/unit/audit_walkthrough.js",
