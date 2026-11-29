@@ -134,13 +134,16 @@ function caseEventFault(e, seen, at) {
   return eventIdentityFault(e, seen, at) || eventShapeFault(e, at) || eventPayloadFault(e, at);
 }
 
-// The case record itself, then its recipients, in the original refusal order.
+function caseIdentityFieldFault(value) {
+  if (!value) return "the case has no number";
+  if (typeof value !== "string") return "the case identity and number must be text";
+  return value.trim() ? "" : "the case has no number";
+}
+
+// Read each identity once, in the original refusal order, before the recipients.
 function caseRecordFault(k) {
   if (!k || typeof k !== "object") return "it carries no case";
-  if (!k.id || !k.number) return "the case has no number";
-  if (typeof k.id !== "string" || typeof k.number !== "string") return "the case identity and number must be text";
-  if (!k.id.trim() || !k.number.trim()) return "the case has no number";
-  return caseRecipientFault(k);
+  return caseIdentityFieldFault(k.id) || caseIdentityFieldFault(k.number) || caseRecipientFault(k);
 }
 
 // The first fault among the events, in file order.
