@@ -7,6 +7,7 @@ import { effectiveFiled } from "./writer_queries.js";
 import { esc as dep_esc } from "./presentation_format.js";
 import { authFetch } from "./helper_transport.js";
 import { html, raw } from "./screen_html.js";
+import { ownValue, assignOwnData } from "./record_values.js";
 
 function closeUnusedViewers(viewers) {
   for (const viewer of viewers)
@@ -32,12 +33,15 @@ export function pdfTransferState(d) {
   if (deliveredByCitation(d)) return "included in citation PDF";
   if (!effectiveFiled(d)) return "unfiled";
   if (!d.filedArtifact) return "historical / location unverified";
-  if (workspace.ARTIFACT_IDENTITY[d.id] && workspace.ARTIFACT_IDENTITY[d.id] !== d.filedArtifact.filename + "|" + d.filedArtifact.sha256)
+  if (
+    ownValue(workspace.ARTIFACT_IDENTITY, d.id) &&
+    ownValue(workspace.ARTIFACT_IDENTITY, d.id) !== d.filedArtifact.filename + "|" + d.filedArtifact.sha256
+  )
     return "location unverified";
-  if (workspace.ARTIFACT_VERIFY[d.id] === "invalid") return "invalid artifact identity";
-  if (workspace.ARTIFACT_VERIFY[d.id] === "unavailable" || workspace.ARTIFACT_VERIFY[d.id] === "incomplete")
-    return workspace.ARTIFACT_LOCATIONS[d.id] ? "last verified location; refresh unavailable" : "location verification unavailable";
-  const places = workspace.ARTIFACT_LOCATIONS[d.id];
+  if (ownValue(workspace.ARTIFACT_VERIFY, d.id) === "invalid") return "invalid artifact identity";
+  if (ownValue(workspace.ARTIFACT_VERIFY, d.id) === "unavailable" || ownValue(workspace.ARTIFACT_VERIFY, d.id) === "incomplete")
+    return ownValue(workspace.ARTIFACT_LOCATIONS, d.id) ? "last verified location; refresh unavailable" : "location verification unavailable";
+  const places = ownValue(workspace.ARTIFACT_LOCATIONS, d.id);
   if (!places) return "location unverified";
   if (places.some((x) => x.includes("conflict"))) return "artifact conflict";
   if (places.includes("shared")) return "shared";
@@ -85,18 +89,25 @@ async function checkArtifactGroup(services, group, next, status) {
     const wanted = new Map(group.map((x) => [x.docId, x]));
     for (const row of result.items || []) {
       const source = wanted.get(row.docId);
-      if (!source || !Array.isArray(row.locations) || (row.sha256 && row.sha256 !== source.sha256)) continue;
-      next[row.docId] = row.locations;
-      status[row.docId] = "verified";
+      if (
+        !source ||
+        !Array.isArray(row.locations) ||
+        !row.locations.every((place) => typeof place === "string") ||
+        (row.sha256 && row.sha256 !== source.sha256)
+      )
+        continue;
+      assignOwnData(next, { [row.docId]: row.locations });
+      assignOwnData(status, { [row.docId]: "verified" });
     }
-    for (const x of group) if (!status[x.docId]) status[x.docId] = "incomplete";
+    for (const x of group) if (!ownValue(status, x.docId)) assignOwnData(status, { [x.docId]: "incomplete" });
   } catch (e) {
     if (group.length > 1 && /invalid|limit|checksum|filename|item/i.test(e.message || "")) {
       const middle = Math.floor(group.length / 2);
       await checkArtifactGroup(services, group.slice(0, middle), next, status);
       await checkArtifactGroup(services, group.slice(middle), next, status);
     } else
-      for (const x of group) status[x.docId] = group.length === 1 && /invalid|checksum|filename/i.test(e.message || "") ? "invalid" : "unavailable";
+      for (const x of group)
+        assignOwnData(status, { [x.docId]: group.length === 1 && /invalid|checksum|filename/i.test(e.message || "") ? "invalid" : "unavailable" });
   }
 }
 
@@ -132,9 +143,9 @@ function showOutboxPdf(services, viewer, url, item) {
 function dropChangedArtifacts(items, ids, next, status) {
   for (const x of items) {
     const current = workspace.DOCS.find((d) => d.id === x.docId)?.filedArtifact;
-    if (!current || current.filename + "|" + current.sha256 !== ids[x.docId]) {
+    if (!current || current.filename + "|" + current.sha256 !== ownValue(ids, x.docId)) {
       delete next[x.docId];
-      status[x.docId] = "incomplete";
+      assignOwnData(status, { [x.docId]: "incomplete" });
       delete workspace.ARTIFACT_IDENTITY[x.docId];
     }
   }
@@ -189,10 +200,10 @@ export function createPdfArtifacts(services) {
     }));
     const ids = Object.fromEntries(items.map((x) => [x.docId, x.filename + "|" + x.sha256]));
     for (const id of Object.keys(workspace.ARTIFACT_LOCATIONS))
-      if (ids[id] !== workspace.ARTIFACT_IDENTITY[id]) delete workspace.ARTIFACT_LOCATIONS[id];
+      if (ownValue(ids, id) !== ownValue(workspace.ARTIFACT_IDENTITY, id)) delete workspace.ARTIFACT_LOCATIONS[id];
     workspace.ARTIFACT_IDENTITY = ids;
     if (!startup.HELPER) {
-      for (const x of items) workspace.ARTIFACT_VERIFY[x.docId] = "unavailable";
+      for (const x of items) assignOwnData(workspace.ARTIFACT_VERIFY, { [x.docId]: "unavailable" });
       if (editor.state.screen === "cases") services.render();
       return;
     }
@@ -201,7 +212,7 @@ export function createPdfArtifacts(services) {
     for (let i = 0; i < items.length; i += 100) batches.push(items.slice(i, i + 100));
     const next = { ...workspace.ARTIFACT_LOCATIONS },
       status = {};
-    for (const id of Object.keys(next)) if (!ids[id]) delete next[id];
+    for (const id of Object.keys(next)) if (!ownValue(ids, id)) delete next[id];
     let cursor = 0;
     await Promise.all(
       Array.from({ length: Math.min(3, batches.length) }, async () => {

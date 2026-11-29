@@ -437,6 +437,7 @@ covers, or a new suite under its feature.
 | `audit_reinspection_service.js` | Independent worksheet/walkthrough composition, live state, outcome/undo guards and save/render/focus order |
 | `audit_case_activity.js` | Six-input reminder/timeline service, live date/state, scope/escaping and read-only event ordering; document.voided in the Withdrawn filter (MCR-012) |
 | `audit_pdf_artifacts.js` | Five-input retained PDF owner, stale/context/identity guards, partial failures, synchronous popup timing, authenticated captured original-byte reads and download fallback; failed batches close unused viewers and revoke unhanded bytes while preserving successful earlier PDFs |
+| `audit_pdf_location_keys.js` | 56 real PDF refresh/render cases: literal retained IDs, verified and unavailable locations, cached fallback, omitted/refused and malformed location replies, changed artifacts, JSON/prototype and document preservation |
 | `audit_writer_handoff.js` | Six-input readiness/Reports handoff owner, restoration waits/failures, restored local work, stale shared requests, file validation and channel/URL behavior |
 | `audit_deadline_assignment.js` | Seven-input deadline owner, atomic batch/assignment refusals, spacing/count and live selection/worksheet guards, escaped presentation and indicators |
 | `audit_workspace_tasks.js` | Three-input read-only task owner, group/count agreement, delegated policy, artifact truth, action escaping, frozen inputs and live workspace replacement |

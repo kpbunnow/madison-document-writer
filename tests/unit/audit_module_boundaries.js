@@ -524,6 +524,7 @@ const scopedServices = {
     "./helper_transport.js",
     ,
     "./screen_html.js",
+    "./record_values.js",
   ],
   "case_activity.js": [
     "./workspace_state.js",
