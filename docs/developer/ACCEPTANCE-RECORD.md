@@ -54,14 +54,14 @@ Do not replace L1 with test wording. If the City elects a restricted pilot, reco
 
 Results C1–C10 with evidence references: ____________________
 
-## SQL imports native PDFs and delivery
+## Inspection imports, native PDFs and delivery
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | I1 | Under two real inspector accounts, lookup an approved ordinary case and known Snow Removal case; compare with SSRS | Same approved database/source facts; completed inspection/time/inspector match; Snow routes to 10.28 |
-| I2 | Import equivalent actual Excel bytes; test Scheduled-only, Assist-only, multiple eligible results, Completed refusal and missing-time data | Explicit eligible choice, truthful exclusion reasons and blank time retained |
+| I2 | Use the live inspection report with Scheduled-only, Assist-only, multiple eligible results, Completed refusal and missing-time data | Explicit eligible choice, truthful exclusion reasons and blank time retained |
 | I3 | Save/reopen review; change shared history from PC B; cancel lookup and navigate while delayed | Renewed comparison, retained draft, no late result replacing new work |
-| P1 | Generate native PDFs for all ten families plus long narratives/addresses/descriptions and all four citation copies | Required content intact; no clipping, overlaps or accidental blank pages; retained continuation pages |
+| P1 | Generate native PDFs for every current document family plus long narratives/addresses/descriptions; check Court, Agency and Defendant copies for new citations, and retained four-copy reprints and corrections | Required content intact; no clipping, overlaps or accidental blank pages; retained continuation pages |
 | P2 | Lose acknowledgement during PDF render/file; restart helper, retry and compare SHA256 bytes | Exact retained original retrieved; no new render replacing a prepared original |
 | P3 | Transfer selected outbox PDF; simulate same-name/different-byte target, a direct filing of the same name during transfer, and network interruption | Unselected files retained; conflicting target not silently overwritten; conflicting outbox copy retained; safe retry |
 | P4 | Open Classic Outlook test draft and compare recipients/body/attachments | Correct draft; no claim of actual sending from handoff alone |
