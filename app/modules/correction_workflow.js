@@ -2,7 +2,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { citationCopiesFor, omitRepairDueDate } from "./document_rules.js";
 import { recordDay } from "../assets/shared.js";
-import { caseDetails, clone } from "./record_values.js";
+import { caseDetails, clone, assignOwnData } from "./record_values.js";
 import { doc, docCase, docInsp, docsFor, kase, recordHead } from "./writer_queries.js";
 
 /* Issued fields a correction draft never inherits. */
@@ -38,7 +38,7 @@ function recipientRows(src) {
     const addr = String(e?.addr || "").trim();
     if (addr) {
       const key = emailKey(e, addr);
-      if (!emailMap.has(key)) emailMap.set(key, Object.assign({}, e, { addr }));
+      if (!emailMap.has(key)) emailMap.set(key, assignOwnData({}, e, { addr }));
     }
   });
   issuedEmails.forEach((e) => {

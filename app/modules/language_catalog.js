@@ -2,7 +2,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { catalogState as catalog } from "./catalog_state.js";
 import { caseNumberKey } from "../assets/shared.js";
-import { caseDetails, stableJSON, clone } from "./record_values.js";
+import { caseDetails, stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 import { caseFileFault, caseFileName } from "./case_file_rules.js";
 import { doc, eventsFor, kase } from "./writer_queries.js";
 import { esc } from "./presentation_format.js";
@@ -13,18 +13,17 @@ import { html, raw } from "./screen_html.js";
 
 function mergeComparedCaseFields(fields, merged, a, b) {
   for (const field of new Set([...Object.keys(a), ...Object.keys(merged)])) {
-    if (
-      field === "id" ||
-      (field === "number" && caseNumberKey(a[field]) === caseNumberKey(merged[field])) ||
-      stableJSON(a[field]) === stableJSON(merged[field])
-    )
+    const local = ownValue(a, field),
+      shared = ownValue(merged, field),
+      baseline = ownValue(b, field);
+    if (field === "id" || (field === "number" && caseNumberKey(local) === caseNumberKey(shared)) || stableJSON(local) === stableJSON(shared))
       continue;
-    const lc = b ? stableJSON(a[field]) !== stableJSON(b[field]) : true;
-    const rc = b ? stableJSON(merged[field]) !== stableJSON(b[field]) : true;
-    fields.push({ field, local: a[field], shared: merged[field], localChanged: lc, sharedChanged: rc });
+    const lc = b ? stableJSON(local) !== stableJSON(baseline) : true;
+    const rc = b ? stableJSON(shared) !== stableJSON(baseline) : true;
+    fields.push({ field, local, shared, localChanged: lc, sharedChanged: rc });
     if (lc && !rc) {
-      if (a[field] === undefined) delete merged[field];
-      else merged[field] = clone(a[field]);
+      if (local === undefined) delete merged[field];
+      else assignOwnData(merged, { [field]: clone(local) });
     }
   }
 }
@@ -457,11 +456,11 @@ async function languageCatalogPreflightCase(services, cid, action, continuation)
     const prior = clone(k),
       checkpoint = clone(workspace.SAVE_CHECKPOINTS[cid] || null);
     Object.keys(k).forEach((key) => delete k[key]);
-    Object.assign(k, comparison.merged);
+    assignOwnData(k, comparison.merged);
     services.rememberSaved(k, file);
     if (!(await services.saveDrafts())) {
       Object.keys(k).forEach((key) => delete k[key]);
-      Object.assign(k, prior);
+      assignOwnData(k, prior);
       workspace.SAVE_CHECKPOINTS[cid] = checkpoint;
       workspace.PREFLIGHT_CONFLICT = {
         cid,

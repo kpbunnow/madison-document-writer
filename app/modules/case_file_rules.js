@@ -1,6 +1,6 @@
 /* Case shape, identity, correction-history and merge rules; no trust, UI or storage decisions. */
 import { caseNumberKey } from "../assets/shared.js";
-import { byTime, clone, caseDetails, stableJSON } from "./record_values.js";
+import { byTime, clone, caseDetails, stableJSON, assignOwnData, ownValue } from "./record_values.js";
 import { recordCorrectionTypeAllowed } from "./document_rules.js";
 /* Identifiers from a file are written straight into HTML attributes and into
    selectors, so anything that is not a plain identifier is refused at the
@@ -32,16 +32,19 @@ export function mergeCaseDetails(local, remote, base) {
   const keys = new Set(Object.keys(a).concat(Object.keys(output)));
   keys.forEach((key) => {
     if (key === "id") return;
-    if (stableJSON(a[key]) === stableJSON(output[key])) return;
+    const localValue = ownValue(a, key),
+      remoteValue = ownValue(output, key),
+      baseline = ownValue(b, key);
+    if (stableJSON(localValue) === stableJSON(remoteValue)) return;
     if (!b)
       throw new Error(
         "Case details differ from the shared copy. Export your local case for review, then remove it from the workspace and reopen the shared case.",
       );
-    if (stableJSON(a[key]) === stableJSON(b[key])) return;
-    if (stableJSON(output[key]) !== stableJSON(b[key]))
+    if (stableJSON(localValue) === stableJSON(baseline)) return;
+    if (stableJSON(remoteValue) !== stableJSON(baseline))
       throw new Error("Both copies changed " + key + ". Keep your local case and review the shared copy before saving.");
-    if (a[key] === undefined) delete output[key];
-    else output[key] = clone(a[key]);
+    if (localValue === undefined) delete output[key];
+    else assignOwnData(output, { [key]: clone(localValue) });
   });
   output.id = local.id;
   return output;
@@ -191,7 +194,7 @@ export function correctionHistoryFault(events) {
         if (fault) return fault;
         changed.add(p.replaces);
       }
-      docs.set(p.snapshot.id, Object.assign({}, p.snapshot, { eventId: ev.id }));
+      docs.set(p.snapshot.id, assignOwnData({}, p.snapshot, { eventId: ev.id }));
     }
   }
   return "";

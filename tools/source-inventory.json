@@ -994,6 +994,7 @@
     "tests/unit/audit_integrity_shape_rules.py",
     "tests/unit/audit_integrity_verification_phases.py",
     "tests/unit/audit_issuance_group_rules.py",
+    "tests/unit/audit_json_metadata_boundaries.js",
     "tests/unit/audit_language_action_rules.js",
     "tests/unit/audit_language_focus.js",
     "tests/unit/audit_language_grouping.js",

@@ -1,6 +1,6 @@
 /* Deterministic legacy migration only; schema-5 integrity migration remains helper-owned. */
 import { SCHEMA } from "./document_types.js";
-import { byTime, clone } from "./record_values.js";
+import { byTime, clone, assignOwnData } from "./record_values.js";
 /* ---------- migration ----------
    A file written today has to open years from now, after the app has moved
    on. Every load runs through here; each step upgrades one version. */
@@ -20,10 +20,10 @@ export const migId = (cid, n, kind, ref) =>
 
 export const MIGRATIONS = {
   3: function (f) {
-    return Object.assign({}, f, { schema: 4 });
+    return assignOwnData({}, f, { schema: 4 });
   },
   2: function (f) {
-    return Object.assign({}, f, { schema: 3 });
+    return assignOwnData({}, f, { schema: 3 });
   },
   1: function (f) {
     // v1 stored current state; v2 stores the events that produced it

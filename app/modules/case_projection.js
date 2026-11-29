@@ -4,7 +4,7 @@ import { SUMMARY_VERSION, normParcel, recordDay } from "../assets/shared.js";
 import { DOC_TYPES, SCHEMA, STATUS_OF } from "./document_types.js";
 import { isEffective, activeRestrictions, supplemental, isSnowCase } from "./document_rules.js";
 import { addDays } from "./calendar.js";
-import { byTime, clone } from "./record_values.js";
+import { byTime, clone, assignOwnData } from "./record_values.js";
 import { moneyNum } from "./presentation_format.js";
 import { respondentKey } from "./citation_policy.js";
 import { isSnowDocument } from "./record_sources.js";
@@ -22,7 +22,7 @@ function patchVisit(state, ev, patch) {
   if (!r) return;
   r.date = patch.date;
   r.time = patch.time;
-  r.results = Object.assign({}, r.results, clone(patch.results));
+  r.results = assignOwnData({}, r.results, clone(patch.results));
   r.amendedAt = ev.at;
   r.amendedBy = ev.by;
 }
@@ -33,7 +33,7 @@ function applyCorrection(state, ev, p, d) {
     old.superseded = { at: ev.at, by: ev.by, replacedBy: d.id, reason: p.reason };
     if (old.void) old.void.replacedBy = d.id;
   }
-  d.revision = Object.assign({}, d.revision, { at: ev.at, by: ev.by });
+  d.revision = assignOwnData({}, d.revision, { at: ev.at, by: ev.by });
   if (p.visitCorrection) patchVisit(state, ev, p.visitCorrection);
 }
 
