@@ -3,6 +3,16 @@
 /** @template T @param {T} o @returns {T} */
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 
+/* JSON keys are data, including __proto__; do not invoke target prototype setters when copying them. */
+/** @template {object} T @param {T} target @param {...(object|null|undefined)} sources @returns {T} */
+export function assignOwnData(target, ...sources) {
+  for (const source of sources) Object.defineProperties(target, Object.getOwnPropertyDescriptors({ ...source }));
+  return target;
+}
+
+/** @param {object|null|undefined} value @param {string} key @returns {unknown} */
+export const ownValue = (value, key) => (value && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined);
+
 /** @param {{at:string,id:string}} a @param {{at:string,id:string}} b */
 export const byTime = (a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1);
 
@@ -18,7 +28,7 @@ export function stableJSON(value) {
   return JSON.stringify(value, function (/** @type {string} */ key, /** @type {unknown} */ v) {
     if (v && typeof v === "object" && !Array.isArray(v)) {
       /** @type {Record<string, unknown>} */
-      const out = {};
+      const out = Object.create(null);
       Object.keys(v)
         .sort()
         .forEach((k) => (out[k] = Reflect.get(v, k)));

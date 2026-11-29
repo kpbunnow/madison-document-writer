@@ -2,7 +2,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { caseFileFault, mergeCaseDetails } from "./case_file_rules.js";
 import { migrate } from "./case_migrations.js";
-import { clone } from "./record_values.js";
+import { clone, assignOwnData } from "./record_values.js";
 import { bumpSeq, mergeCaseEvents, project, replay, rememberSaved } from "./case_records.js";
 import { kase } from "./writer_queries.js";
 import { INSPECTORS } from "./data/inspectors.js";
@@ -121,7 +121,7 @@ export function createCaseLoading(services) {
       } else if (isSaved) {
         const combined = mergeCaseDetails(k, inc, workspace.SAVE_CHECKPOINTS[k.id] && workspace.SAVE_CHECKPOINTS[k.id].case);
         Object.keys(k).forEach((key) => delete k[key]);
-        Object.assign(k, combined);
+        assignOwnData(k, combined);
       }
       added = mergeCaseEvents(k, f);
       project();

@@ -1,5 +1,5 @@
 // @ts-check
-import { caseDetails, stableJSON, clone } from "./record_values.js";
+import { caseDetails, stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 /* The real request producer and acknowledgment consumer shared by amendment and folder saves.
    No state, clock, transport or trust cache. The caller keeps all effect ordering. */
 /** @typedef {import('./contracts.js').CaseFile} CaseFile */
@@ -56,12 +56,13 @@ export async function saveCaseStore(helperJSON, name, file, base, checkpoint, id
  * @param {Record<string,unknown>} k @param {string} cid @param {Record<string,unknown>} localBefore
  * @param {CaseStoreAcknowledgment} result */
 export function mergeSavedCase(services, k, cid, localBefore, result) {
-  const savedCase = Object.assign({}, caseDetails(result.file.case), { id: cid });
+  const savedCase = { ...caseDetails(result.file.case), id: cid };
   new Set(Object.keys(localBefore).concat(Object.keys(savedCase))).forEach((key) => {
     if (key === "id") return;
-    if (stableJSON(k[key]) === stableJSON(localBefore[key])) {
-      if (savedCase[key] === undefined) delete k[key];
-      else k[key] = clone(savedCase[key]);
+    if (stableJSON(ownValue(k, key)) === stableJSON(ownValue(localBefore, key))) {
+      const value = ownValue(savedCase, key);
+      if (value === undefined) delete k[key];
+      else assignOwnData(k, { [key]: clone(value) });
     }
   });
   services.mergeCaseEvents(k, clone(result.file));
@@ -78,9 +79,10 @@ export function applyCommittedCase(services, cases, file, result) {
       submitted = caseDetails(file.case);
     new Set(Object.keys(submitted).concat(Object.keys(saved))).forEach((key) => {
       if (key === "id") return;
-      if (stableJSON(current[key]) === stableJSON(submitted[key])) {
-        if (saved[key] === undefined) delete current[key];
-        else current[key] = clone(saved[key]);
+      if (stableJSON(ownValue(current, key)) === stableJSON(ownValue(submitted, key))) {
+        const value = ownValue(saved, key);
+        if (value === undefined) delete current[key];
+        else assignOwnData(current, { [key]: clone(value) });
       }
     });
     services.mergeCaseEvents(current, clone(result.file));

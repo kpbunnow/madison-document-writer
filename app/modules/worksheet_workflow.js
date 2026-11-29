@@ -5,7 +5,7 @@ import { editorState as editor } from "./editor_state.js";
 import { dueContext, dueDateSpacingConflicts } from "./deadline_assignment.js";
 import { inspAt } from "./inspection_facts.js";
 import { recordDay } from "../assets/shared.js";
-import { clone } from "./record_values.js";
+import { clone, assignOwnData } from "./record_values.js";
 import { OUTCOMES } from "./document_types.js";
 import { doc, docCase, docsFor, insp, reinsp, reinspFor, unchecked } from "./writer_queries.js";
 import { distinctDues } from "./document_rules.js";
@@ -113,7 +113,7 @@ export function createWorksheetWorkflow(services) {
     if (!r || !r.draft || !r.previousDraft || r.docId) return false;
     const d = clone(r.previousDraft),
       snapshot = clone(r.previousWorksheet);
-    Object.assign(r, snapshot, { draft: true });
+    assignOwnData(r, snapshot, { draft: true });
     delete r.previousDraft;
     delete r.previousWorksheet;
     workspace.DOCS.unshift(d);
