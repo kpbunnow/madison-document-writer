@@ -62,6 +62,8 @@ export function createDraftPersistence(services) {
 
   async function restoreDrafts() {
     const b = await services.idbGet("drafts", services.IDB_OK);
+    if (Array.isArray(b?.cases) && b.cases.some((k) => !k || typeof k.id !== "string" || !k.id.trim()))
+      throw new Error("Saved workspace contains an invalid case identifier. Stored data has been kept for recovery.");
     restoreDraftContext(b);
     if (!b || !Array.isArray(b.cases)) return;
     if (typeof b.seq === "number") workspace.seq = Math.max(workspace.seq, b.seq);
