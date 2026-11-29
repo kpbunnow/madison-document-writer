@@ -566,6 +566,7 @@ const scopedServices = {
     ,
     "./screen_html.js",
     "./inspector_cases.js",
+    "./record_integrity.js",
   ],
   "reports_services.js": [
     "./helper_stopped.js",

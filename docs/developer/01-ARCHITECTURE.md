@@ -360,3 +360,6 @@ Folder-backed Open saved case and Browse enumerate through one private workspace
 
 
 Recovery refresh loops check the same retained-proof/revision context as domain data before accepting a device write. A proof change during import recovery or cancelled-case/workspace refresh causes another current snapshot, preserving the latest proof bytes without changing the live verification verdict or claiming successful storage after refusal.
+
+
+Shared-case replacement and generic workspace patches reuse `record_integrity.recoveryProofGuard` alongside a current workspace/view signature at their device-write boundary. Changed work cancels staged application only after a stable current-draft refresh, with explicit keep-open/backup guidance if that refresh fails. Shared replacement holds the existing autosave barrier so older writes precede it and newer snapshots follow release. The verified acknowledgment and live commit share one synchronous continuation. This same-area leaf dependency is explicitly allowlisted; it does not install proofs or expand storage/trust authority. Earlier lookup/confirmation intervals retain their own contracts.

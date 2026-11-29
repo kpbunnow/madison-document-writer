@@ -7,6 +7,7 @@ import { caseFileFault, caseFileName } from "./case_file_rules.js";
 import { doc, eventsFor, kase } from "./writer_queries.js";
 import { esc } from "./presentation_format.js";
 import { nowISO } from "./calendar.js";
+import { recoveryProofGuard } from "./record_integrity.js";
 import { BUILD } from "./data/build_identity.js";
 import { savedCaseState, savedWorkHTML } from "./saved_work.js";
 import { html, raw } from "./screen_html.js";
@@ -540,27 +541,87 @@ async function languageCatalogOpenChangedShared(services) {
     if (stableJSON(fresh.case) !== stableJSON(c.file.case) || stableJSON(fresh.events) !== stableJSON(c.file.events))
       throw new Error("Shared case changed again. Review it before replacing local work.");
     if (workspace.PREFLIGHT_CONFLICT !== c) return;
-    const staged = stageSharedReplacement(services, k, fresh);
-    if (!(await services.idbSet("drafts", staged))) throw new Error("Browser storage could not save the replacement.");
-    workspace.CASES = staged.cases;
-    workspace.DOCS = staged.docs;
-    workspace.REINSP = staged.reinsp;
-    workspace.EVENTS = staged.events;
-    editor.RECORD_ATTEMPTS = staged.recordAttempts;
-    workspace.SAVE_CHECKPOINTS = staged.checkpoints;
-    editor.WORK = staged.work;
-    services.clearWalk();
-    services.project();
-    workspace.PREFLIGHT_CONFLICT = null;
-    editor.state.modal = null;
-    editor.state.screen = "cases";
-    services.render();
+    await installChangedShared(services, k, fresh);
   } catch (e) {
     services.toast("Local work kept: " + e.message);
   }
 }
 
+function workspacePatchContext() {
+  return stableJSON([
+    workspace.CASES,
+    workspace.DOCS,
+    workspace.REINSP,
+    workspace.EVENTS,
+    workspace.PENDING,
+    workspace.SAVE_CHECKPOINTS,
+    workspace.seq,
+    editor.WORK,
+    editor.RECORD_ATTEMPTS,
+    editor.state,
+  ]);
+}
+
+async function retainCurrentWorkspacePatch(services) {
+  for (;;) {
+    const before = workspacePatchContext(),
+      proofGuard = recoveryProofGuard(services.recordIntegrity),
+      current = clone(services.draftBundle());
+    if (!(await services.idbSet("drafts", current)))
+      throw new Error("The latest work could not be saved. Keep this tab open and download a workspace backup.");
+    if (before === workspacePatchContext() && proofGuard.unchanged())
+      throw new Error("Workspace change cancelled because newer work arrived. The newer work has been saved; review the change again.");
+  }
+}
+
+async function writeWorkspacePatch(services, staged, before, commit, failure = "Browser storage could not save the change. Local work was kept.") {
+  const proofGuard = recoveryProofGuard(services.recordIntegrity);
+  if (!(await services.idbSet("drafts", staged))) throw new Error(failure);
+  if (before !== workspacePatchContext() || !proofGuard.unchanged()) await retainCurrentWorkspacePatch(services);
+  return commit(staged);
+}
+
+async function installChangedShared(services, k, fresh) {
+  if (editor.WORK_PATCH) throw new Error("Another workspace change is saving");
+  const previous = editor.WORK_PATCH,
+    requested = workspacePatchContext();
+  let unlock;
+  editor.WORK_PATCH = new Promise((resolve) => {
+    unlock = resolve;
+  });
+  try {
+    await editor.LOCAL_SAVE_CHAIN;
+    if (requested !== workspacePatchContext()) throw new Error("Workspace change cancelled because newer work arrived. Current work was kept.");
+    const staged = stageSharedReplacement(services, k, fresh);
+    return await writeWorkspacePatch(
+      services,
+      staged,
+      requested,
+      () => {
+        workspace.CASES = staged.cases;
+        workspace.DOCS = staged.docs;
+        workspace.REINSP = staged.reinsp;
+        workspace.EVENTS = staged.events;
+        editor.RECORD_ATTEMPTS = staged.recordAttempts;
+        workspace.SAVE_CHECKPOINTS = staged.checkpoints;
+        editor.WORK = staged.work;
+        services.clearWalk();
+        services.project();
+        workspace.PREFLIGHT_CONFLICT = null;
+        editor.state.modal = null;
+        editor.state.screen = "cases";
+        services.render();
+      },
+      "Browser storage could not save the replacement.",
+    );
+  } finally {
+    editor.WORK_PATCH = previous;
+    unlock();
+  }
+}
+
 async function languageCatalogPersistWorkspacePatch(services, prepare, commit) {
+  const requested = workspacePatchContext();
   if (editor.WORK_PATCH) throw new Error("Another workspace change is saving");
   let unlock;
   editor.WORK_PATCH = new Promise((resolve) => {
@@ -568,15 +629,18 @@ async function languageCatalogPersistWorkspacePatch(services, prepare, commit) {
   });
   try {
     await editor.LOCAL_SAVE_CHAIN;
+    if (requested !== workspacePatchContext()) throw new Error("Workspace change cancelled because newer work arrived. Current work was kept.");
     services.captureWork();
-    const staged = prepare(clone(services.draftBundle()));
-    if (!(await services.idbSet("drafts", staged))) throw new Error("Browser storage could not save the change. Local work was kept.");
-    commit(staged);
-    editor.LOCAL_SAVE = { ok: true, at: nowISO(), saving: false };
-    ++editor.LOCAL_CHANGED;
-    workspace.DIRTY = false;
-    services.scheduleRecoveryBackup();
-    return true;
+    const before = workspacePatchContext(),
+      staged = prepare(clone(services.draftBundle()));
+    return await writeWorkspacePatch(services, staged, before, () => {
+      commit(staged);
+      editor.LOCAL_SAVE = { ok: true, at: nowISO(), saving: false };
+      ++editor.LOCAL_CHANGED;
+      workspace.DIRTY = false;
+      services.scheduleRecoveryBackup();
+      return true;
+    });
   } finally {
     unlock();
     editor.WORK_PATCH = null;
