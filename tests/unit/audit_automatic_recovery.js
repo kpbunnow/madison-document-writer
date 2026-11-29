@@ -54,7 +54,11 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
   tick = () => new Promise(setImmediate);
 (async () => {
   const built = await esbuild.build({
-    stdin: { contents: "export {createAutomaticRecovery} from './automatic_recovery.js'; export {WriterState} from './state.js';", resolveDir: dir },
+    stdin: {
+      contents:
+        "export {createAutomaticRecovery} from './automatic_recovery.js'; export {WriterState} from './state.js'; export {badIds} from './case_file_rules.js';",
+      resolveDir: dir,
+    },
     define: { __TEST_BUILD__: "false" },
     bundle: true,
     format: "cjs",
@@ -70,7 +74,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
   });
   const box = { exports: {} };
   new Function("module", "exports", built.outputFiles[0].text)(box, box.exports);
-  const { createAutomaticRecovery, WriterState: s } = box.exports;
+  const { createAutomaticRecovery, badIds, WriterState: s } = box.exports;
   assert.deepEqual(s, {});
   createAutomaticRecovery(new Proxy({}, { get: (_, k) => assert.fail("premature service " + String(k)) }));
   assert.deepEqual(s, {});
@@ -213,6 +217,35 @@ const copy = (v) => JSON.parse(JSON.stringify(v)),
     assert.equal(api.recoveryWorkspace(), null);
     assert.equal(api.recoveryCaseKey("one"), null);
   }
+  // Literal case IDs are data; new backup keys must survive storage and owner reconstruction.
+  for (const cid of ["__proto__", "constructor", "toString", "hasOwnProperty", "ordinary"]) {
+    reset();
+    s.CASES = [{ id: cid, number: "BLD2026-00001" }];
+    s.DOCS = [{ id: "issued_one", caseId: cid, draft: false }];
+    s.REINSP = [];
+    s.PENDING = [];
+    s.RECORD_ATTEMPTS = {};
+    s.EVENTS = { [cid]: [] };
+    s.WORK = { entry: {}, recordForms: { "issued_one:recordnote": { text: "Retain this note" } } };
+    assert.equal(badIds({ cases: s.CASES, docs: s.DOCS }), false, "these literal IDs satisfy the actual file contract");
+    const key = api.recoveryCaseKey(cid);
+    assert.equal(typeof key, "string", cid + ": a real backup key");
+    assert.match(key, /^[a-f0-9]{32}$/);
+    const stored = JSON.parse(store["case-keys"]);
+    assert.equal(Object.hasOwn(stored, cid), true);
+    assert.equal(stored[cid], key);
+    assert.equal(Object.getPrototypeOf(stored), Object.prototype);
+    assert.equal(createAutomaticRecovery(services).recoveryCaseKey(cid), key);
+    assert.equal(randomCalls, 2, "an existing key is never reassigned");
+    const jobs = api.recoveryJobs();
+    assert.equal(jobs.length, 1, "an issued document's unfinished note schedules a backup");
+    assert.equal(jobs[0].case, key);
+    assert.deepEqual(jobs[0].backup.included, ["1 record form(s)"]);
+    assert.deepEqual(jobs[0].backup.bundle.work.recordForms, s.WORK.recordForms);
+    await api.backupUnfinished(jobs);
+    assert.deepEqual(writes, jobs, "the complete note reaches the actual helper boundary");
+  }
+  console.log("PASS 5 literal-case-key cases: persisted identity, reconstruction and real note backup jobs");
   reset();
   let snapshot = api.recoverySnapshot("one", "b".repeat(32));
   assert.equal(snapshot.format, "madison-draft-recovery");

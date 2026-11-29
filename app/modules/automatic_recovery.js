@@ -2,7 +2,7 @@ import { startupState as startup } from "./startup_state.js";
 import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { recoveryState as recovery } from "./recovery_state.js";
-import { stableJSON, clone } from "./record_values.js";
+import { stableJSON, clone, ownValue, assignOwnData } from "./record_values.js";
 import { checkpointFor, doc, eventsFor, kase } from "./writer_queries.js";
 import { nowISO } from "./calendar.js";
 import { BUILD } from "./data/build_identity.js";
@@ -26,11 +26,11 @@ function autoRecoveryWorkspace(services) {
 function autoRecoveryCaseKey(services, cid) {
   try {
     const map = JSON.parse(services.localStorage.getItem(services.RECOVERY_CASE_KEYS) || "{}");
-    if (!/^[a-f0-9]{32}$/.test(map[cid] || "")) {
-      map[cid] = services.rnd12() + services.rnd12();
+    if (!/^[a-f0-9]{32}$/.test(ownValue(map, cid) || "")) {
+      assignOwnData(map, { [cid]: services.rnd12() + services.rnd12() });
       services.localStorage.setItem(services.RECOVERY_CASE_KEYS, JSON.stringify(map));
     }
-    return map[cid];
+    return ownValue(map, cid);
   } catch {
     return null;
   }
