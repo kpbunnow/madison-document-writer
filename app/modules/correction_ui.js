@@ -7,6 +7,7 @@ import { DOC_TYPES, OUTCOMES } from "./document_types.js";
 import { esc } from "./presentation_format.js";
 import { INSPECTORS } from "./data/inspectors.js";
 import { html, raw } from "./screen_html.js";
+import { ownValue } from "./record_values.js";
 
 /* Record-action dialog (withdraw, note, follow-through). Builders take what they render from. */
 const RECORD_ACTION_KINDS = { void: "document.voided", recordnote: "document.annotated", reconcile: "document.reconciled" };
@@ -158,7 +159,7 @@ function correctionVisitEditorHTML(services, d) {
                   '<option value="' +
                   `${esc(o.id)}` +
                   '" ' +
-                  `${((d.correction.outcomes || {})[it.id] || res.oc) === o.id ? "selected" : ""}` +
+                  `${(ownValue(d.correction.outcomes, it.id) || res.oc) === o.id ? "selected" : ""}` +
                   ">" +
                   `${esc(o.label)}` +
                   "</option>",

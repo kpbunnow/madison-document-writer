@@ -1,9 +1,10 @@
 /* Supported retained item identities must survive worksheet and correction result dictionaries. */
 const assert = require("node:assert/strict"),
+  { JSDOM } = require("jsdom"),
   { compile } = require("../fixtures/equivalence_harness.cjs");
 (async () => {
   const api = await compile(
-      'export {createCorrectionPreparation} from "./correction_preparation.js";export {createCorrectionEvents} from "./correction_events.js";export {createReinspection} from "./reinspection.js";export {createReinspectionEntry} from "./reinspection_entry.js";export {recordRemaining} from "./reinspection_batch.js";',
+      'export {createCorrectionUI} from "./correction_ui.js";export {createCorrectionPreparation} from "./correction_preparation.js";export {createCorrectionEvents} from "./correction_events.js";export {createReinspection} from "./reinspection.js";export {createReinspectionEntry} from "./reinspection_entry.js";export {recordRemaining} from "./reinspection_batch.js";',
     ),
     s = api.WriterState,
     copy = (value) => JSON.parse(JSON.stringify(value)),
@@ -131,6 +132,18 @@ const assert = require("node:assert/strict"),
       assert.equal(created.results[key].oc, "corrected");
       assert.equal(created.results[key].on, "2026-11-19");
       assert.equal(Object.getPrototypeOf(created.results), Object.prototype);
+    });
+    await check(key + " displayed correction outcome", () => {
+      const { source, draft } = reset("root");
+      source.items[0].id = key;
+      draft.items[0].id = key;
+      Object.assign(draft.correction, { case: {}, reason: "Synthetic correction", actionDate: "2026-11-20" });
+      globalThis.__TEST_BUILD__ = false;
+      const ui = api.createCorrectionUI({ today: new Date("2026-11-20T12:00:00Z"), correctionTypeAllowed: () => false, correctionChanges: () => [] }),
+        selected = () => JSDOM.fragment(ui.correctionPanel(draft)).querySelector("select[data-correction-outcome]").value;
+      assert.equal(selected(), "none", "no choice must display the actual recorded outcome");
+      draft.correction.outcomes = own(key, "noaccess");
+      assert.equal(selected(), "noaccess", "an own explicit selection remains visible");
     });
     await check(key + " batch undo retains prior details", () => {
       const { source, visit } = reset(key);
