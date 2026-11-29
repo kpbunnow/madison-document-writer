@@ -35,7 +35,7 @@ const assert = require("node:assert/strict"),
     );
   }
   for (const field of ["id", "number"]) {
-    for (const value of [1, true, {}, ["text"], null, ""]) {
+    for (const value of [1, true, {}, ["text"], null, "", { toString: null, valueOf: null }, { toString: 3 }]) {
       reset();
       const before = copy(s),
         original = s.CASES[0],

@@ -137,8 +137,9 @@ function caseEventFault(e, seen, at) {
 // The case record itself, then its recipients, in the original refusal order.
 function caseRecordFault(k) {
   if (!k || typeof k !== "object") return "it carries no case";
-  if (!String(k.id || "").trim() || !String(k.number || "").trim()) return "the case has no number";
+  if (!k.id || !k.number) return "the case has no number";
   if (typeof k.id !== "string" || typeof k.number !== "string") return "the case identity and number must be text";
+  if (!k.id.trim() || !k.number.trim()) return "the case has no number";
   return caseRecipientFault(k);
 }
 
