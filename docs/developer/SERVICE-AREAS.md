@@ -12,10 +12,10 @@ Maintainability item 2 measured the owners' lazy dependencies before choosing a 
 | --- | --- | --- | --- | --- |
 | Feature owners | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 96 | 90 |
 | Screens and shell | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 55 | 91 |
-| Case work | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 115 | 171 |
+| Case work | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 114 | 171 |
 | Records, publication and correction | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 32 | 19 |
 | Storage and recovery | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 50 | 76 |
-| Documents and history | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 79 | 118 |
+| Documents and history | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 79 | 117 |
 | Event owners | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 232 | 2 |
 | Core wiring and startup | 2 | `A11Y`, `writerStartup` | 12 | 69 |
 | base (`app_base.js`) | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 35 |

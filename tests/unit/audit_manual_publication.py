@@ -1,6 +1,8 @@
 """Manual editions are generated in staging and replaced together, or not at all."""
 
 import json, os, re, shutil, tempfile, unittest, zipfile
+import xml.etree.ElementTree as ET
+from xml.dom import minidom
 from html import escape
 from pathlib import Path
 from unittest.mock import patch
@@ -202,6 +204,60 @@ class ManualPublication(unittest.TestCase):
             shutil.copyfile(staging / name, self.staff / name)
         with self.assertRaisesRegex(ValueError, "PDF edition lacks 'Manual source digest " + digest):
             manual.check_editions(self.staff, digest, IDENTITY, read_pdf)
+
+    def test_real_word_rebuilds_keep_unique_styles_and_original_layout(self):
+        word = self.staff / "Program_Instruction_Manual.docx"
+        shutil.copyfile(ROOT / "docs/staff" / word.name, word)
+        with zipfile.ZipFile(word) as archive:
+            baseline = archive.read("word/styles.xml")
+            retained = {name: archive.read(name) for name in archive.namelist() if "/media/" in name or "/fonts/" in name or name.endswith(".rels")}
+        ns = "{" + manual.WORD["w"] + "}"
+        styles = ET.fromstring(baseline)
+        original = {
+            node.get(ns + "styleId"): ET.canonicalize(ET.tostring(node, encoding="unicode"))
+            for node in styles
+            if node.tag == ns + "style" and not node.get(ns + "styleId", "").endswith("Tok")
+        }
+        for _ in range(2):
+            self.build(pandoc=manual.run_pandoc)
+            with zipfile.ZipFile(word) as archive:
+                current = ET.fromstring(archive.read("word/styles.xml"))
+                ids = [node.get(ns + "styleId") for node in current if node.tag == ns + "style"]
+                self.assertEqual(len(ids), len(set(ids)), "actual Pandoc rebuild must not accumulate duplicate style IDs")
+                layout = {
+                    node.get(ns + "styleId"): ET.canonicalize(ET.tostring(node, encoding="unicode"))
+                    for node in current
+                    if node.get(ns + "styleId") in original
+                }
+                self.assertEqual(layout, original, "existing text, heading and table styles remain unchanged")
+                self.assertEqual({name: archive.read(name) for name in retained}, retained, "media, fonts and relationships remain unchanged")
+
+    def test_conflicting_word_styles_refuse_before_publication(self):
+        word = self.staff / "Program_Instruction_Manual.docx"
+        with zipfile.ZipFile(ROOT / "docs/staff" / word.name) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        document = minidom.parseString(parts["word/styles.xml"])
+        try:
+            original = next(
+                node
+                for node in document.getElementsByTagNameNS(manual.WORD["w"], "style")
+                if node.getAttributeNS(manual.WORD["w"], "styleId") == "Normal"
+            )
+            style = original.cloneNode(deep=True)
+            value = "1" if style.getAttributeNS(manual.WORD["w"], "customStyle") != "1" else "0"
+            style.setAttributeNS(manual.WORD["w"], style.prefix + ":customStyle", value)
+            document.documentElement.appendChild(style)
+            parts["word/styles.xml"] = document.toxml(encoding="utf-8")
+        finally:
+            document.unlink()
+        with zipfile.ZipFile(word, "w") as archive:
+            for name, data in parts.items():
+                archive.writestr(name, data)
+        self.maintained = self.snapshot()
+        self.edit_source()
+        with self.assertRaisesRegex(ValueError, "Conflicting Word style definitions: Normal"):
+            self.build(pandoc=manual.run_pandoc)
+        self.assert_unchanged_and_clean()
 
     def test_pdf_inspection_is_required(self):
         with patch.object(shutil, "which", return_value=None), self.assertRaisesRegex(RuntimeError, "pdftotext"):
