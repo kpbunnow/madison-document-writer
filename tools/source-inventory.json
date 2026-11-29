@@ -1038,6 +1038,7 @@
     "tests/unit/audit_pdf_artifacts.js",
     "tests/unit/audit_pdf_filing_explanation.js",
     "tests/unit/audit_pdf_filing_rules.js",
+    "tests/unit/audit_pdf_location_keys.js",
     "tests/unit/audit_pdf_post_rules.py",
     "tests/unit/audit_pdf_publication.py",
     "tests/unit/audit_perm.js",
