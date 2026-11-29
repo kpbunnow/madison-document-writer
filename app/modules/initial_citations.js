@@ -2,7 +2,7 @@
 import { checkTarget, citSelector } from "./presentation_format.js";
 
 import { docInsp, docsFor } from "./writer_queries.js";
-import { clone, citationNumbersTaken } from "./record_values.js";
+import { clone, citationNumbersTaken, ownValue, assignOwnData } from "./record_values.js";
 import { courtTime } from "./document_types.js";
 import { canonicalOrdinance, refreshDraftPricing } from "./citation_policy.js";
 // Bring one review node up to date in place; a focused text control keeps its node so typing is not interrupted.
@@ -133,8 +133,8 @@ export function initInitialCitations(services) {
     d.initialCitationId = d.initialCitationId || services.uid("d");
     for (const i of d.items.filter((i) => i.cite && !i.done && !i.withdrawn)) {
       const sections = (i.sections || []).map(canonicalOrdinance).filter(Boolean),
-        existing = d.cits[i.id];
-      if (d.depositRequests?.[i.id]) continue;
+        existing = ownValue(d.cits, i.id);
+      if (ownValue(d.depositRequests, i.id)) continue;
       if (existing) {
         if (existing.preparedSections && JSON.stringify(existing.preparedSections) !== JSON.stringify(sections)) {
           if (existing.autoFilledCharge) {
@@ -149,21 +149,23 @@ export function initInitialCitations(services) {
       }
       const at = services.inspAt(d),
         ord = sections.length === 1 ? sections[0] : "";
-      d.cits[i.id] = {
-        num: services.citationNumber(),
-        ord,
-        autoFilledCharge: !!ord,
-        preparedSections: sections,
-        desc: String(i.title || "").toUpperCase(),
-        deptId: docInsp(d).badge || "",
-        issued: d.mailed,
-        issuedAutomatic: true,
-        courtDate: services.nextCourtDate(d.mailed),
-        courtTime: courtTime(),
-        tier: services.citationTier(d.caseId, i.no),
-        depositMode: "schedule",
-        comment: "Initial inspection on " + services.fmtDate(at.date) + " documented " + String(i.title || "the violation") + ".",
-      };
+      assignOwnData(d.cits, {
+        [i.id]: {
+          num: services.citationNumber(),
+          ord,
+          autoFilledCharge: !!ord,
+          preparedSections: sections,
+          desc: String(i.title || "").toUpperCase(),
+          deptId: docInsp(d).badge || "",
+          issued: d.mailed,
+          issuedAutomatic: true,
+          courtDate: services.nextCourtDate(d.mailed),
+          courtTime: courtTime(),
+          tier: services.citationTier(d.caseId, i.no),
+          depositMode: "schedule",
+          comment: "Initial inspection on " + services.fmtDate(at.date) + " documented " + String(i.title || "the violation") + ".",
+        },
+      });
       services.applyDeposit(d, i.id, ord);
     }
     refreshDraftPricing(services.citationPricing, d);

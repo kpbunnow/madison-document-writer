@@ -638,6 +638,7 @@ const scopedServices = {
     "./screen_html.js",
   ],
   "citation_pricing.js": [
+    "./record_values.js",
     "./workspace_state.js",
     "./editor_state.js",
     "../assets/shared.js",
@@ -649,6 +650,7 @@ const scopedServices = {
     "./writer_queries.js",
   ],
   "deposit_step.js": [
+    "./record_values.js",
     // Incomplete draft dates use the established calendar validator before calculating a manual deposit.
     "./calendar.js",
     "./screen_html.js",

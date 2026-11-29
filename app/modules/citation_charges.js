@@ -1,7 +1,7 @@
 import { canonicalOrdinance, cents, assessmentCents, resolveOrdinance, resolveCitationAmount } from "./citation_policy.js";
 import { CITFEES } from "./document_types.js";
 import { correctionSource } from "./writer_queries.js";
-import { clone } from "./record_values.js";
+import { clone, ownValue, assignOwnData } from "./record_values.js";
 import { itemLibraryKey } from "./document_rules.js";
 
 export function chargeChoices(i) {
@@ -97,7 +97,7 @@ export function lookupForf(sections, libraryKey = "", entryId = "", date) {
 }
 
 function refreshChangedDepositRequest(services, d, i, c, iid) {
-  if (d.depositRequests?.[iid] === c) {
+  if (ownValue(d.depositRequests, iid) === c) {
     const price = resolveCitationAmount({
       ordinance: c.ord,
       libraryItem: itemLibraryKey(i),
@@ -114,7 +114,7 @@ function refreshChangedDepositRequest(services, d, i, c, iid) {
 export function createCitationCharges(services) {
   function changeCharge(d, iid, value) {
     const i = (d.items || []).find((x) => x.id === iid),
-      c = d.cits?.[iid] || d.depositRequests?.[iid];
+      c = ownValue(d.cits, iid) || ownValue(d.depositRequests, iid);
     if (!c) return false;
     const ord = chargeValue(value);
     if (ord === chargeValue(c.ord)) {
@@ -123,7 +123,7 @@ export function createCitationCharges(services) {
     }
     c.ord = ord;
     clearChargeBasis(c, i);
-    const original = d.correction && correctionSource(d)?.cits?.[iid];
+    const original = d.correction && ownValue(correctionSource(d)?.cits, iid);
     if (original && chargeValue(original.ord) === ord) {
       // Returning to the unchanged original restores its complete retained basis, including absent fields.
       // Do not run applyDeposit: it resets the method and approvals before refresh recognizes a correction.
@@ -132,12 +132,12 @@ export function createCitationCharges(services) {
         else delete c[key];
       }
       d.cits = d.cits || {};
-      d.cits[iid] = c;
+      assignOwnData(d.cits, { [iid]: c });
       delete d.depositRequests?.[iid];
       services.citationPricing.refresh(d);
       return true;
     }
-    if (d.cits?.[iid] === c) {
+    if (ownValue(d.cits, iid) === c) {
       applyDeposit(d, iid, ord);
       return true;
     }
@@ -147,7 +147,7 @@ export function createCitationCharges(services) {
   }
 
   function applyDeposit(d, iid, ord) {
-    const c = (d.cits || {})[iid];
+    const c = ownValue(d.cits, iid);
     if (!c) return;
     d.authoringVersion = Math.max(11, d.authoringVersion || 0);
     c.depositMode = "schedule";
