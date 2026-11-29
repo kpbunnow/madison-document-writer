@@ -3,7 +3,7 @@ import { html, raw } from "./screen_html.js";
 import { dueDateSpacingConflicts } from "./deadline_assignment.js";
 import { inspAt } from "./inspection_facts.js";
 import { recordDay } from "../assets/shared.js";
-import { stableJSON } from "./record_values.js";
+import { stableJSON, ownValue } from "./record_values.js";
 import { CITFEES, DOCBODY } from "./document_types.js";
 import { parseDate, parseTime, validISO } from "./calendar.js";
 import { checkAttr, checkTarget, citSelector, countBlanks, esc as dep_esc, itemSelector, money, validMoney } from "./presentation_format.js";
@@ -303,7 +303,7 @@ function depositFault(services, c, d = null, i = null) {
 function isDepositComplete(services, d) {
   return (
     !Object.keys(d.depositRequests || {}).length &&
-    (d.items || []).filter((i) => i.cite && !i.withdrawn).every((i) => !depositFault(services, d.cits?.[i.id] || {}, d, i))
+    (d.items || []).filter((i) => i.cite && !i.withdrawn).every((i) => !depositFault(services, ownValue(d.cits, i.id) || {}, d, i))
   );
 }
 
@@ -384,7 +384,7 @@ function depositRequestEntry(services, i, request, prefix) {
 }
 
 // The citation being edited; a charge still awaiting its deposit basis is edited on its request.
-const citationEditTarget = (d, id, field) => d.cits[id] || (field === "ord" ? d.depositRequests?.[id] : null);
+const citationEditTarget = (d, id, field) => ownValue(d.cits, id) || (field === "ord" ? ownValue(d.depositRequests, id) : null);
 
 // What an accepted citation field edit changes next: its markers, the pricing it depends on, fees and review.
 function afterCitationFieldEdit(services, { d, id, c, field, value }) {
@@ -464,12 +464,12 @@ function scheduleChecks(services, d, c, prefix, check) {
 }
 
 function itemAuthoringChecks(services, d, i, out, collect) {
-  const c = (d.cits || {})[i.id] || {},
+  const c = ownValue(d.cits, i.id) || {},
     prefix = "Citation for item " + i.no + ": ",
     old = correctionSource(d),
-    original = old && (old.cits || {})[i.id];
+    original = old && ownValue(old.cits, i.id);
   collect.target(i);
-  const request = d.depositRequests?.[i.id];
+  const request = ownValue(d.depositRequests, i.id);
   if (request) {
     out.push(depositRequestEntry(services, i, request, prefix));
     return;
@@ -682,8 +682,8 @@ function chargeCardHTML(i, c, request, held, fault, summary, body) {
 }
 
 function chargeCard(services, d, i) {
-  const request = d.depositRequests?.[i.id],
-    c = d.cits?.[i.id] || request;
+  const request = ownValue(d.depositRequests, i.id),
+    c = ownValue(d.cits, i.id) || request;
   if (!c) return "";
   const mode = c.depositMode || "schedule",
     fault = request ? request.reason : depositFault(services, c, d, i),

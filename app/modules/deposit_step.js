@@ -7,6 +7,7 @@ import { validISO } from "./calendar.js";
 import { itemLibraryKey } from "./document_rules.js";
 import { CITATION_POLICY, assessmentCents, canonicalOrdinance, cents, courtCents, resolveCitationAmount } from "./citation_policy.js";
 import { workspaceState } from "./workspace_state.js";
+import { ownValue, assignOwnData } from "./record_values.js";
 /* Required completion is stored as a request, never as a blank citation. */
 function applyApprovedDeposit(services, c, d) {
   if (!["base", "total"].includes(c.depositMode) || String(c.depositSource || "").trim().length < 10) return false;
@@ -29,7 +30,7 @@ function applyApprovedDeposit(services, c, d) {
 }
 
 function depositStepComplete(services, d, id, values) {
-  const request = d.depositRequests?.[id];
+  const request = ownValue(d.depositRequests, id);
   if (!request) return false;
   const i = d.items.find((x) => x.id === id),
     c = { ...request, ...values },
@@ -75,7 +76,7 @@ function storeCompletedDeposit(d, id, c, i, ord) {
   c.differentChargeSource = c.preparedSections.includes(ord) ? c.differentChargeSource : c.depositSource;
   d.authoringVersion = Math.max(11, d.authoringVersion || 0);
   d.cits = d.cits || {};
-  d.cits[id] = c;
+  assignOwnData(d.cits, { [id]: c });
   delete d.depositRequests[id];
   workspaceState.DIRTY = true;
 }
@@ -85,7 +86,7 @@ function depositFindForm(id) {
 }
 
 function depositOpen(services, state, d, id) {
-  if (!d?.depositRequests?.[id] || services.isLocked(d) || d.pendingAmendment) return;
+  if (!ownValue(d?.depositRequests, id) || services.isLocked(d) || d.pendingAmendment) return;
   state.active = { d, id };
   const el = depositFindForm(id);
   if (!el) return;
@@ -103,7 +104,9 @@ function depositContext(services, el) {
   if (!node) return null;
   const d = doc(node.dataset.depositDoc) || workspaceState.DOCS.find((x) => x.initialCitationId === node.dataset.depositDoc),
     id = node.dataset.depositForm;
-  return d?.draft && !services.isLocked(d) && !d.pendingAmendment && d.depositRequests?.[id] ? { node, d, id, c: d.depositRequests[id] } : null;
+  return d?.draft && !services.isLocked(d) && !d.pendingAmendment && ownValue(d.depositRequests, id)
+    ? { node, d, id, c: ownValue(d.depositRequests, id) }
+    : null;
 }
 
 function depositValues(node, c) {
@@ -204,7 +207,7 @@ function depositUpdate(services, e) {
 function depositSettle(services, { d, id }) {
   services.saveDrafts();
   services.render();
-  const target = d.depositRequests?.[id] ? depositFindForm(id)?.querySelector("[name=ord]") : document.querySelector(citSelector(id, "ord"));
+  const target = ownValue(d.depositRequests, id) ? depositFindForm(id)?.querySelector("[name=ord]") : document.querySelector(citSelector(id, "ord"));
   target?.focus({ preventScroll: true });
 }
 
@@ -282,7 +285,7 @@ function depositLater(services, e) {
 
 // An approved deposit is confirmed only with its source and a positive amount, and only when it has no fault.
 function confirmApprovedDeposit(services, d, id) {
-  const c = d.cits?.[id];
+  const c = ownValue(d.cits, id);
   if (!c || String(c.depositSource || "").trim().length < 10 || !(cents(c.amount) > 0)) {
     services.toast("Enter the approved source and amount before confirming.");
     return;

@@ -3,6 +3,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 /* Scoped UI/peer services are supplied by core; read them only when an action runs. */
 import { normParcel } from "../assets/shared.js";
+import { ownValue, assignOwnData } from "./record_values.js";
 
 import { correctionSource, doc, docCase } from "./writer_queries.js";
 import { daysBetween, validISO } from "./calendar.js";
@@ -37,7 +38,7 @@ function refreshDraftDepositRequests(services, key, d) {
     });
     if (price.kind === "priced" && !request.measurementFields?.length) {
       d.cits = d.cits || {};
-      d.cits[id] = { ...request, ...price, depositMode: "schedule" };
+      assignOwnData(d.cits, { [id]: { ...request, ...price, depositMode: "schedule" } });
       delete d.cits[id].kind;
       delete d.cits[id].reason;
       delete d.cits[id].reconfirmDeposit;
@@ -127,7 +128,7 @@ function applyDraftScheduledPrice(d, i, c, priced) {
     c.depositReason = priced.reason;
   } else {
     d.depositRequests = d.depositRequests || {};
-    d.depositRequests[i.id] = { ...c, reason: priced.reason, measurementFields: priced.fields || [] };
+    assignOwnData(d.depositRequests, { [i.id]: { ...c, reason: priced.reason, measurementFields: priced.fields || [] } });
     delete d.cits[i.id];
   }
 }
@@ -187,7 +188,7 @@ function appendPriorCitations(services, key, record, query, out, seen) {
   const { siteSeason, differentOwner } = match;
   for (const i of d.items || []) {
     if (!i.cite || i.withdrawn) continue;
-    const c = d.cits?.[i.id],
+    const c = ownValue(d.cits, i.id),
       f = c && services.lookupForf([c.ord], key(i), c.scheduleEntryId, c.pricedOn || c.issued);
     const date = c?.violDate || d.inspDate || k.date;
     if (f?.id !== ordinanceEntry.id || !withinWindow(date, violationDate, f.window) || seen.has(c.num)) continue;
@@ -225,7 +226,7 @@ function pricingPriorOffenses(services, key, shared, { ordinanceEntry, responden
 
 // An unchanged charge on a correction keeps its original deposit.
 function pricingUnchangedCorrection(d, i, c) {
-  const original = correctionSource(d)?.cits?.[i.id];
+  const original = ownValue(correctionSource(d)?.cits, i.id);
   return original &&
     canonicalOrdinance(original.ord) === canonicalOrdinance(c.ord) &&
     !(d.authoringVersion >= 9 && c.overrideBasis && c.overrideBasis.authorizationId !== original.overrideBasis?.authorizationId)
@@ -301,7 +302,7 @@ function refreshDraftCitations(services, key, priorOffenses, unchangedCorrection
   const respondent = docCase(d),
     staged = [];
   for (const i of d.items.filter((i) => i.cite && !i.withdrawn)) {
-    const c = d.cits?.[i.id];
+    const c = ownValue(d.cits, i.id);
     if (!c || Object.hasOwn(c, "ordEditingFrom")) continue;
     const original = unchangedCorrection(d, i, c);
     if (original) {
@@ -386,7 +387,7 @@ export function initCitationPricing(services) {
     startup.HELPER?.ok &&
     workspace.CASEDIR?.helper &&
     !loadedAt &&
-    d?.items.some((i) => i.cite && (d.cits?.[i.id]?.depositMode || "schedule") === "schedule")
+    d?.items.some((i) => i.cite && (ownValue(d.cits, i.id)?.depositMode || "schedule") === "schedule")
       ? "Shared citation history must finish checking. Use Refresh citation history; reconnect if it is unavailable."
       : "";
   const hint = (d, i, c) => citationPricingHint(services, key, d, i, c);
