@@ -129,6 +129,18 @@ function runSafetyCheck(services, cid) {
   });
 }
 
+function lockReleaseView(form) {
+  const state = editor.state,
+    location = [state.screen, state.docId, state.reinspId, state.modal],
+    dialog = form.closest("#utility-dialog");
+  return () =>
+    editor.state === state &&
+    location.every((value, n) => value === [state.screen, state.docId, state.reinspId, state.modal][n]) &&
+    form.isConnected &&
+    dialog?.open &&
+    document.getElementById("utility-dialog") === dialog;
+}
+
 async function runCaseSafetyAction(services, t) {
   document.getElementById("utility-dialog")?.close();
   const cid = t.dataset.safetyCase,
@@ -142,23 +154,29 @@ export function createSafetyEvents(services) {
     return registerEventOnce(target, "safety.registerLockRelease", "submit", async (e) => {
       if (e.target.id !== "lock-release-form") return;
       e.preventDefault();
-      const form = e.target;
-      form.querySelector("button").disabled = true;
+      const form = e.target,
+        button = form.querySelector("button"),
+        lock = editor.SAFETY_LOCK,
+        { number, resource, token } = lock,
+        currentView = lockReleaseView(form);
+      button.disabled = true;
       try {
         const data = new FormData(form);
         await services.helperJSON("/locks/release", {
-          number: editor.SAFETY_LOCK.number,
-          resource: editor.SAFETY_LOCK.resource,
-          token: editor.SAFETY_LOCK.token,
+          number,
+          resource,
+          token,
           administrator: data.get("administrator"),
           reason: data.get("reason"),
           confirmed: data.get("confirmed") === "on",
         });
-        editor.SAFETY_LOCK.present = false;
-        services.showLock();
-        services.toast("Released verified lock; audit note saved", { severity: "success" });
+        if (editor.SAFETY_LOCK === lock && lock.number === number && lock.resource === resource && lock.token === token) {
+          lock.present = false;
+          if (currentView()) services.showLock();
+        }
+        services.toast("Released verified lock for " + number + "; audit note saved", { severity: "success" });
       } catch (error) {
-        form.querySelector("button").disabled = false;
+        button.disabled = false;
         services.toast(error.message, { severity: "error" });
       }
     });

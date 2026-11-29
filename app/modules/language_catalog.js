@@ -822,13 +822,22 @@ async function languageCatalogShowHealth(services, probe = false) {
 }
 
 async function languageCatalogInspectLock(services) {
+  const context = services.navigation.utilityContext(),
+    dialog = document.getElementById("utility-dialog"),
+    contents = dialog?.firstChild,
+    current = () =>
+      services.navigation.utilityCurrent(context) &&
+      document.getElementById("utility-dialog") === dialog &&
+      (!dialog || (dialog.open && dialog.firstChild === contents));
   const number = prompt("Case number whose lock should be inspected");
   if (!number) return;
   try {
-    editor.SAFETY_LOCK = { number, ...(await services.helperJSON("/locks/status?number=" + encodeURIComponent(number))) };
+    const lock = await services.helperJSON("/locks/status?number=" + encodeURIComponent(number));
+    if (!current()) return;
+    editor.SAFETY_LOCK = { number, ...lock };
     languageCatalogShowLock(services);
   } catch (error) {
-    services.toast(error.message, { severity: "error" });
+    if (current()) services.toast(error.message, { severity: "error" });
   }
 }
 
