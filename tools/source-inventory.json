@@ -865,6 +865,7 @@
     "tests/unit/audit_case_containment.py",
     "tests/unit/audit_case_file_fault_rules.js",
     "tests/unit/audit_case_folder_workflow.js",
+    "tests/unit/audit_case_key_dictionaries.js",
     "tests/unit/audit_case_load_message.js",
     "tests/unit/audit_case_projection.py",
     "tests/unit/audit_case_projection_phases.py",

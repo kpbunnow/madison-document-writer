@@ -67,7 +67,11 @@ export const originalNotice = (cid) =>
     .slice(-1)[0] || null;
 
 /* caseId -> [event] */
-export const eventsFor = (cid) => workspaceState.EVENTS[cid] || (workspaceState.EVENTS[cid] = []);
+export const eventsFor = (cid) =>
+  (Object.hasOwn(workspaceState.EVENTS, cid) && workspaceState.EVENTS[cid]) ||
+  Object.defineProperty(workspaceState.EVENTS, cid, { value: [], writable: true, enumerable: true, configurable: true })[cid];
+
+export const checkpointFor = (cid) => (Object.hasOwn(workspaceState.SAVE_CHECKPOINTS, cid) ? workspaceState.SAVE_CHECKPOINTS[cid] : undefined);
 
 /* ---------- replay ----------
    Rebuilds the published documents and reinspection record for a case. Drafts

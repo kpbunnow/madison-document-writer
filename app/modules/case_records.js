@@ -1,11 +1,11 @@
 import { workspaceState as workspace } from "./workspace_state.js";
 import { replayEvents } from "./case_projection.js";
-import { caseDetails, stableJSON, byTime, clone } from "./record_values.js";
+import { caseDetails, stableJSON, byTime, clone, assignOwnData } from "./record_values.js";
 import { caseNumberKey, validCaseNumber } from "../assets/shared.js";
 import { correctionHistoryFault } from "./case_file_rules.js";
 import { SCHEMA } from "./document_types.js";
 import { nowISO } from "./calendar.js";
-import { eventsFor, kase, insp } from "./writer_queries.js";
+import { checkpointFor, eventsFor, kase, insp } from "./writer_queries.js";
 import { INSPECTORS } from "./data/inspectors.js";
 
 // Live record operations, not pure calculations or startup: no UI, storage or trust decisions.
@@ -31,7 +31,7 @@ export function project() {
 export function rememberSaved(k, file) {
   const details = caseDetails(file.case);
   details.id = k.id;
-  workspace.SAVE_CHECKPOINTS[k.id] = { case: details, events: (file.events || []).map((e) => e.id) };
+  assignOwnData(workspace.SAVE_CHECKPOINTS, { [k.id]: { case: details, events: (file.events || []).map((e) => e.id) } });
   k.savedAt = nowISO();
 }
 
@@ -55,9 +55,7 @@ export function caseFile(cid) {
 }
 
 export function caseNumberAllowed(k) {
-  return (
-    !!k && (validCaseNumber(k.number) || (!!caseNumberKey(k.number) && !!(k.savedAt || workspace.SAVE_CHECKPOINTS[k.id] || eventsFor(k.id).length)))
-  );
+  return !!k && (validCaseNumber(k.number) || (!!caseNumberKey(k.number) && !!(k.savedAt || checkpointFor(k.id) || eventsFor(k.id).length)));
 }
 
 export function bumpSeq(o) {

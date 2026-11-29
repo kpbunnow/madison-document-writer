@@ -4,7 +4,7 @@ import { catalogState as catalog } from "./catalog_state.js";
 import { caseNumberKey } from "../assets/shared.js";
 import { caseDetails, stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 import { caseFileFault, caseFileName } from "./case_file_rules.js";
-import { doc, eventsFor, kase } from "./writer_queries.js";
+import { checkpointFor, doc, eventsFor, kase } from "./writer_queries.js";
 import { esc } from "./presentation_format.js";
 import { nowISO } from "./calendar.js";
 import { recoveryProofGuard } from "./record_integrity.js";
@@ -53,7 +53,7 @@ function sharedComparisonNeedsReview(services, cid, k, comparison, localCaseWork
   return (
     ["invalid", "conflict", "history-conflict"].includes(comparison.kind) ||
     (comparison.kind === "shared-history" && (localCaseWork(cid) || services.caseUnsaved(k))) ||
-    (comparison.kind === "shared-only" && !workspace.SAVE_CHECKPOINTS[cid] && localCaseWork(cid))
+    (comparison.kind === "shared-only" && !checkpointFor(cid) && localCaseWork(cid))
   );
 }
 
@@ -441,7 +441,7 @@ async function languageCatalogPreflightCase(services, cid, action, continuation)
   let file, comparison;
   try {
     file = await languageCatalogReadSharedCase(services, k);
-    comparison = languageCatalogCompareSharedCase(services, k, eventsFor(cid), file, workspace.SAVE_CHECKPOINTS[cid]);
+    comparison = languageCatalogCompareSharedCase(services, k, eventsFor(cid), file, checkpointFor(cid));
   } catch (e) {
     comparison = { kind: e.name === "NotFoundError" ? "missing" : "unavailable", detail: e.message, fields: [] };
   }
@@ -455,14 +455,14 @@ async function languageCatalogPreflightCase(services, cid, action, continuation)
   }
   if (["shared-only", "compatible"].includes(comparison.kind)) {
     const prior = clone(k),
-      checkpoint = clone(workspace.SAVE_CHECKPOINTS[cid] || null);
+      checkpoint = clone(checkpointFor(cid) || null);
     Object.keys(k).forEach((key) => delete k[key]);
     assignOwnData(k, comparison.merged);
     services.rememberSaved(k, file);
     if (!(await services.saveDrafts())) {
       Object.keys(k).forEach((key) => delete k[key]);
       assignOwnData(k, prior);
-      workspace.SAVE_CHECKPOINTS[cid] = checkpoint;
+      assignOwnData(workspace.SAVE_CHECKPOINTS, { [cid]: checkpoint });
       workspace.PREFLIGHT_CONFLICT = {
         cid,
         action,

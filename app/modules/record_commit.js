@@ -3,7 +3,7 @@ import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
 import { caseFileName, summaryName } from "./case_file_rules.js";
 import { caseDetails, stableJSON, clone } from "./record_values.js";
-import { kase, insp, eventsFor } from "./writer_queries.js";
+import { checkpointFor, kase, insp, eventsFor } from "./writer_queries.js";
 import { nowISO } from "./calendar.js";
 
 /* Commit phases. Each takes the owner's `services` and runs in the order the single save used to. */
@@ -29,7 +29,7 @@ function stageCandidate(services, cid, attempt, draft) {
   const candidate = services.caseFile(cid),
     key = summaryName(candidate.case),
     base = services.COMMITTED.get(key),
-    checkpoint = workspace.SAVE_CHECKPOINTS[cid];
+    checkpoint = checkpointFor(cid);
   const existing = candidate.events.find((e) => e.id === attempt.id);
   for (const event of (draft && draft.publicationEvents) || [])
     if (!candidate.events.some((e) => e.id === event.id)) candidate.events.push(clone(event));
