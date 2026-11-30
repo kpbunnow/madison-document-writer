@@ -214,6 +214,16 @@ def _is_snow(snap):
     return snow_rules.is_snow(snap)
 
 
+def _owner_copy_expected(case):
+    address = [str(line or "").strip(JS_SPACE) for line in case.get("ownerAddr", []) if str(line or "").strip(JS_SPACE)]
+
+    def key(line):
+        return re.sub(S + "+", " ", line).upper()
+
+    clean = [line for n, line in enumerate(address) if not n or key(line) != key(address[n - 1])]
+    return [line for line in [str(case.get("owner") or "").strip(JS_SPACE), *clean] if line]
+
+
 def _validate_owner_copy_lines(snap):
     """Optional frozen owner CC fact: only adjacent duplicate address lines can be removed. Old snapshots omit it."""
     frozen = snap.get("frozen", {})
@@ -224,13 +234,7 @@ def _validate_owner_copy_lines(snap):
         raise ValueError("Frozen owner copy lines require the property owner's mailing address lines")
     copies = case.get("ccList") if isinstance(case.get("ccList"), list) else []
     active = case.get("caseType") != "snow-10.28" and any(isinstance(c, dict) and c.get("kind") == "Violator" for c in copies)
-    address = [str(line or "").strip(JS_SPACE) for line in case.get("ownerAddr", []) if str(line or "").strip(JS_SPACE)]
-
-    def key(line):
-        return re.sub(S + "+", " ", line).upper()
-
-    clean = [line for n, line in enumerate(address) if not n or key(line) != key(address[n - 1])]
-    expected = [line for line in [str(case.get("owner") or "").strip(JS_SPACE), *clean] if line]
+    expected = _owner_copy_expected(case)
     if not active or case.get("copyOwner") is False or not expected or frozen["ownerCopyLines"] != expected:
         raise ValueError("Frozen owner copy lines must match the property owner's mailing address")
 

@@ -7,6 +7,17 @@ def citation_only_item(item):
     return isinstance(item, dict) and item.get("dueExempt") == CITATION_ONLY
 
 
+def _initial_issuance(document, group):
+    return bool(
+        not document.get("fromReinspId")
+        and isinstance(document.get("importInspection"), dict)
+        and document["importInspection"].get("type") == "initial"
+        and isinstance(group, dict)
+        and group.get("noticeId")
+        and group.get("citationId")
+    )
+
+
 def citation_only_closed(document):
     if not isinstance(document, dict):
         return False
@@ -17,12 +28,7 @@ def citation_only_closed(document):
         and not document.get("draft")
         and not document.get("void")
         and not document.get("superseded")
-        and not document.get("fromReinspId")
-        and isinstance(document.get("importInspection"), dict)
-        and document["importInspection"].get("type") == "initial"
-        and isinstance(group, dict)
-        and group.get("noticeId")
-        and group.get("citationId")
+        and _initial_issuance(document, group)
         and document.get("fromDocId") == group.get("noticeId")
         and live
         and all(citation_only_item(item) and item.get("cite") and not item.get("due") for item in live)
@@ -57,6 +63,31 @@ def validate_carried_citation_only(items, source_items):
         raise ValueError("A follow-up must retain the original citation-only dispositions")
 
 
+def _citation_only_unavailable(snapshot, case, carried):
+    group = snapshot.get("issuanceGroup") or {}
+    inspection = snapshot.get("importInspection") or {}
+    if (not isinstance(snapshot.get("authoringVersion"), int) or snapshot["authoringVersion"] < 5) or case.get("caseType") == "snow-10.28":
+        return True
+    return not carried and (
+        snapshot.get("type") not in ("notice", "citation")
+        or snapshot.get("fromReinspId")
+        or not isinstance(group, dict)
+        or not group.get("noticeId")
+        or not group.get("citationId")
+        or not isinstance(inspection, dict)
+        or inspection.get("type") != "initial"
+    )
+
+
+def _citation_only_item_changed(item, carried):
+    return (
+        item.get("due")
+        or item.get("done")
+        or item.get("doneOn")
+        or (item.get("cite") if carried else not item.get("cite") and not item.get("withdrawn"))
+    )
+
+
 def validate_citation_only(snapshot, case):
     if "omitRepairDueDate" in snapshot.get("frozen", {}):
         validate_undated_layout(snapshot)
@@ -64,32 +95,9 @@ def validate_citation_only(snapshot, case):
     if not flagged:
         return
     carried = citation_only_followup(snapshot)
-    group = snapshot.get("issuanceGroup") or {}
-    inspection = snapshot.get("importInspection") or {}
-    if (
-        (not isinstance(snapshot.get("authoringVersion"), int) or snapshot["authoringVersion"] < 5)
-        or case.get("caseType") == "snow-10.28"
-        or (
-            not carried
-            and (
-                snapshot.get("type") not in ("notice", "citation")
-                or snapshot.get("fromReinspId")
-                or not isinstance(group, dict)
-                or not group.get("noticeId")
-                or not group.get("citationId")
-                or not isinstance(inspection, dict)
-                or inspection.get("type") != "initial"
-            )
-        )
-    ):
+    if _citation_only_unavailable(snapshot, case, carried):
         raise ValueError("Citation-only disposition is available only for an initial inspection issued with its citation")
-    if any(
-        item.get("due")
-        or item.get("done")
-        or item.get("doneOn")
-        or (item.get("cite") if carried else not item.get("cite") and not item.get("withdrawn"))
-        for item in flagged
-    ):
+    if any(_citation_only_item_changed(item, carried) for item in flagged):
         raise ValueError("Citation-only items retain a blank due date and are never marked corrected or cited again")
 
 
