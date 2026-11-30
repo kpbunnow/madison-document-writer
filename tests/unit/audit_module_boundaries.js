@@ -537,7 +537,17 @@ const scopedServices = {
     ,
     "./screen_html.js",
   ],
+  "worksheet_html.js": [
+    "./document_rules.js",
+    "./editor_state.js",
+    "./citation_disposition.js",
+    "./screen_html.js",
+    "./writer_queries.js",
+    "./document_types.js",
+    "./calendar.js",
+  ],
   "reinspection.js": [
+    "./worksheet_html.js",
     "./citation_disposition.js",
     "./screen_html.js",
     "./editor_state.js",
