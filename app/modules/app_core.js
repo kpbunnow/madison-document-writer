@@ -1,4 +1,5 @@
 import { deferredServices } from "./deferred_services.js";
+import { createRecordsArea } from "./records_area.js";
 import { uid, MINDUE, FS_OK, CASEDIR_EXPECT, IDB_OK, storageMode, COMMITTED } from "./app_base.js";
 import { createHelperRequests } from "./helper_requests.js";
 import { createCaseSummaryAdapter } from "./case_summary_adapter.js";
@@ -41,7 +42,6 @@ import { createCaseSaveWorkflow } from "./case_save_workflow.js";
 import { createWorkspaceDatabase } from "./workspace_database.js";
 import { createDraftPersistence } from "./draft_persistence.js";
 import { createCitationWorkflow } from "./citation_workflow.js";
-import { createRecordsArea } from "./records_area.js";
 import { createItemSelection } from "./item_selection.js";
 import { createWorkspaceTasks } from "./workspace_tasks.js";
 import {
@@ -915,7 +915,6 @@ const recordsArea = createRecordsArea({
     refreshCatalog: () => refreshCatalog,
     validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
   }),
-  wiring: deferredServices({ blockers: () => blockers, docBody: () => docBody, docBlocks: () => docBlocks }),
   features: deferredServices(
     {
       snow: () => snow,
@@ -926,10 +925,10 @@ const recordsArea = createRecordsArea({
     },
     ["snow", "newDocuments", "initialCitations", "recordIntegrity", "citationPricing"],
   ),
+  wiring: deferredServices({ blockers: () => blockers, docBody: () => docBody, docBlocks: () => docBlocks }),
+  records: deferredServices({ commitAmendment: () => commitAmendment, correctionEligibility: () => correctionEligibility }),
 });
 export let {
-  makePublication,
-  makeCorrectionAttempt,
   commitAmendment,
   lifecycleChecks,
   publishDocument,
@@ -941,6 +940,8 @@ export let {
   correctionVisitPatch,
   startCorrection,
   issueCorrection,
+  makePublication,
+  makeCorrectionAttempt,
 } = recordsArea;
 
 /* ===== Service area: Storage and recovery ===== */

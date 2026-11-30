@@ -1,19 +1,18 @@
-/* Service area: Records, publication and correction (moved from app_core.js, in its original order).
-   Every cross-area dependency is declared once by app_core.js in `core`, grouped by the owning area.
-   Function dependencies are deferred forwarders and resolve their owner when called; feature-owner
-   values are read through `features` at their original use checkpoint. */
-import { deferredServices } from "./deferred_services.js";
-import { uid, COMMITTED } from "./app_base.js";
-import { evid } from "./record_event_log.js";
-import { sourceDocFor } from "./writer_queries.js";
-import { hasItemInspectionHistory } from "./inspection_history.js";
-import { cleanVisit } from "./worksheet_workflow.js";
-import { caseFile, project, rememberSaved, mergeCaseEvents } from "./case_records.js";
-import { createCorrectionPreparation } from "./correction_preparation.js";
-import { createCorrectionWorkflow } from "./correction_workflow.js";
-import { createPublicationPreparation } from "./publication_preparation.js";
-import { createPublicationWorkflow } from "./publication_workflow.js";
+/* Service area: Records, publication and correction (moved from app_core.js, in its original order); see SERVICE-AREAS.md.
+   Every cross-area dependency is declared once by app_core.js in `core`, grouped by the owning area. The area's own
+   exported functions also arrive through `core`, so each call resolves app_core's exported binding as before. */
 import { createRecordCommit } from "./record_commit.js";
+import { deferredServices } from "./deferred_services.js";
+import { caseFile, mergeCaseEvents, project, rememberSaved } from "./case_records.js";
+import { COMMITTED, uid } from "./app_base.js";
+import { createPublicationPreparation } from "./publication_preparation.js";
+import { sourceDocFor } from "./writer_queries.js";
+import { cleanVisit } from "./worksheet_workflow.js";
+import { evid } from "./record_event_log.js";
+import { createPublicationWorkflow } from "./publication_workflow.js";
+import { createCorrectionPreparation } from "./correction_preparation.js";
+import { hasItemInspectionHistory } from "./inspection_history.js";
+import { createCorrectionWorkflow } from "./correction_workflow.js";
 
 export function createRecordsArea(core) {
   const { toast, freezeSources, printJob, filePdf, emailDocument, needsInitialCitation, documentItemHistory } = core.documents;
@@ -21,6 +20,7 @@ export function createRecordsArea(core) {
   const { helperJSON, render, revealIssuedCase, focusIssuedCase } = core.screens;
   const { writeSummary, commitCitationEdits, refreshCatalog, validateAndStandardizeAddresses } = core.caseWork;
   const { blockers, docBody, docBlocks } = core.wiring;
+  const { commitAmendment, correctionEligibility } = core.records;
   const features = core.features;
 
   const recordCommit = createRecordCommit(
@@ -41,7 +41,6 @@ export function createRecordsArea(core) {
       ["COMMITTED"],
     ),
   );
-  const { commitAmendment } = recordCommit;
 
   const publicationPreparation = createPublicationPreparation(
     deferredServices(
@@ -59,7 +58,7 @@ export function createRecordsArea(core) {
       ["snow", "newDocuments", "today", "initialCitations"],
     ),
   );
-  const { lifecycleChecks } = publicationPreparation;
+
   const { makePublication } = publicationPreparation;
 
   const publicationWorkflow = createPublicationWorkflow(
@@ -86,7 +85,6 @@ export function createRecordsArea(core) {
       ["recordIntegrity", "initialCitations", "citationPricing"],
     ),
   );
-  const { publishDocument, publicationPanel } = publicationWorkflow;
 
   const correctionPreparation = createCorrectionPreparation(
     deferredServices(
@@ -101,7 +99,7 @@ export function createRecordsArea(core) {
       ["today"],
     ),
   );
-  const { correctionChanges, correctionEligibility, correctionChecks, correctionTypeAllowed, correctionVisitPatch } = correctionPreparation;
+
   const { makeCorrectionAttempt } = correctionPreparation;
 
   const correctionWorkflow = createCorrectionWorkflow({
@@ -130,21 +128,20 @@ export function createRecordsArea(core) {
     emailDocument: (...args) => emailDocument(...args),
     scrollTo: (...args) => window.scrollTo(...args),
   });
-  const { startCorrection, issueCorrection } = correctionWorkflow;
 
   return {
+    commitAmendment: recordCommit.commitAmendment,
+    lifecycleChecks: publicationPreparation.lifecycleChecks,
+    publishDocument: publicationWorkflow.publishDocument,
+    publicationPanel: publicationWorkflow.publicationPanel,
+    correctionChanges: correctionPreparation.correctionChanges,
+    correctionEligibility: correctionPreparation.correctionEligibility,
+    correctionChecks: correctionPreparation.correctionChecks,
+    correctionTypeAllowed: correctionPreparation.correctionTypeAllowed,
+    correctionVisitPatch: correctionPreparation.correctionVisitPatch,
+    startCorrection: correctionWorkflow.startCorrection,
+    issueCorrection: correctionWorkflow.issueCorrection,
     makePublication,
     makeCorrectionAttempt,
-    commitAmendment,
-    lifecycleChecks,
-    publishDocument,
-    publicationPanel,
-    correctionChanges,
-    correctionEligibility,
-    correctionChecks,
-    correctionTypeAllowed,
-    correctionVisitPatch,
-    startCorrection,
-    issueCorrection,
   };
 }
