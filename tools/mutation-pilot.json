@@ -66,7 +66,7 @@
     {
       "id": "store-due-spacing",
       "category": "date decision",
-      "file": "helper/case_store.py",
+      "file": "helper/authoring_validation.py",
       "find": "        if (datetime.date.fromisoformat(later) - datetime.date.fromisoformat(earlier)).days >= 7:",
       "replace": "        if (datetime.date.fromisoformat(later) - datetime.date.fromisoformat(earlier)).days >= 6:",
       "suites": [
@@ -77,7 +77,7 @@
     {
       "id": "store-owner-mailing-lines",
       "category": "issued-fact refusal",
-      "file": "helper/case_store.py",
+      "file": "helper/authoring_validation.py",
       "find": "    if frozen[\"ownerMailingLines\"] not in allowed:\n        raise ValueError(\"Frozen owner mailing lines must match",
       "replace": "    if False:\n        raise ValueError(\"Frozen owner mailing lines must match",
       "suites": [
@@ -306,7 +306,7 @@
     {
       "id": "policy-mailing-bom",
       "category": "Phase 5 cross-runtime policy parity",
-      "file": "helper/case_store.py",
+      "file": "helper/authoring_validation.py",
       "find": "line = str(line or \"\").strip(JS_SPACE)",
       "replace": "line = str(line or \"\").strip()",
       "suites": [
@@ -336,7 +336,7 @@
     {
       "id": "policy-frozen-owner-trim",
       "category": "Phase 5 cross-runtime policy parity",
-      "file": "helper/case_store.py",
+      "file": "helper/authoring_validation.py",
       "find": "owner = str(case.get(\"owner\") or \"\").strip(JS_SPACE)",
       "replace": "owner = str(case.get(\"owner\") or \"\").strip()",
       "suites": [

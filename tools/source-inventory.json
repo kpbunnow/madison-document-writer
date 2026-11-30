@@ -469,6 +469,7 @@
     "helper/admin_rules.py",
     "helper/administrative_basis.py",
     "helper/artifact_store.py",
+    "helper/authoring_validation.py",
     "helper/case_integrity.py",
     "helper/case_lookup.py",
     "helper/case_projection.py",
