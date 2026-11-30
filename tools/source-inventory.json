@@ -507,6 +507,7 @@
     "helper/public_errors.py",
     "helper/publication_validation.py",
     "helper/render_security.py",
+    "helper/reporting_index.py",
     "helper/reporting_reads.py",
     "helper/requirements-runtime.txt",
     "helper/runtime_paths.py",

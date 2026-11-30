@@ -137,7 +137,7 @@
     {
       "id": "index-stale-summary",
       "category": "source/head comparison",
-      "file": "helper/server.py",
+      "file": "helper/reporting_index.py",
       "find": "    if summary.get(\"sourceRevision\") != hashlib.sha256(raw).hexdigest():",
       "replace": "    if False:",
       "suites": [
