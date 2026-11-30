@@ -1,8 +1,8 @@
 import { deferredServices } from "./deferred_services.js";
+import { createScreensArea } from "./screens_area.js";
+import { createStorageArea } from "./storage_area.js";
 import { createRecordsArea } from "./records_area.js";
 import { uid, MINDUE, FS_OK, CASEDIR_EXPECT, IDB_OK, storageMode, COMMITTED } from "./app_base.js";
-import { createHelperRequests } from "./helper_requests.js";
-import { createCaseSummaryAdapter } from "./case_summary_adapter.js";
 import { evid, appendEvent } from "./record_event_log.js";
 import { sourceDocFor } from "./writer_queries.js";
 import { createFolderConnections } from "./folder_connections.js";
@@ -30,17 +30,8 @@ import { createRecordActions } from "./record_actions.js";
 import { createRecoveryUI } from "./recovery_ui.js";
 import { createCatalogForms, catalogKey } from "./catalog_forms.js";
 import { createRecordHistory } from "./record_history.js";
-import { createWorksheetWorkflow, changeVisitDate } from "./worksheet_workflow.js";
-import { createCaseRecovery } from "./case_recovery.js";
-import { createAutomaticRecovery } from "./automatic_recovery.js";
-import { createWorkspaceBackup } from "./workspace_backup.js";
-import { createCaseLoading } from "./case_loading.js";
-import { caseFile, caseNumberAllowed, project, rememberSaved, mergeCaseEvents } from "./case_records.js";
-import { createSharedCaseStorage } from "./shared_case_storage.js";
-import { createPendingCaseSaves } from "./pending_case_saves.js";
-import { createCaseSaveWorkflow } from "./case_save_workflow.js";
-import { createWorkspaceDatabase } from "./workspace_database.js";
-import { createDraftPersistence } from "./draft_persistence.js";
+import { changeVisitDate } from "./worksheet_workflow.js";
+import { caseFile, caseNumberAllowed, project, rememberSaved } from "./case_records.js";
 import { createCitationWorkflow } from "./citation_workflow.js";
 import { createItemSelection } from "./item_selection.js";
 import { createWorkspaceTasks } from "./workspace_tasks.js";
@@ -53,9 +44,6 @@ import {
   orderByDue,
 } from "./deadline_assignment.js";
 import { createWriterHandoff } from "./writer_handoff.js";
-import { createLanguageShortcuts } from "./language_shortcuts.js";
-import { createWorkspaceJump } from "./workspace_jump.js";
-import { createReinspectionBatch } from "./reinspection_batch.js";
 import { createPdfArtifacts, pdfTransferState } from "./pdf_artifacts.js";
 import { inspAt } from "./inspection_facts.js";
 import { createDocumentPagination } from "./document_pagination.js";
@@ -88,21 +76,11 @@ import { fmtDate, longDate, fmtTime } from "./presentation_format.js";
 import { splitOwner } from "./mailing_rules.js";
 import { rnd12 } from "./record_ids.js";
 import { allItems } from "./catalog_queries.js";
-import { createWorkspaceShell } from "./workspace_shell.js";
-import { createBrowserPrinting } from "./browser_printing.js";
-import { createStorageStatus } from "./storage_status.js";
-import { createStorageProbe } from "./storage_probe.js";
 import { caseFileName } from "./case_file_rules.js";
 
 import { createWriterStartup } from "./writer_startup.js";
 import { createReinspection } from "./reinspection.js";
 import { uiIcon } from "./ui_icons.js";
-import { createCaseStatus } from "./case_status.js";
-import { createCitationHistory } from "./citation_history.js";
-import { createWorkspaceScreen } from "./workspace_screen.js";
-import { createLanguageViews } from "./language_views.js";
-import { createScreenOverlays } from "./screen_overlays.js";
-import { createAppScreens } from "./app_screens.js";
 import { createAccelaImport } from "./accela_import.js";
 
 import { createLanguageCatalog } from "./language_catalog.js";
@@ -379,143 +357,91 @@ export const addressParser = initAddressParser(
   ),
 );
 /* ===== Service area: Screens and shell ===== */
-const helperRequests = createHelperRequests(deferredServices({ recordIntegrity: () => recordIntegrity }, ["recordIntegrity"]));
-export let { helperJSON } = helperRequests;
-const caseSummaryAdapter = createCaseSummaryAdapter(deferredServices({ recordIntegrity: () => recordIntegrity }, ["recordIntegrity"]));
-export let { summarize } = caseSummaryAdapter;
-
-const workspaceShell = createWorkspaceShell(
-  deferredServices({ navigation: () => navigation, recordIntegrity: () => recordIntegrity, app_savedworkContext: () => app_savedworkContext }, [
-    "navigation",
-    "recordIntegrity",
-  ]),
-);
-export let { shell } = workspaceShell;
-const browserPrinting = createBrowserPrinting(
-  deferredServices(
-    { document: () => document, window: () => window, URL: () => URL, Blob: () => Blob, setTimeout: () => setTimeout, toast: () => toast },
-    ["document", "window", "URL", "Blob"],
-  ),
-);
-export let { printableHTML, printNotice } = browserPrinting;
-const storageStatus = createStorageStatus({
-  get window() {
-    return typeof window !== "undefined" ? window : undefined;
-  },
-  get FS_OK() {
-    return FS_OK;
-  },
-  get IDB_OK() {
-    return IDB_OK;
-  },
-  get CASEDIR_EXPECT() {
-    return CASEDIR_EXPECT;
-  },
-  storageMode: (...args) => storageMode(...args),
-});
-export let { storageReport, reindexReport } = storageStatus;
-const storageProbe = createStorageProbe(
-  deferredServices({
-    toast: () => toast,
-    grantCaseFolder: () => grantCaseFolder,
-    helperJSON: () => helperJSON,
-    writeToFolder: () => writeToFolder,
-    render: () => render,
-  }),
-);
-export let { testWrite } = storageProbe;
-
-const caseStatus = createCaseStatus(
-  deferredServices({ snow: () => snow, today: () => today, unissuedVisitFor: () => unissuedVisitFor }, ["snow", "today"]),
-);
-export let { caseState } = caseStatus;
-const citationHistory = createCitationHistory(deferredServices({ today: () => today }, ["today"]));
-export let { priorCitations } = citationHistory;
-const workspaceScreen = createWorkspaceScreen(
-  deferredServices(
+const screensArea = createScreensArea({
+  features: deferredServices(
     {
-      app_workspacequeueContext: () => app_workspacequeueContext,
-      caseState: () => caseState,
-      document: () => document,
-      openCasesCard: () => openCasesCard,
-      recoveryStatusHTML: () => recoveryStatusHTML,
-      remindersPanel: () => remindersPanel,
-      shell: () => shell,
-      workspaceTasks: () => workspaceTasks,
-    },
-    ["document"],
-  ),
-);
-export let { revealIssuedCase, focusIssuedCase, screenCases } = workspaceScreen;
-createLanguageShortcuts(deferredServices({ refreshOverlay: () => refreshOverlay }));
-createWorkspaceJump();
-createReinspectionBatch(
-  deferredServices({
-    recordReinspectionOutcome: () => recordReinspectionOutcome,
-    toastUndo: () => toastUndo,
-    saveDrafts: () => saveDrafts,
-    render: () => render,
-  }),
-);
-const languageViews = createLanguageViews(deferredServices({ app_languagediscoveryContext: () => app_languagediscoveryContext }));
-export let { screenLibrary, pickerHTML } = languageViews;
-const screenOverlays = createScreenOverlays(
-  deferredServices(
-    {
-      CASEDIR_EXPECT: () => CASEDIR_EXPECT,
-      blockers: () => blockers,
-      caseUnsaved: () => caseUnsaved,
-      checkRowHTML: () => checkRowHTML,
-      checks: () => checks,
-      correctionDiffHTML: () => correctionDiffHTML,
-      importWindowHTML: () => importWindowHTML,
+      recordIntegrity: () => recordIntegrity,
+      navigation: () => navigation,
+      snow: () => snow,
+      refreshOverlay: () => refreshOverlay,
       initialCitations: () => initialCitations,
-      pickerHTML: () => pickerHTML,
-      recipientPreview: () => recipientPreview,
-      recordActionModal: () => recordActionModal,
-      recoveryModal: () => recoveryModal,
-      reindexReport: () => reindexReport,
       reviewModalHTML: () => reviewModalHTML,
-      sharedChangeModal: () => sharedChangeModal,
-      storageReport: () => storageReport,
-      today: () => today,
-    },
-    ["CASEDIR_EXPECT", "blockers", "initialCitations", "today"],
-  ),
-);
-export let { overlayHTML } = screenOverlays;
-const appScreens = createAppScreens(
-  deferredServices(
-    {
-      A11Y: () => A11Y,
-      IDB_OK: () => IDB_OK,
-      app_languagediscoveryContext: () => app_languagediscoveryContext,
-      document: () => document,
       editorEnhance: () => editorEnhance,
       enhanceDialog: () => enhanceDialog,
-      ensureWalkContext: () => ensureWalkContext,
-      highlightOpenChecks: () => highlightOpenChecks,
-      isLocked: () => isLocked,
-      location: () => location,
-      navigation: () => navigation,
       newDocuments: () => newDocuments,
-      overlayHTML: () => overlayHTML,
       paintEditorPreview: () => paintEditorPreview,
-      restoreWorkControls: () => restoreWorkControls,
-      scheduleDraftSave: () => scheduleDraftSave,
-      screenCases: () => screenCases,
-      screenImport: () => importScreen,
-      screenLibrary: () => screenLibrary,
-      screenReinspect: () => screenReinspect,
       screenWrite: () => screenWrite,
-      updateSaveStatus: () => updateSaveStatus,
-      walkIdentity: () => walkIdentity,
-      window: () => window,
     },
-    ["A11Y", "IDB_OK", "document", "location", "navigation", "newDocuments", "window"],
+    ["recordIntegrity", "navigation", "snow", "initialCitations", "newDocuments"],
   ),
-);
-export let { render, renderKeep } = appScreens;
+  documents: deferredServices({
+    app_savedworkContext: () => app_savedworkContext,
+    toast: () => toast,
+    app_workspacequeueContext: () => app_workspacequeueContext,
+    recoveryStatusHTML: () => recoveryStatusHTML,
+    toastUndo: () => toastUndo,
+    app_languagediscoveryContext: () => app_languagediscoveryContext,
+    checks: () => checks,
+    correctionDiffHTML: () => correctionDiffHTML,
+    recordActionModal: () => recordActionModal,
+    recoveryModal: () => recoveryModal,
+    restoreWorkControls: () => restoreWorkControls,
+  }),
+  caseWork: deferredServices({
+    grantCaseFolder: () => grantCaseFolder,
+    remindersPanel: () => remindersPanel,
+    workspaceTasks: () => workspaceTasks,
+    recordReinspectionOutcome: () => recordReinspectionOutcome,
+    caseUnsaved: () => caseUnsaved,
+    checkRowHTML: () => checkRowHTML,
+    importWindowHTML: () => importWindowHTML,
+    recipientPreview: () => recipientPreview,
+    sharedChangeModal: () => sharedChangeModal,
+    ensureWalkContext: () => ensureWalkContext,
+    highlightOpenChecks: () => highlightOpenChecks,
+    scheduleDraftSave: () => scheduleDraftSave,
+    screenReinspect: () => screenReinspect,
+    updateSaveStatus: () => updateSaveStatus,
+    walkIdentity: () => walkIdentity,
+  }),
+  storage: deferredServices({ writeToFolder: () => writeToFolder, unissuedVisitFor: () => unissuedVisitFor, saveDrafts: () => saveDrafts }),
+  events: deferredServices({ openCasesCard: () => openCasesCard, importScreen: () => importScreen }),
+  wiring: deferredServices({ blockers: () => blockers, A11Y: () => A11Y, isLocked: () => isLocked }, ["blockers", "A11Y"]),
+  screens: deferredServices({
+    helperJSON: () => helperJSON,
+    shell: () => shell,
+    storageReport: () => storageReport,
+    reindexReport: () => reindexReport,
+    render: () => render,
+    caseState: () => caseState,
+    screenCases: () => screenCases,
+    screenLibrary: () => screenLibrary,
+    pickerHTML: () => pickerHTML,
+    overlayHTML: () => overlayHTML,
+  }),
+});
+export let {
+  helperJSON,
+  summarize,
+  shell,
+  printableHTML,
+  printNotice,
+  storageReport,
+  reindexReport,
+  testWrite,
+  caseState,
+  priorCitations,
+  revealIssuedCase,
+  focusIssuedCase,
+  screenCases,
+  screenLibrary,
+  pickerHTML,
+  overlayHTML,
+  render,
+  renderKeep,
+  workspaceShell,
+  caseStatus,
+} = screensArea;
 
 /* ===== Service area: Case work ===== */
 const folderConnections = createFolderConnections(
@@ -945,182 +871,82 @@ export let {
 } = recordsArea;
 
 /* ===== Service area: Storage and recovery ===== */
-const workspaceDatabase = createWorkspaceDatabase(deferredServices({ IDB_OK: () => IDB_OK, indexedDB: () => indexedDB }, ["IDB_OK", "indexedDB"]));
-export let { idb, idbGet, idbSet } = workspaceDatabase;
-
-const draftPersistence = createDraftPersistence(
-  deferredServices(
-    {
-      recordIntegrity: () => recordIntegrity,
-      captureWork: () => captureWork,
-      updateSaveStatus: () => updateSaveStatus,
-      scheduleRecoveryBackup: () => scheduleRecoveryBackup,
-      IDB_OK: () => IDB_OK,
-      idbGet: () => idbGet,
-      idbSet: () => idbSet,
-      project: () => project,
-      render: () => render,
-      toast: () => toast,
-    },
-    ["recordIntegrity", "IDB_OK"],
-  ),
-);
-export let { draftBundle, saveDrafts, restoreDrafts } = draftPersistence;
-
-const sharedCaseStorage = createSharedCaseStorage(
-  deferredServices(
-    {
-      CASEDIR_EXPECT: () => CASEDIR_EXPECT,
-      helperJSON: () => helperJSON,
-      recordIntegrity: () => recordIntegrity,
-      COMMITTED: () => COMMITTED,
-      mergeCaseEvents: () => mergeCaseEvents,
-      project: () => project,
-    },
-    ["CASEDIR_EXPECT", "recordIntegrity", "COMMITTED"],
-  ),
-);
-export let { helperFolder, writeToFolder, writeIndexFile } = sharedCaseStorage;
-
-const pendingCaseSaves = createPendingCaseSaves(
-  deferredServices(
-    {
-      idbSet: () => idbSet,
-      toast: () => toast,
-      idbGet: () => idbGet,
-      IDB_OK: () => IDB_OK,
-      render: () => render,
-      loadCaseFile: () => loadCaseFile,
-      mergeSharedFile: () => mergeSharedFile,
-      caseFile: () => caseFile,
-      writeToFolder: () => writeToFolder,
-      rememberSaved: () => rememberSaved,
-      writeSummary: () => writeSummary,
-      saveDrafts: () => saveDrafts,
-    },
-    ["IDB_OK"],
-  ),
-);
-export let { queuePending, restorePending, flushPending } = pendingCaseSaves;
-
-const caseSaveWorkflow = createCaseSaveWorkflow(
-  deferredServices({
-    caseNumberAllowed: () => caseNumberAllowed,
-    caseFile: () => caseFile,
-    downloadWorkspace: () => downloadWorkspace,
-    rememberSaved: () => rememberSaved,
-    downloadFile: () => downloadFile,
-    toast: () => toast,
-    render: () => render,
-    grantCaseFolder: () => grantCaseFolder,
-    mergeSharedFile: () => mergeSharedFile,
-    queuePending: () => queuePending,
-    writeToFolder: () => writeToFolder,
-    idbSet: () => idbSet,
+const storageArea = createStorageArea({
+  features: deferredServices({ recordIntegrity: () => recordIntegrity }, ["recordIntegrity"]),
+  documents: deferredServices({ captureWork: () => captureWork, toast: () => toast, renderRecoveryStatus: () => renderRecoveryStatus }),
+  caseWork: deferredServices({
+    updateSaveStatus: () => updateSaveStatus,
     writeSummary: () => writeSummary,
-    saveDrafts: () => saveDrafts,
+    downloadFile: () => downloadFile,
+    grantCaseFolder: () => grantCaseFolder,
+    refreshArtifactLocations: () => refreshArtifactLocations,
+    compareSharedCase: () => compareSharedCase,
+    walkIdentity: () => walkIdentity,
+    caseUnsaved: () => caseUnsaved,
+    clearWalk: () => clearWalk,
+    dueCheck: () => dueCheck,
   }),
-);
-export let { saveCaseFile } = caseSaveWorkflow;
-
-const caseLoading = createCaseLoading(
-  deferredServices(
+  screens: deferredServices({ render: () => render, helperJSON: () => helperJSON }),
+  wiring: deferredServices(
     {
-      toast: () => toast,
-      recordIntegrity: () => recordIntegrity,
-      render: () => render,
-      saveDrafts: () => saveDrafts,
-      refreshArtifactLocations: () => refreshArtifactLocations,
-    },
-    ["recordIntegrity"],
-  ),
-);
-export let { loadCaseFile, mergeSharedFile } = caseLoading;
-
-const workspaceBackup = createWorkspaceBackup(
-  deferredServices(
-    {
-      captureWork: () => captureWork,
-      draftBundle: () => draftBundle,
-      downloadFile: () => downloadFile,
-      toast: () => toast,
-      hasSetupWork: () => hasSetupWork,
-      idbSet: () => idbSet,
-      recordIntegrity: () => recordIntegrity,
-      render: () => render,
-      saveDrafts: () => saveDrafts,
-      refreshArtifactLocations: () => refreshArtifactLocations,
-      today: () => today,
-    },
-    ["recordIntegrity", "today"],
-  ),
-);
-export let { downloadWorkspace, restoreWorkspaceBackup } = workspaceBackup;
-
-const automaticRecovery = createAutomaticRecovery(
-  deferredServices(
-    {
-      localStorage: () => localStorage,
       RECOVERY_WORKSPACE_KEY: () => RECOVERY_WORKSPACE_KEY,
       RECOVERY_CASE_KEYS: () => RECOVERY_CASE_KEYS,
       RECOVERY_WORKSPACE: () => RECOVERY_WORKSPACE,
-      rnd12: () => rnd12,
-      draftBundle: () => draftBundle,
-      helperJSON: () => helperJSON,
-      renderRecoveryStatus: () => renderRecoveryStatus,
-      setTimeout: () => setTimeout,
-      clearTimeout: () => clearTimeout,
     },
-    ["localStorage", "RECOVERY_WORKSPACE_KEY", "RECOVERY_CASE_KEYS", "RECOVERY_WORKSPACE"],
+    ["RECOVERY_WORKSPACE_KEY", "RECOVERY_CASE_KEYS", "RECOVERY_WORKSPACE"],
   ),
-);
-export let { recoveryWorkspace, recoveryCaseKey, recoverySnapshot, recoveryJobs, backupUnfinished, scheduleRecoveryBackup } = automaticRecovery;
-const { recoveryIncluded } = automaticRecovery;
-
-const caseRecovery = createCaseRecovery(
-  deferredServices(
-    {
-      recordIntegrity: () => recordIntegrity,
-      render: () => render,
-      helperJSON: () => helperJSON,
-      compareSharedCase: () => compareSharedCase,
-      walkIdentity: () => walkIdentity,
-      IDB_OK: () => IDB_OK,
-      idb: () => idb,
-      idbGet: () => idbGet,
-      idbSet: () => idbSet,
-      draftBundle: () => draftBundle,
-      toast: () => toast,
-      hasSetupWork: () => hasSetupWork,
-      caseUnsaved: () => caseUnsaved,
-      recoverySnapshot: () => recoverySnapshot,
-      recoveryCaseKey: () => recoveryCaseKey,
-      RECOVERY_WORKSPACE: () => RECOVERY_WORKSPACE,
-      confirm: () => confirm,
-      clearWalk: () => clearWalk,
-      refreshArtifactLocations: () => refreshArtifactLocations,
-    },
-    ["recordIntegrity", "IDB_OK", "RECOVERY_WORKSPACE"],
-  ),
-);
-export let { listRecovery, selectRecovery, validateRecovery, restoreRecovery } = caseRecovery;
-const { recoverySharedState, persistRecoveryState } = caseRecovery;
-
-const worksheetWorkflow = createWorksheetWorkflow(
-  deferredServices(
-    {
-      sourceDocFor: () => sourceDocFor,
-      today: () => today,
-      dueCheck: () => dueCheck,
-      saveDrafts: () => saveDrafts,
-      render: () => render,
-      toast: () => toast,
-      clearWalk: () => clearWalk,
-    },
-    ["today"],
-  ),
-);
-export let { unissuedVisitFor, worksheetFaults, returnToWorksheet, restorePreviousDraft, discardWorksheet } = worksheetWorkflow;
+  storage: deferredServices({
+    idb: () => idb,
+    idbGet: () => idbGet,
+    idbSet: () => idbSet,
+    scheduleRecoveryBackup: () => scheduleRecoveryBackup,
+    draftBundle: () => draftBundle,
+    saveDrafts: () => saveDrafts,
+    writeToFolder: () => writeToFolder,
+    loadCaseFile: () => loadCaseFile,
+    mergeSharedFile: () => mergeSharedFile,
+    queuePending: () => queuePending,
+    downloadWorkspace: () => downloadWorkspace,
+    recoveryCaseKey: () => recoveryCaseKey,
+    recoverySnapshot: () => recoverySnapshot,
+  }),
+});
+export let {
+  idb,
+  idbGet,
+  idbSet,
+  draftBundle,
+  saveDrafts,
+  restoreDrafts,
+  helperFolder,
+  writeToFolder,
+  writeIndexFile,
+  queuePending,
+  restorePending,
+  flushPending,
+  saveCaseFile,
+  loadCaseFile,
+  mergeSharedFile,
+  downloadWorkspace,
+  restoreWorkspaceBackup,
+  recoveryWorkspace,
+  recoveryCaseKey,
+  recoverySnapshot,
+  recoveryJobs,
+  backupUnfinished,
+  scheduleRecoveryBackup,
+  listRecovery,
+  selectRecovery,
+  validateRecovery,
+  restoreRecovery,
+  unissuedVisitFor,
+  worksheetFaults,
+  returnToWorksheet,
+  restorePreviousDraft,
+  discardWorksheet,
+  caseLoading,
+} = storageArea;
+const { recoveryIncluded, recoverySharedState, persistRecoveryState } = storageArea;
 
 /* ===== Service area: Documents and history ===== */
 const recoveryUI = createRecoveryUI(
