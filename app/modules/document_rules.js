@@ -103,17 +103,24 @@ export const citeAllowed = (d) => !!d?.importRule?.cite;
    open worksheet. Issued and corrected documents are never changed. Returns whether anything was cleared. */
 export function clearProhibitedCitations(target) {
   if (!target?.importRule || target.importRule.cite) return false;
+  if (target.results) return clearWorksheetCitations(target);
+  return clearDraftCitations(target);
+}
+
+function clearWorksheetCitations(target) {
+  if (!target.draft || target.docId) return false;
   let cleared = false;
-  if (target.results) {
-    if (!target.draft || target.docId) return false;
-    for (const res of Object.values(target.results)) {
-      if (res?.cite) {
-        res.cite = false;
-        cleared = true;
-      }
+  for (const res of Object.values(target.results)) {
+    if (res?.cite) {
+      res.cite = false;
+      cleared = true;
     }
-    return cleared;
   }
+  return cleared;
+}
+
+function clearDraftCitations(target) {
+  let cleared = false;
   if (!target.draft || target.correction || target.pendingIssue || target.pendingAmendment || !Array.isArray(target.items)) return false;
   for (const it of target.items) {
     if (!it.cite) continue;

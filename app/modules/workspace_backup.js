@@ -32,11 +32,9 @@ async function requireRestorableIntegrity(records) {
   for (const record of records || []) await verifyIntegrity(record);
 }
 
-function validateWorkspaceBackupRecords(b, value) {
+function validateBackupCases(b) {
   const numbers = new Set(),
     ids = new Set();
-  const integrityFault = integrityRecordFault(b.integrityRecords);
-  if (integrityFault) throw new Error(integrityFault);
   b.cases.forEach((k) => {
     if (numbers.has(k.number) || ids.has(k.id)) throw new Error("Duplicate cases in the backup.");
     numbers.add(k.number);
@@ -50,6 +48,10 @@ function validateWorkspaceBackupRecords(b, value) {
     const fault = caseFileFault({ format: "madison-case-file", schema: SCHEMA, case: k, inspectors: [], events: b.events[k.id] || [] });
     if (fault) throw new Error(fault);
   });
+  return ids;
+}
+
+function validateBackupWorkingPapers(b, value, ids) {
   b.docs.forEach((d) => {
     if (!d.draft || !ids.has(d.caseId) || !ID_OK.test(d.id) || !Array.isArray(d.items) || d.items.some((i) => !i.id || !Array.isArray(i.sections)))
       throw new Error("Invalid document draft.");
@@ -64,6 +66,9 @@ function validateWorkspaceBackupRecords(b, value) {
     visitIds = b.reinsp.map((r) => r.id);
   if (new Set(draftIds).size !== draftIds.length || new Set(visitIds).size !== visitIds.length)
     throw new Error("Duplicate working paper identities.");
+}
+
+function validateBackupPending(b, value, ids) {
   for (const p of value.pending || []) {
     let file;
     try {
@@ -81,6 +86,14 @@ function validateWorkspaceBackupRecords(b, value) {
     )
       throw new Error("Invalid pending record action.");
   }
+}
+
+function validateWorkspaceBackupRecords(b, value) {
+  const integrityFault = integrityRecordFault(b.integrityRecords);
+  if (integrityFault) throw new Error(integrityFault);
+  const ids = validateBackupCases(b);
+  validateBackupWorkingPapers(b, value, ids);
+  validateBackupPending(b, value, ids);
   return ids;
 }
 

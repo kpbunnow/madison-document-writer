@@ -79,7 +79,8 @@ function loadedCaseIdentityCollision(k) {
 
 // Verification/load/rollback orchestration; helper trust and UI actions stay supplied.
 export function createCaseLoading(services) {
-  function loadCaseFile(text, isSaved = true) {
+  // Parses, verifies, migrates and checks a case file; null (after telling the user) when it cannot be loaded.
+  function acceptedCaseFile(text, isSaved) {
     let f;
     try {
       f = JSON.parse(text);
@@ -112,6 +113,12 @@ export function createCaseLoading(services) {
       services.toast("That case file was not loaded — another loaded case uses its identifier. Keep both case records for review.");
       return null;
     }
+    return f;
+  }
+
+  function loadCaseFile(text, isSaved = true) {
+    const f = acceptedCaseFile(text, isSaved);
+    if (!f) return null;
     // nothing is touched until the whole file has been accepted and replayed
     const undo = caseLoadUndo();
     let k = null,
