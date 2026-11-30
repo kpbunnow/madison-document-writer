@@ -111,7 +111,7 @@
     {
       "id": "pricing-tier",
       "category": "pricing decision",
-      "file": "helper/citation_pricing.py",
+      "file": "helper/pricing_validation.py",
       "find": "    expected_tier = len(counted) + 1",
       "replace": "    expected_tier = len(counted)",
       "suites": [

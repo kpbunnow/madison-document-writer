@@ -41,6 +41,8 @@
       "helper/case_projection.py",
       "helper/projection_values.py",
       "helper/citation_pricing.py",
+      "helper/pricing_amounts.py",
+      "helper/pricing_validation.py",
       "helper/case_store.py",
       "helper/special_documents.py",
       "helper/special_fields.py",

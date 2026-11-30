@@ -506,6 +506,8 @@
     "helper/pdf_filing.py",
     "helper/plain_files.py",
     "helper/prepare_deployment.py",
+    "helper/pricing_amounts.py",
+    "helper/pricing_validation.py",
     "helper/projection_values.py",
     "helper/public_errors.py",
     "helper/publication_validation.py",

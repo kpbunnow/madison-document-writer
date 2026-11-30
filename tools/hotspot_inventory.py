@@ -41,6 +41,8 @@ HOTSPOTS = [
     "helper/case_projection.py",
     "helper/projection_values.py",
     "helper/citation_pricing.py",
+    "helper/pricing_amounts.py",
+    "helper/pricing_validation.py",
 ]
 EFFECTS = {
     "fileRead": {"open", "read_bytes", "read_text", "read_plain_bytes", "plain_json_files", "iterdir", "glob", "stat", "exists", "is_dir"},

@@ -1,6 +1,6 @@
-from administrative_basis import validate_basis as shared_validate_basis
-
 """Independent helper interpreter of the generated, shared citation policy."""
+
+from administrative_basis import validate_basis as shared_validate_basis  # noqa: F401 - tests substitute it here; pricing_validation reads it here
 from runtime_paths import resource
 from projection_values import norm_parcel as normalized_parcel
 
@@ -8,6 +8,25 @@ import calendar
 from datetime import date
 from functools import lru_cache
 import json
+from pricing_amounts import (  # noqa: F401 - callers and tests use these names here
+    _base_measurements_valid,
+    _measured_base_cents,
+    base_cents,
+    court_cents,
+    assessment_cents,
+)
+from pricing_validation import (  # noqa: F401 - callers and tests use these names here
+    _validate_snow_pricing,
+    _retains_pricing_basis,
+    _validate_building_size_row,
+    _site_window,
+    _validate_pricing_selection,
+    _validate_calculated_deposit_mode,
+    _validate_pricing_override_history,
+    _scheduled_pricing_tier,
+    _validate_scheduled_deposit,
+    validate_pricing,
+)
 import re
 
 
@@ -114,84 +133,6 @@ def ordinal(tier):
 
 def tier_label(n):
     return str(n) + ("st" if n == 1 else "nd" if n == 2 else "rd" if n == 3 else "th")
-
-
-def _base_measurements_valid(entry, kind, m):
-    for f in entry.get("measurements", []):
-        if kind == "tree-alternative" and f["key"] == "diameter" and m.get("removed") is False:
-            continue
-        value = m.get(f["key"])
-        if f.get("boolean"):
-            if not isinstance(value, bool):
-                return False
-        elif (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or value < f.get("min", 0)
-            or value > f.get("max", float("inf"))
-            or f.get("whole")
-            and value != int(value)
-        ):
-            return False
-    return True
-
-
-def _measured_base_cents(kind, rule, m):
-    if kind == "per-inch":
-        return m["diameter"] * rule["perInchCents"]
-    if kind == "tree-alternative":
-        return m["diameter"] * rule["perInchCents"] if m["removed"] else rule["offenseCents"]
-    if kind == "tree-increment":
-        return (
-            rule["initialCents"]
-            + min(m["diameter"], rule["threshold"]) * rule["firstInchCents"]
-            + max(0, m["diameter"] - rule["threshold"]) * rule["laterInchCents"]
-        )
-    if kind == "building-duration":
-        return rule["largeCents" if m["area"] >= rule["areaThreshold"] else "smallCents"][int(m["days"] >= rule["daysThreshold"])]
-    if kind == "bands":
-        for band in rule["bands"]:
-            n = m[rule["field"]]
-            if (n > band["min"] if band.get("minExclusive") else n >= band["min"]) and (
-                "max" not in band or (n <= band["max"] if band.get("maxInclusive") else n < band["max"])
-            ):
-                return band["cents"]
-    return None
-
-
-def base_cents(entry, tier, measurements=None):
-    if not ready(entry):
-        return None
-    rule = entry.get("rule")
-    m = measurements or {}
-    if not rule:
-        return entry["tiers"][min(ordinal(tier), len(entry["tiers"])) - 1]["amountCents"]
-    kind = rule["kind"]
-    if kind == "tiers":
-        return rule["amountsCents"][min(ordinal(tier), len(rule["amountsCents"])) - 1]
-    if kind == "mandatory":
-        return None
-    if not _base_measurements_valid(entry, kind, m):
-        return None
-    return _measured_base_cents(kind, rule, m)
-
-
-def court_cents(issued):
-    return fees_at(issued)["courtRates"][-1]["cents"]
-
-
-def assessment_cents(base, court, legacy=False, at=None):
-    f = fees_at(at) if at else policy()["fees"]
-    penalty = (base * f["penaltyPercent"] + 50) // 100
-    jail = f["jailMinimumCents"] if legacy else max(f["jailMinimumCents"], (base * f["jailPercent"] + 50) // 100)
-    return {
-        "base": base,
-        "penalty": penalty,
-        "jail": jail,
-        "crimeLab": f["crimeLabCents"],
-        "court": court,
-        "total": base + penalty + jail + f["crimeLabCents"] + court,
-    }
 
 
 def respondent_key(case):
@@ -326,163 +267,6 @@ def prior_offenses(entry, respondent, violation_date, history, staged=()):
     for record in history:
         _append_prior_record(entry, respondent, violation_date, record, out, seen)
     return out + [s for s in staged if s["entryId"] == entry["id"] and within_window(s["date"], violation_date, entry["window"])]
-
-
-def _validate_snow_pricing(*, snap, history, case, original):
-    if snap.get("authoringVersion", 0) >= 9 and snap.get("caseType") == "snow-10.28" and original is None:
-        identity = str(snap.get("inspDate")) + "T" + str(snap.get("inspTime"))
-        for record in history:
-            other = record["document"]
-            if (
-                same_site(record["case"], case)
-                and str(other.get("inspDate") or record["case"].get("date")) + "T" + str(other.get("inspTime") or record["case"].get("time", ""))
-                == identity
-                and any(canonical_ordinance(c.get("ord")) == "10.28" for c in other.get("cits", {}).values())
-            ):
-                raise ValueError("This snow inspection at the property already has a citation")
-
-
-def _retains_pricing_basis(*, snap, item, cit, charge, original):
-    old = (original or {}).get("cits", {}).get(item["id"])
-    unchanged = old and charge == canonical_ordinance(old["ord"])
-    if unchanged and all(
-        cit.get(k) == old.get(k)
-        for k in (
-            "base",
-            "cc",
-            "amount",
-            "depositMode",
-            "tier",
-            "scheduleEntryId",
-            "assessments",
-            "pricedOn",
-            "policyVersionHash",
-            "depositSource",
-            "measurements",
-            "mandatoryAppearance",
-            "overrideBasis",
-        )
-    ):
-        return True
-    if unchanged and not (
-        snap.get("authoringVersion", 0) >= 9
-        and cit.get("overrideBasis")
-        and shared_validate_basis(cit, snap, canonical_ordinance=canonical_ordinance, cents=cents, ordinal=ordinal)
-    ):
-        raise ValueError("An unchanged charge retains the original citation deposit and pricing basis")
-    return False
-
-
-def _validate_building_size_row(*, snap, cit, charge, entry):
-    if snap.get("authoringVersion", 0) >= 9 and entry and (entry.get("rule") or {}).get("kind") == "building-duration":
-        area = (cit.get("measurements") or {}).get("area")
-        selected = next(
-            (
-                e
-                for e in policy_at(cit.get("pricedOn") or cit.get("issued"))["entries"]
-                if e["ordinance"] == charge and e.get("sizeBand") == ("large" if isinstance(area, (int, float)) and area >= 100000 else "small")
-            ),
-            None,
-        )
-        if not selected or cit.get("scheduleEntryId") != selected["id"]:
-            raise ValueError("Floor area must select the matching building-size schedule row")
-
-
-def _site_window(entry):
-    return entry.get("window") == "site" or (isinstance(entry.get("window"), dict) and entry["window"].get("kind") == "site-season")
-
-
-def _validate_pricing_selection(*, snap, item, cit, charge, case):
-    sections = [canonical_ordinance(s) for s in item.get("sections", [])]
-    if cit.get("preparedSections") is not None and charge not in sections and len(str(cit.get("differentChargeSource", "")).strip()) < 10:
-        raise ValueError("Citation charge differs from the current item; record approved confirmation")
-    entry = resolve(charge, item_key(item), cit.get("scheduleEntryId", ""), at=cit.get("pricedOn") or cit.get("issued"))
-    _validate_building_size_row(snap=snap, cit=cit, charge=charge, entry=entry)
-    if snap.get("authoringVersion", 0) >= 10 and entry and _site_window(entry) and cit.get("siteMatch") != site_basis(case):
-        raise ValueError("Citation must record how prior citations at this property were matched")
-    return entry
-
-
-def _validate_calculated_deposit_mode(*, snap, cit, entry, mode):
-    if (
-        snap.get("authoringVersion", 0) >= 8
-        and mode != "schedule"
-        and not (
-            snap.get("authoringVersion", 0) >= 9
-            and cit.get("overrideBasis")
-            and shared_validate_basis(cit, snap, canonical_ordinance=canonical_ordinance, cents=cents, ordinal=ordinal)
-        )
-        and ready(entry)
-        and ((entry.get("rule") or {}).get("kind") == "mandatory" or base_cents(entry, cit.get("tier"), cit.get("measurements")) is not None)
-    ):
-        raise ValueError("This charge has a calculated deposit. Use Scheduled deposit.")
-
-
-def _validate_pricing_override_history(*, cit, mode, entry, case, observed, history, staged):
-    if cit.get("overrideBasis") and mode != "schedule" and entry:
-        counted = prior_offenses(entry, case, observed, history, staged)
-        if cit["overrideBasis"].get("approvedTier") != len(counted) + 1:
-            raise ValueError("Citation history changed since administrator override; review it again")
-
-
-def _scheduled_pricing_tier(*, cit, counted):
-    expected_tier = len(counted) + 1
-    if str(cit.get("tier")) != tier_label(ordinal(cit.get("tier"))):
-        raise ValueError("Scheduled offense tier must use the computed ordinal label")
-    source = str(cit.get("tierOverrideSource", "")).strip()
-    if cit.get("tierOverride") not in (None, "") and len(source) < 10:
-        raise ValueError("Approved tier override requires a recorded source")
-    if len(source) >= 10:
-        if not re.fullmatch(r"[1-9][0-9]*", str(cit.get("tierOverride", ""))):
-            raise ValueError("An approved offense tier must be a positive whole number")
-        expected_tier = int(cit["tierOverride"])
-    return expected_tier
-
-
-def _validate_scheduled_deposit(*, entry, cit, case, observed, history, staged):
-    if not ready(entry):
-        raise ValueError("Stale or unverified charge: use an approved manual deposit with its source")
-    if (entry.get("rule") or {}).get("kind") == "mandatory":
-        if not cit.get("mandatoryAppearance") or cit.get("amount") not in ("", None):
-            raise ValueError("Mandatory appearance permits no deposit")
-        return True
-    if (
-        entry["window"] != "site"
-        and not (isinstance(entry["window"], dict) and entry["window"].get("kind") == "site-season")
-        and not defendant_key(case)
-    ):
-        raise ValueError(("Scheduled pricing requires the respondent name and usable mailing address, or an approved manual basis"))
-    counted = prior_offenses(entry, case, observed, history, staged)
-    expected_tier = _scheduled_pricing_tier(cit=cit, counted=counted)
-    from decimal import Decimal
-
-    if ordinal(cit.get("tier")) != expected_tier or int(Decimal(str(cit.get("base"))) * 100) != base_cents(
-        entry, expected_tier, cit.get("measurements")
-    ):
-        raise ValueError("Scheduled deposit expected tier " + tier_label(expected_tier) + "; review counted citations and base")
-    return False
-
-
-def validate_pricing(snap, history, original=None):
-    case, staged = snap.get("frozen", {}).get("case", {}), []
-    _validate_snow_pricing(snap=snap, history=history, case=case, original=original)
-    for item in snap.get("items", []):
-        if not item.get("cite") or item.get("withdrawn"):
-            continue
-        cit = snap["cits"][item["id"]]
-        charge = canonical_ordinance(cit["ord"])
-        if _retains_pricing_basis(snap=snap, item=item, cit=cit, charge=charge, original=original):
-            continue
-        entry = _validate_pricing_selection(snap=snap, item=item, cit=cit, charge=charge, case=case)
-        observed = cit.get("violDate") or snap.get("inspDate") or case.get("date")
-        mode = cit.get("depositMode", "schedule")
-        _validate_calculated_deposit_mode(snap=snap, cit=cit, entry=entry, mode=mode)
-        _validate_pricing_override_history(cit=cit, mode=mode, entry=entry, case=case, observed=observed, history=history, staged=staged)
-        if mode == "schedule":
-            if _validate_scheduled_deposit(entry=entry, cit=cit, case=case, observed=observed, history=history, staged=staged):
-                continue
-        if entry:
-            staged.append({"entryId": entry["id"], "number": cit["num"], "date": observed, "caseNumber": case.get("number")})
 
 
 def cents(value):
