@@ -10,6 +10,7 @@ import tempfile
 import types
 import unittest
 from unittest.mock import patch
+import reporting_index
 import server
 from audit_r49_readiness import fixture
 
@@ -17,13 +18,23 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "tests/fixtures/read_index_reference.py.txt"
 
 
+def owner_namespace():
+    """server's names with server's and reporting_index's own functions cloned into one namespace. The reporting
+    owner reads server names through _server(), which here reads this namespace, so a substitution made below
+    reaches the moved functions exactly as it reached them when they were defined in server."""
+    namespace = {**vars(reporting_index), **vars(server)}
+    for module in (reporting_index, server):
+        for name, function in vars(module).items():
+            if isinstance(function, types.FunctionType) and function.__module__ == module.__name__:
+                clone = types.FunctionType(function.__code__, namespace, function.__name__, function.__defaults__, function.__closure__)
+                clone.__kwdefaults__ = function.__kwdefaults__
+                namespace[name] = clone
+    namespace["_server"] = lambda: types.SimpleNamespace(**namespace)
+    return namespace
+
+
 def outcome(root, reference=False, failure=None):
-    namespace = dict(vars(server))
-    for name, function in vars(server).items():
-        if isinstance(function, types.FunctionType) and function.__module__ == "server":
-            clone = types.FunctionType(function.__code__, namespace, function.__name__, function.__defaults__, function.__closure__)
-            clone.__kwdefaults__ = function.__kwdefaults__
-            namespace[name] = clone
+    namespace = owner_namespace()
     if reference:
         exec(compile(REFERENCE.read_text(), str(REFERENCE), "exec"), namespace)
     trace = []
@@ -45,9 +56,10 @@ def outcome(root, reference=False, failure=None):
 
 
 def parcel_outcome(cache, found, refresh, reference=False):
-    namespace = dict(vars(server))
+    namespace = {**vars(reporting_index), **vars(server)}
     fn = server.lookup_parcels
     namespace[fn.__name__] = types.FunctionType(fn.__code__, namespace, fn.__name__, fn.__defaults__)
+    namespace["_server"] = lambda: types.SimpleNamespace(**namespace)
     if reference:
         path = ROOT / "tests/fixtures/parcel_lookup_reference.py.txt"
         exec(compile(path.read_text(), str(path), "exec"), namespace)

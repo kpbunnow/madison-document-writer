@@ -15,6 +15,8 @@ _Framework.dont_write_bytecode
 _Framework.handle_data
 _Framework.handle_endtag
 _Framework.handle_starttag
+# socketserver.TCPServer reads this class attribute when it binds the helper's port.
+_Framework.allow_reuse_address
 # BaseHTTPRequestHandler invokes request/log callbacks through framework dispatch.
 _Framework.log_message
 _Framework.do_POST
