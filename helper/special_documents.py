@@ -439,11 +439,7 @@ def _special_publication_release(*, record, s, documents, superseded, voided, vi
         raise ValueError("Release requires an active restriction of the exact scope and a later verified reinspection")
 
 
-def validate_special_publication(record, snap, documents, superseded, voided, visits, correction=False, new_action=True):
-    if record.get("schema") not in (4, 5):
-        raise ValueError("R26 actions require schema 4; update the writer and helper together")
-    kind, s, rid = snap["type"], snap.get("special", {}), snap.get("fromReinspId")
-    live = [d[0] for key, d in documents.items() if key not in superseded and key not in voided]
+def _special_publication_referral(*, live, kind, s, correction, new_action):
     referred = any(d.get("type") in ("referral", "referralUpdate") for d in live)
     # R62 (owner, Development 3): a referred case allows only an Update for Case Referral or a Compliance Letter; the
     # former approved emergency / occupancy exception for scoped orders is removed. Correcting a document issued
@@ -453,17 +449,31 @@ def validate_special_publication(record, snap, documents, superseded, voided, vi
     )
     if referred and not correction and not historical_exception:
         raise ValueError("A referred case permits only an Update for Case Referral or a Compliance Letter")
+
+
+def _special_publication_followup(*, snap, documents, superseded, voided, visits, live, kind, s, rid):
+    source = _special_publication_source(snap=snap, documents=documents, superseded=superseded, voided=voided, kind=kind, rid=rid)
+    if rid:
+        _special_publication_visit(snap=snap, source=source, visits=visits, live=live, kind=kind, rid=rid)
+    else:
+        _special_publication_administration(snap=snap, source=source, visits=visits)
+    _special_publication_retained_items(snap=snap, source=source, kind=kind, s=s)
+    if kind not in SUPPLEMENTAL_TYPES and (source.get("type") == "compliance" or not snap["items"]):
+        raise ValueError("A completed case cannot receive a new extension")
+
+
+def validate_special_publication(record, snap, documents, superseded, voided, visits, correction=False, new_action=True):
+    if record.get("schema") not in (4, 5):
+        raise ValueError("R26 actions require schema 4; update the writer and helper together")
+    kind, s, rid = snap["type"], snap.get("special", {}), snap.get("fromReinspId")
+    live = [d[0] for key, d in documents.items() if key not in superseded and key not in voided]
+    _special_publication_referral(live=live, kind=kind, s=s, correction=correction, new_action=new_action)
     if snap.get("initialAction"):
         if kind not in SUPPLEMENTAL_TYPES or any(d.get("type") not in SUPPLEMENTAL_TYPES for d in live):
             raise ValueError("Use the current case source for this action")
     else:
-        source = _special_publication_source(snap=snap, documents=documents, superseded=superseded, voided=voided, kind=kind, rid=rid)
-        if rid:
-            _special_publication_visit(snap=snap, source=source, visits=visits, live=live, kind=kind, rid=rid)
-        else:
-            _special_publication_administration(snap=snap, source=source, visits=visits)
-        _special_publication_retained_items(snap=snap, source=source, kind=kind, s=s)
-        if kind not in SUPPLEMENTAL_TYPES and (source.get("type") == "compliance" or not snap["items"]):
-            raise ValueError("A completed case cannot receive a new extension")
+        _special_publication_followup(
+            snap=snap, documents=documents, superseded=superseded, voided=voided, visits=visits, live=live, kind=kind, s=s, rid=rid
+        )
     if kind == "noOccupancy" and s.get("mode") == "release":
         _special_publication_release(record=record, s=s, documents=documents, superseded=superseded, voided=voided, visits=visits)

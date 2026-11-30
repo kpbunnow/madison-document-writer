@@ -56,6 +56,18 @@ def same_import_identity(key, imported):
     )
 
 
+def _issuance_companion(snap, group, other, other_event):
+    return (
+        isinstance(group, dict)
+        and group.get("id") == other_event
+        and group.get("noticeId") == other.get("id") == snap.get("fromDocId")
+        and group.get("citationId") == snap.get("id")
+        and snap.get("type") == "citation"
+        and other.get("type") == "notice"
+        and other.get("issuanceGroup") == group
+    )
+
+
 def validate_document_import(event, documents, visits):
     """R59: a new document may not reuse an imported inspection already recorded in this case.
 
@@ -75,16 +87,7 @@ def validate_document_import(event, documents, visits):
     for other, other_event in documents.values():
         # Only the named companion citation shares its initial notice's exemption. Arbitrary follow-ups
         # may carry copied metadata, but that must never authorize inspection reuse.
-        companion = (
-            isinstance(group, dict)
-            and group.get("id") == other_event
-            and group.get("noticeId") == other.get("id") == snap.get("fromDocId")
-            and group.get("citationId") == snap.get("id")
-            and snap.get("type") == "citation"
-            and other.get("type") == "notice"
-            and other.get("issuanceGroup") == group
-        )
-        if linked and other.get("fromReinspId") == linked or companion:
+        if linked and other.get("fromReinspId") == linked or _issuance_companion(snap, group, other, other_event):
             continue
         if _store().same_import_identity(other.get("importInspection"), imported):
             raise ValueError(IMPORT_USED)
