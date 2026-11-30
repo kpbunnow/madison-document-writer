@@ -194,6 +194,7 @@
     "app/modules/special_document_body.js",
     "app/modules/special_document_events.js",
     "app/modules/startup_state.js",
+    "app/modules/state.d.ts",
     "app/modules/state.js",
     "app/modules/storage_probe.js",
     "app/modules/storage_status.js",

@@ -15,6 +15,21 @@
     "app/modules/citation_disposition.js",
     "app/modules/saved_work.js",
     "app/modules/policy_schedule.js",
-    "app/modules/citation_policy.js"
+    "app/modules/citation_policy.js",
+    "app/modules/workspace_state.js",
+    "app/modules/editor_state.js",
+    "app/modules/startup_state.js",
+    "app/modules/draft_save_controls.js",
+    "app/modules/pending_case_saves.js",
+    "app/modules/case_save_workflow.js",
+    "app/modules/inspection_facts.js",
+    "app/modules/publication_preparation.js",
+    "app/modules/publication_workflow.js",
+    "app/modules/calendar.js",
+    "app/modules/document_types.js",
+    "app/modules/document_rules.js",
+    "app/modules/record_sources.js",
+    "app/modules/writer_queries.js",
+    "app/modules/case_file_rules.js"
   ]
 }
