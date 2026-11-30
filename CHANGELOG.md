@@ -1,5 +1,49 @@
 # Release changelog
 
+## 2026-11-30 R87 — Release package
+
+Release package assigned on the owner's request after R86 (helper 2026.11.30.88, build 88; authoring 16, case schema 5, summary 6, backup 2 unchanged). No stored format changes, so no data migration is needed. R87 upgrades R86. Every PC still needs Python 3.14.
+
+### Order language
+
+- A **Weights and Measures** checklist under MGO Chapter 22 adds 23 entries in eight groups, such as licensing, device accuracy, seals, pricing and motor fuel dispensers. The owner approved the wording for selection (PRs #562, #568).
+- Every Weights and Measures charge is priced under the 1.08(3)(a) schedule row for 22.21(2): $200 for a first offense and $500 for a second or later one. The MC-2000 still prints the section the entry cites (PR #568).
+
+### Citations and documents
+
+- Citation numbers that differ only in letter case are treated as the same number, so a reused number cannot be issued again. Stored numbers are never rewritten (PR #563).
+- A notice mailed ahead lists any due date on or before the mailing date before issuance, instead of being refused at save (PR #564).
+- A correction's email selection is saved against its own recipients. The finalize banner counts several advisory notes correctly (PR #576).
+- Shared citation history loads while an issue date is still incomplete. The prior-citation warning names the schedule's own warning period (PRs #579, #580).
+- The worksheet distinguishes an item closed by its citation from a corrected one (PR #613).
+
+### Reports
+
+- One damaged summary no longer stops Reports from loading; the file is listed as unreadable (PR #563).
+- Open violations, the workbook's Open violations column and the property card exclude snow items and items closed by their initial citation. The property card shows **Closed by citation** (PRs #564, #569).
+
+### Work in progress and recovery
+
+- Many delayed replies no longer overwrite later work or close a later dialog. This covers folder reads, batch saves, administrator tools, the lock assistant, imports, restores and shared replacements (PRs #570, #573, #575, #583–#590, #592, #596–#599, #602, #605).
+- Recovery copies and proofs refreshed during recovery are saved durably, under the case's literal identity (PRs #599, #611).
+- Case, document, item, charge and PDF identifiers are used as literal keys, so unusual identifiers cannot reach shared object properties (PRs #600, #601, #603, #604, #606–#608).
+- The open-cases inspector menu is held while that inspector's list loads (PR #577).
+
+### Shared case folder and helper
+
+- An abandoned lock from a PC whose clock ran ahead can be released (PR #563).
+- Damaged summaries and auxiliary records are isolated, and diagnostics are preserved (PRs #566, #567, #574).
+- A summary write takes the same case lock as the case save (PR #580).
+
+### Maintenance
+
+- The helper's case store is split into eight focused modules. The most complex Python and browser functions are split into named checks. The largest browser files are split, and type checking covers more modules. Behavior is unchanged, and retained comparison tests confirm it (PRs #578, #581, #582, #615–#619).
+- coverage 7.17.5 and the 2026-11-27 dependency review (PR #565). The manual no longer accumulates Word styles (PR #609).
+
+### Release verification
+
+- The full local gate and GitHub's Full gate passed on the exact release head. Native Windows, City printer and staff checks remain with S87-1 to S87-4.
+
 ## 2026-11-23 R86 — Release package
 
 Release package assigned on the owner's request after R85 (helper 2026.11.23.87, build 87; authoring 16, case schema 5, summary 6, backup 2 unchanged). No stored format changes, so no data migration is needed. R86 upgrades R85. Every PC still needs Python 3.14.

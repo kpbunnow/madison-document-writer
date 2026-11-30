@@ -1,13 +1,13 @@
 {
   "version": 1,
   "identity": {
-    "release": "2026-11-23 R86",
-    "helperVersion": "2026.11.23.87",
+    "release": "2026-11-30 R87",
+    "helperVersion": "2026.11.30.88",
     "authoringVersion": 16,
     "caseSchema": 5,
     "summaryVersion": 6,
     "backupVersion": 2,
-    "helperBuild": 87
+    "helperBuild": 88
   },
   "scope": "Reviewed policy mirrors. Exact lexical tool excludes tests/oracles/vendor/generated and cannot measure semantic or cross-language clones.",
   "rules": [
