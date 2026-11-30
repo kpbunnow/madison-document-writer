@@ -7,7 +7,16 @@ const { serviceInterfaces, sourceInterfaces, compositionCensus } = require("../.
 const { moduleGraph } = require("../../tools/module_graph.cjs");
 const directory = path.resolve(__dirname, "../../app/modules");
 const boundaries = ["workspace", "editor", "startup", "catalog", "recovery", "imports"].map((name) => name + "_state.js");
-const allowed = new Set(["app_core.js", "reports_core.js", "reports_screens.js", "reports_services.js", "reports_view_contexts.js", ...boundaries]);
+// features_area.js carries app_core.js's existing root-state composition (the feature owners' WriterState store).
+const allowed = new Set([
+  "app_core.js",
+  "features_area.js",
+  "reports_core.js",
+  "reports_screens.js",
+  "reports_services.js",
+  "reports_view_contexts.js",
+  ...boundaries,
+]);
 const graph = moduleGraph(directory),
   importers = Object.keys(graph.imports).filter((name) => graph.imports[name].includes("./state.js"));
 assert.deepEqual(new Set(importers), allowed, "new root-state coupling requires architectural review");

@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 /* Editor composition preserves synchronous copy routing, readiness and refresh/focus/save order. */
 const assert = require("assert/strict");
 const fs = require("fs");
@@ -11,11 +12,9 @@ const owners = { editor_screens: "createEditorScreens" };
 const parse = (name) => acorn.parse(fs.readFileSync(path.join(directory, name + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
 const core = parse("app_core");
 const composition = new Map();
-for (const statement of core.body) {
-  const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-  for (const d of declaration?.declarations || []) {
-    if (Object.values(owners).includes(d.init?.callee?.name)) composition.set(d.init.callee.name, d.init);
-  }
+// Construction order across app_core.js and the service-area modules it composes.
+for (const d of writerDeclarations()) {
+  if (Object.values(owners).includes(d.init?.callee?.name)) composition.set(d.init.callee.name, d.init);
 }
 assert.deepEqual([...composition.keys()], Object.values(owners), "preserve service initialization order");
 for (const [owner, factory] of Object.entries(owners)) {
@@ -24,8 +23,8 @@ for (const [owner, factory] of Object.entries(owners)) {
   require("../fixtures/scoped_service_contract.cjs").assertScopedServices(parse(owner), call.arguments[0], owner);
 }
 (async () => {
-  const declarations = core.body.filter((s) => s.type !== "ImportDeclaration");
-  assert.equal(declarations[0].declarations[0].id.name, "editorScreens", "copy registration must precede existing feature construction");
+  const declarations = writerDeclarations();
+  assert.equal(declarations[0].id.name, "editorScreens", "copy registration must precede existing feature construction");
   const compiled = await esbuild.build({
     stdin: {
       contents: "export { createEditorScreens } from './editor_screens.js'; export { WriterState } from './state.js';",
