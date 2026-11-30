@@ -241,6 +241,22 @@ def _require_installed_files(local):
         )
 
 
+def _port_occupied():
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def _install_address_parser(local):
+    result = install_runtime.install(local)
+    if not result["available"]:
+        say(result.get("reason", "address parser unavailable; R19 fallback"), WARNING)
+        if result.get("detail"):
+            desktop_launch.LOGGER.warning("Address parser installation output: %s", result["detail"])
+
+
 def main():
     if sys.version_info < (3, 14):
         raise RuntimeError("Python 3.14 or later is required.")
@@ -248,11 +264,7 @@ def main():
     local = Path(os.environ["LOCALAPPDATA"]) / "MadisonDocWriter"
     local.mkdir(parents=True, exist_ok=True)
     # Never copy files under an older running process.
-    try:
-        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
-            occupied = True
-    except OSError:
-        occupied = False
+    occupied = _port_occupied()
     share_file = local / "share.txt"
     share = shared_folder(local, source, share_file)
     if occupied and reuse_running_helper(local, share):
@@ -270,11 +282,7 @@ def main():
             "A desktop shortcut could not be created. Start the installed launcher directly: " + str(local / "Start Document Writer.bat"),
             WARNING,
         )
-    result = install_runtime.install(local)
-    if not result["available"]:
-        say(result.get("reason", "address parser unavailable; R19 fallback"), WARNING)
-        if result.get("detail"):
-            desktop_launch.LOGGER.warning("Address parser installation output: %s", result["detail"])
+    _install_address_parser(local)
     env = dict(os.environ, DW_PORT=str(PORT), PYTHONDONTWRITEBYTECODE="1")
     if desktop_launch.windowless():
         # Desktop launch: start the helper hidden and detached, wait until it answers, open Writer, exit.
