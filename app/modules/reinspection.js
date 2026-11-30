@@ -2,7 +2,7 @@ import { citationOnlyItem } from "./citation_disposition.js";
 import { html, raw } from "./screen_html.js";
 import { workspaceState as workspace } from "./workspace_state.js";
 import { editorState as editor } from "./editor_state.js";
-import { recordDay, validCaseNumber } from "../assets/shared.js";
+import { recordDay } from "../assets/shared.js";
 import { stableJSON, clone, assignOwnData, ownValue } from "./record_values.js";
 import { DOC_TYPES, OUTCOMES, REFERRED_ONLY, courtTime } from "./document_types.js";
 import {
@@ -20,7 +20,7 @@ import {
   recordHead,
 } from "./writer_queries.js";
 import { daysBetween } from "./calendar.js";
-import { checkTarget, itemSelector, checkAttr, citSelector, markBlanks } from "./presentation_format.js";
+import { checkTarget, itemSelector, checkAttr, markBlanks } from "./presentation_format.js";
 import { ocOf, dueItems, distinctDues, itemLibraryKey, isEffective, supplemental } from "./document_rules.js";
 import { isLLC } from "./mailing_rules.js";
 import { INSPECTORS } from "./data/inspectors.js";
@@ -38,6 +38,16 @@ import {
   worksheetItemContext,
   worksheetWalkHTML,
 } from "./worksheet_html.js";
+import {
+  FOLLOWUP_TYPES,
+  attachIdentityCheckTargets,
+  attachCitationCheckTargets,
+  recordedOutcomeResult,
+  walkSourceItem,
+  narrativeFirstDate,
+  narrativeSourceLabel,
+  narrativeFinding,
+} from "./reinspection_rules.js";
 
 /* Explicit lazy UI/peer adapters preserve worksheet and walkthrough state at call time. */
 function worksheetNextDueHTML({ open, r, it, res, services, lock, dc }) {
@@ -211,8 +221,6 @@ function reopenFollowupDraft(services, r) {
   return false;
 }
 
-const FOLLOWUP_TYPES = ["extension", "citation", "referral", "referralUpdate", "compliance", "reinspectionNotice"];
-
 function followupWorksheetRefusal(r, type, view) {
   const unavailable = view.eligibility(r, type);
   if (unavailable) return { t: unavailable };
@@ -353,20 +361,6 @@ function followupDraftMessage(type, carry, n, cl) {
   return followupCarriedSummary(type, carry, n, cl);
 }
 
-function attachIdentityCheckTargets(d, t, add) {
-  if (/registered agent/.test(t)) ["name", "addr", "city"].forEach((f) => add('[data-agent="' + f + '"]', "Registered agent " + f, "contacts"));
-  else if (/mailing block/.test(t)) add('[data-case="ownerBlock"]', "Mailing block");
-  else if (/case number/.test(t)) {
-    if (!validCaseNumber(docCase(d).number)) add('[data-case="number"]', "Case number");
-    if (!docCase(d).address) add('[data-case="address"]', "Property address");
-  } else if (/signing/.test(t)) add('[data-doc="inspectorId"]', "Signing inspector");
-  else if (/explain the error/.test(t)) add("#correction-reason", "Correction reason");
-  else if (/amendment instructions/.test(t)) add("#correction-external", "Amendment reference");
-  else if (/original action date/.test(t)) add("#correction-action-date", "Original action date");
-  else return false;
-  return true;
-}
-
 function attachContentCheckTargets(services, d, t, add, visit) {
   if (/mailing date|mailed date/.test(t)) add('[data-doc="mailed"]', "Mailed date");
   else if (/inspection|outcome|result date|compliance date|marked corrected/.test(t) && d.fromReinspId && !d.correction) visit();
@@ -375,34 +369,6 @@ function attachContentCheckTargets(services, d, t, add, visit) {
   else if (/duplicate items|only once/.test(t)) d.items.forEach((i) => add('[data-del="' + checkAttr(i.id) + '"]', "Item " + i.no));
   else if (/citation|deposit|court|officer/.test(t)) attachCitationCheckTargets(d, t, add);
   else attachItemStateCheckTargets(services, d, t, add);
-}
-
-function depositCheckFields(cc) {
-  return [
-    "depositMode",
-    "ord",
-    ...(cc.depositMode === "total" ? ["amount"] : ["base", "cc"]),
-    ...(cc.depositMode && cc.depositMode !== "schedule" ? ["depositSource"] : []),
-  ];
-}
-
-// The citation fields a check message is about; an unspecific message names every empty required field.
-function citationCheckFields(t, cc) {
-  if (/court date/.test(t)) return ["courtDate"];
-  if (/badge|officer/.test(t)) return ["deptId"];
-  if (/unique citation|citation number/.test(t)) return ["num"];
-  if (/issue dates/.test(t)) return ["issued"];
-  if (/deposit/.test(t)) return depositCheckFields(cc);
-  return ["num", "courtDate", "amount", "ord", "desc"].filter((f) => !String(cc[f] || "").trim());
-}
-
-function attachCitationCheckTargets(d, t, add) {
-  d.items
-    .filter((i) => i.cite && !i.withdrawn)
-    .forEach((i) => {
-      const cc = (d.cits || {})[i.id] || {};
-      citationCheckFields(t, cc).forEach((f) => add(citSelector(i.id, f), "Item " + i.no + " · " + f));
-    });
 }
 
 function attachItemStateCheckTargets(services, d, t, add) {
@@ -414,17 +380,6 @@ function attachItemStateCheckTargets(services, d, t, add) {
     d.items
       .filter((i) => i.done && !i.withdrawn && (!services.inspection.validISO(i.doneOn) || i.doneOn > recordDay(today) || i.doneOn < docCase(d).date))
       .forEach((i) => add(itemSelector(i.id, "doneOn"), "Item " + i.no + " compliance date"));
-}
-
-function recordedOutcomeResult(cur, outcome, r) {
-  return {
-    oc: outcome,
-    on: cur.on || r.date,
-    manualDate: !!cur.manualDate,
-    due: outcome === "corrected" ? "" : cur.due || "",
-    note: cur.note || "",
-    cite: outcome === "corrected" ? false : !!cur.cite,
-  };
 }
 
 function focusRecipientCheckTarget(services, d, target) {
@@ -620,11 +575,6 @@ function reinspectionPreviousWalk(services, r) {
   return true;
 }
 
-function walkSourceItem(r, id) {
-  const src = r && doc(r.sourceDocId);
-  return src && src.caseId === r.caseId && src.items.find((x) => x.id === id);
-}
-
 const walkVisitOpen = (r) => editor.state.screen === "reinspect" && r && r.id === editor.state.reinspId && r.draft && !r.docId;
 
 function reinspectionEditableWalkItem(services, r, id) {
@@ -715,10 +665,6 @@ function reinspectionUndoWalkOutcome(services) {
   reinspectionFocusWalkItem(services);
   return true;
 }
-
-const narrativeFirstDate = (k, first) => (first && k.date) || k.date || (first || {}).created;
-const narrativeSourceLabel = (src) => (DOC_TYPES.find((t) => t.id === (src || {}).type) || {}).label || "notice";
-const narrativeFinding = (oc) => (OUTCOMES.find((o) => o.id === oc) || {}).found || "the violation uncorrected";
 
 function reinspectionNarrativeFor(services, r, it) {
   const k = kase(r.caseId),

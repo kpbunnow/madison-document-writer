@@ -1,3 +1,4 @@
+const { withHistoricalBindings } = require("../fixtures/historical_module_scope.cjs");
 /* Retained check routing protects message precedence, targets, lazy case/date reads and alias behavior. */
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
@@ -35,7 +36,7 @@ const assert = require("node:assert/strict"),
   }
   const [current, legacy] = await Promise.all([
     compile('export * from "./reinspection.js";'),
-    compile(liftedSplice(source, "reinspection", "attachCheckTargets", reference)),
+    compile(withHistoricalBindings(liftedSplice(source, "reinspection", "attachCheckTargets", reference), ["validCaseNumber", "citSelector"])),
   ]);
   function run(api, input) {
     const x = structuredClone(input),
