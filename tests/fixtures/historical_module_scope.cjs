@@ -7,6 +7,12 @@ const imports = {
   respondentKey: "./citation_policy.js",
   ownerLines: "./mailing_rules.js",
   ccList: "./mailing_rules.js",
+  inspAt: "./inspection_facts.js",
+  isReferredCase: "./writer_queries.js",
+  insp: "./writer_queries.js",
+  REFERRED_ONLY: "./document_types.js",
+  parseTime: "./calendar.js",
+  recordDay: "../assets/shared.js",
 };
 function withHistoricalBindings(source, names = ["WriterState"]) {
   const ast = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
