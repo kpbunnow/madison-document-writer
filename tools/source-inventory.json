@@ -505,6 +505,7 @@
     "helper/scan_legacy_cases.py",
     "helper/server.py",
     "helper/session-bootstrap.js",
+    "helper/shared_citation_history.py",
     "helper/snow_rules.py",
     "helper/special_documents.py",
     "helper/ssrs_fetch.ps1",
