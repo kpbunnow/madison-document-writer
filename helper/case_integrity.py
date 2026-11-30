@@ -4,8 +4,22 @@ import copy
 from datetime import datetime, timezone
 import hashlib
 import json
+from integrity_publication import (  # noqa: F401 - callers and tests use these names here
+    intent_path,
+    read_intent,
+    _automatic_restart_intent,
+    reconcile_publication,
+    publish_record,
+    reconstruct_registry,
+)
+from integrity_anchors import (  # noqa: F401 - callers and tests use these names here
+    anchor_daily,
+    anchored_today,
+    anchor_after_save,
+    anchor_health,
+)
 from pathlib import Path
-from plain_files import plain_json_files, read_plain_bytes
+from plain_files import plain_json_files, read_plain_bytes  # noqa: F401 - tests and retained references use this name on case_integrity
 from reporting_reads import ordered_reads
 import integrity_verification as verification
 import sys
@@ -308,127 +322,6 @@ def anchor_evidence(record, folder, external=None, context=None):
     return context.anchors.get(number), bool(context.retained(record)) or (number in context.known and not previous)
 
 
-def intent_path(folder, number):
-    """One pending transaction per case, named from the normalized case number that read_intent checks against. A raw
-    number with doubled spaces or filename characters would otherwise leave an intent that can never be read back."""
-    from case_store import case_number_key
-
-    return Path(folder) / "_integrity" / "transactions" / (hash_bytes(case_number_key(number).casefold().encode()) + ".json")
-
-
-def read_intent(path):
-    try:
-        value = json.loads(Path(path).read_text(encoding="utf-8"))
-    except ValueError:
-        raise ValueError("Pending integrity transaction is damaged; contact an administrator") from None
-    from case_store import safe_json_name, case_file_key, case_number_key
-
-    if not isinstance(value, dict) or value.get("format") != "madison-integrity-transaction" or not isinstance(value.get("recovery"), bool):
-        raise ValueError("Pending integrity transaction is damaged; contact an administrator")
-    safe_json_name(value["fileName"])
-    number = case_number_key(value["record"]["case"]["number"])
-    if Path(path).name != intent_path(Path(path).parent.parent.parent, number).name or case_file_key(value["fileName"]) != number:
-        raise ValueError("Pending integrity transaction identity changed")
-    for key in ("previousRevision", "previousRecordHash"):
-        raw = value.get(key)
-        if not isinstance(raw, str) or raw and (len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw)):
-            raise ValueError("Pending integrity transaction baseline is invalid")
-    if hash_bytes(canonical(value["record"])) != value["recordHash"] or not verify_record(value["record"])["valid"]:
-        raise ValueError("Pending integrity transaction is damaged; contact an administrator")
-    return value
-
-
-def _automatic_restart_intent(intent):
-    """Only a missing-file restart can resume without administrator recovery approval."""
-    note = intent["record"]["integrity"]["genesis"].get("administrativeRecovery", {})
-    return (
-        intent["recovery"]
-        and not intent["previousRevision"]
-        and not intent["previousRecordHash"]
-        and note.get("automatic") is True
-        and note.get("missingCaseFile") is True
-        and note.get("administrator") == "automatic"
-    )
-
-
-def reconcile_publication(folder, number, allow_recovery=False):
-    """Caller owns the case lock. Complete only the exact durable planned write."""
-    from case_store import atomic_write, encoded
-
-    path = intent_path(folder, number)
-    if not path.exists():
-        return False
-    intent = read_intent(path)
-    if intent["recovery"] and not allow_recovery and not _automatic_restart_intent(intent):
-        raise ValueError("An administrator must resume the pending record recovery before saving")
-    target = Path(folder) / intent["fileName"]
-    raw = read_plain_bytes(target) if target.exists() else None
-    actual = hash_bytes(raw) if raw is not None else ""
-    planned = encoded(intent["record"])
-    if actual not in (intent["previousRevision"], hash_bytes(planned)):
-        raise ValueError("Case changed during a pending integrity transaction; administrator review required")
-    if actual != hash_bytes(planned):
-        atomic_write(target, planned)
-    register_migration(folder, intent["record"], target.name, recovery=intent["recovery"])
-    path.unlink()
-    return True
-
-
-def publish_record(folder, target, record, previous=None, recovery=False):
-    """Durable intent -> case -> registry -> completion; retries reuse the genesis."""
-    from case_store import atomic_write, encoded
-
-    retained = [e for e in registry(folder)["entries"] if e["caseNumber"].casefold() == record["case"]["number"].casefold()]
-    if not recovery and retained:
-        if retained[-1]["genesisHash"] != record["integrity"]["genesis"]["hash"]:
-            raise ValueError(GENESIS_CONFLICT)
-        atomic_write(target, encoded(record))
-        return
-    path = intent_path(folder, record["case"]["number"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        raise ValueError("Complete the pending integrity transaction before another save")
-    value = {
-        "format": "madison-integrity-transaction",
-        "fileName": Path(target).name,
-        "previousRevision": hash_bytes(previous) if previous is not None else "",
-        "previousRecordHash": hash_bytes(canonical(json.loads(previous))) if previous is not None else "",
-        "record": record,
-        "recordHash": hash_bytes(canonical(record)),
-        "recovery": recovery,
-    }
-    atomic_write(path, encoded(value))
-    reconcile_publication(folder, record["case"]["number"], allow_recovery=recovery)
-
-
-def reconstruct_registry(folder):
-    """Only intact schema-5 cases can bootstrap the registry; reuse known registrations for this startup only."""
-    from case_store import case_json, validate_case
-
-    root = Path(folder)
-    if not root.is_dir():
-        return
-    try:
-        retained = {e["caseNumber"].casefold(): e["genesisHash"] for e in registry(root)["entries"]}
-    except OSError, ValueError, RecursionError:
-        return  # reads expose damaged metadata; never replace it with a new baseline
-    for path in sorted(plain_json_files(root)):
-        try:
-            record = case_json(read_plain_bytes(path))
-            if isinstance(record, dict) and record.get("format") == "madison-case-file" and record.get("schema") == 5:
-                validate_case(record, legacy=True)
-                if not verify_record(record)["valid"]:
-                    continue
-                number, genesis = record["case"]["number"].casefold(), record["integrity"]["genesis"]["hash"]
-                if retained.get(number) == genesis:
-                    continue
-                # New/conflicting evidence still goes through the original locked, fresh registry check.
-                register_migration(root, record, path.name, reconstructed=True)
-                retained[number] = genesis
-        except OSError, ValueError, KeyError, TypeError, RecursionError:
-            continue  # reads expose failures; never repair corrupt files
-
-
 def _damaged_verdict(error, failure):
     """The failed verdict for integrity metadata that cannot be read; a structure of the wrong kind is damage, not a crash."""
     if str(error) == "Migration registry is damaged; contact an administrator":
@@ -515,116 +408,3 @@ def carry_forward(heads, context):
         if number not in present:
             heads[number] = head
     return sorted(context.known | present)
-
-
-def anchor_daily(folder, external=None):
-    folder = Path(folder)
-    external = external or protected_folder(folder)
-    if not external:
-        return {"anchored": False, "reason": "IT-controlled anchor folder is not configured or available"}
-    external = Path(external)
-    from case_store import file_lock, atomic_write, create_only_write, case_json
-
-    with file_lock(folder, "integrity-anchor"):
-        context = VerificationContext(folder, external)
-        if any(p["recovery"] for p in context.pending.values()):
-            raise ValueError("Administrator must complete pending recovery before anchoring")
-        heads = {}
-        for path in sorted(plain_json_files(folder)):
-            record = case_json(read_plain_bytes(path))
-            if record.get("format") != "madison-case-file":
-                continue
-            status = require_valid(record, folder, context)
-            if record.get("schema", 1) < 5:
-                continue
-            heads[record["case"]["number"]] = {
-                "headHash": status["headHash"],
-                "commitHash": status["commitHash"],
-                "seq": len(record["integrity"]["entries"]),
-            }
-        known = carry_forward(heads, context)
-        migrated = registry(folder)["entries"]
-        registry_hash = hash_bytes(canonical(migrated))
-        # Immutable snapshots keep every prior receipt valid if publication fails.
-        # A content-addressed digest also makes retries after a lost acknowledgment exact.
-        day = datetime.now(timezone.utc).date().isoformat()
-        destination = folder / "_integrity"
-        destination.mkdir(exist_ok=True)
-        digest = {
-            "format": "madison-integrity-digest",
-            "day": day,
-            "complete": True,
-            "known": known,
-            "entries": [{"heads": heads, "registryHash": registry_hash, "registryLength": len(migrated)}],
-        }
-        raw = canonical(digest)
-        identity = hash_bytes(raw)
-        target = destination / (day + "-" + identity + ".json")
-        if target.exists():
-            if target.read_bytes() != raw:
-                raise ValueError("Retained digest changed")
-        else:
-            atomic_write(target, raw)
-        expected = canonical({"digestFile": target.name, "sha256": identity})
-        if any(json.loads(p.read_text(encoding="utf-8")).get("digestFile") == target.name for p in external.glob("*.sha256")):
-            return {"anchored": True, "day": day, "entries": 1, "digestFile": target.name}
-        # Timestamp sorts new receipt generations before older ones; UUID prevents collision.
-        receipt = external / (datetime.now(timezone.utc).strftime("%Y-%m-%d-%H%M%S%f") + "-" + identity + ".sha256")
-        # The anchor folder may let this account add files but not rename or delete them, so no temporary file is used.
-        create_only_write(receipt, expected)
-        return {"anchored": True, "day": day, "entries": 1, "digestFile": target.name}
-
-
-def anchored_today(folder):
-    """True when this City day already has a successful anchor; automatic anchoring then waits for the next day."""
-    from case_store import city_day
-
-    try:
-        status = json.loads((Path(folder) / "_integrity" / "anchor-status.json").read_text(encoding="utf-8"))
-        return status.get("anchored") is True and city_day(status["at"]) == city_day()
-    except OSError, ValueError, TypeError, KeyError, AttributeError:
-        return False
-
-
-def anchor_after_save(folder, force=False):
-    """Daily anchoring after saves and on the helper's clock: at most one successful anchor per City day, so the
-    cost of verifying the share is paid once a day rather than on every save. Administrator recovery forces it."""
-    if not force and anchored_today(folder):
-        return {"anchored": True, "skipped": True, "reason": "Already anchored today"}
-    try:
-        result = anchor_daily(folder)
-    except ValueError:
-        result = {"anchored": False, "reason": "Integrity anchoring needs administrator review; protected evidence was preserved"}
-    except OSError, RuntimeError, AttributeError, TypeError, KeyError, IndexError, RecursionError:
-        result = {"anchored": False, "reason": "Protected anchoring is pending; contact IT if it continues"}
-    try:
-        from case_store import atomic_write
-
-        path = Path(folder) / "_integrity" / "anchor-status.json"
-        path.parent.mkdir(exist_ok=True)
-        status = {"format": "madison-anchor-status", "at": stamp(), **result}
-        if "entries" in status:
-            status["digestEntryCount"] = status.pop("entries")
-        atomic_write(path, canonical(status))
-    except OSError:
-        pass  # a diagnostic write cannot undo an acknowledged case save
-    return result
-
-
-def anchor_health(folder):
-    if folder:
-        try:
-            registry(folder)
-        except ValueError, OSError:
-            return "Migration registry is damaged; contact an administrator"
-    if not SETTINGS.exists():
-        return "WARNING: no external anchor configured; the migration registry is on the same share. IT must choose a protected destination"
-    if folder and protected_folder(folder):
-        try:
-            status = json.loads((Path(folder) / "_integrity/anchor-status.json").read_text(encoding="utf-8"))
-            if not status.get("anchored"):
-                return status.get("reason", "Anchoring needs administrator review")
-        except OSError, ValueError:
-            pass
-        return "Configured and reachable"
-    return "Configured destination unavailable or invalid; not externally anchored"
