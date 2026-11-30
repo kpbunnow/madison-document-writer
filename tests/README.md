@@ -22,6 +22,7 @@ covers, or a new suite under its feature.
 | Suite | Covers |
 | --- | --- |
 | `audit_policy_inventory.py` | Live rule owners, full-gate parity suite references and separately reviewed release/format identities; stale references fail |
+| `audit_policy_schedule.js` | Every schedule rule in the generated citation policy (entries, fallback rows and dated versions) matches exactly the typed shape its kind names, and a rule missing a field its shape reads matches none |
 | `audit_duplication_measurement.py` | Exact lexical token/literal semantics, real hash collisions, overlap/threshold guards and explicit scan exclusions |
 | `audit_profile_support.js` | Shared production profiler input guards, source-change refusal and all real HTTP routes |
 | `audit_policy_mirrors.py` | Actual JS/Python parcel, mailing, calendar, deadline, historical pricing, recovery envelope and mandatory-appearance outcomes; identical ordinance, tier, money and window text parsing; schedule band, measurement, rounding, window, site and respondent boundaries; due-conflict detail and stable due sorting |

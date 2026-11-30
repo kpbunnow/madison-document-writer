@@ -55,6 +55,16 @@ createHelperRequests({recordIntegrity:{verify:42}});`,
 createHelperRequests({recordIntegrity:{verify:async()=>{}}}).helperJSON(42);`,
   "citation-only items are records": `import { citationOnlyItem } from ${source("citation_disposition.js")};\ncitationOnlyItem("initial-citation-only");`,
   "a citation-only check needs document items": `import { citationOnlyFault } from ${source("citation_disposition.js")};\ncitationOnlyFault({ items: 3 });`,
+  "a citation amount needs its pricing date": `import { resolveCitationAmount } from ${source("citation_policy.js")};\nresolveCitationAmount({ ordinance: "27.05(2)(b)" });`,
+  "a schedule rule base is a number": `import { isPerInchRule } from ${source("policy_schedule.js")};
+/** @param {unknown} rule */
+function base(rule) {
+  if (!isPerInchRule(rule)) return 0;
+  /** @type {string} */
+  const cents = rule.perInchCents;
+  return cents;
+}
+void base;`,
   "saved work reads a workspace context": `import { localSaveText } from ${source("saved_work.js")};\nlocalSaveText({});`,
   "saved-case state is text": `import { savedCaseState } from ${source("saved_work.js")};
 /** @param {import(${source("saved_work.js")}).SavedWorkContext} R */
