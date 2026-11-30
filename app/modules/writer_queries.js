@@ -1,3 +1,4 @@
+// @ts-check
 import { citationOnlyItem } from "./citation_disposition.js";
 import { recordCase } from "./record_sources.js";
 /* Live workspace queries, not startup: never capture array references or initialize shared state here. */

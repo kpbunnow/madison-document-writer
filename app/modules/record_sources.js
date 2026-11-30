@@ -1,3 +1,4 @@
+// @ts-check
 /* Frozen/correction precedence with an explicit fallback case list; never reads live workspace state. */
 import { frozenOf, isSnowCase } from "./document_rules.js";
 import { SNOW_TYPE } from "./document_types.js";

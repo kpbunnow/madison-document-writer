@@ -1,3 +1,4 @@
+// @ts-check
 /* Stable document/event identities and approved metadata; no UI or persistence dependencies. */
 import { APPROVED_LANGUAGE } from "./data/approved_language.js";
 import { CITATION_POLICY } from "./citation_policy.js";

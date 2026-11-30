@@ -1,3 +1,4 @@
+// @ts-check
 /* Calendar arithmetic preserves the existing UTC-addition and local-noon interval semantics. */
 import { recordDay } from "../assets/shared.js";
 /** @param {string|number|Date|null|undefined} d */

@@ -1,3 +1,4 @@
+// @ts-check
 import { citationOnlyItem, citationOnlyUndated } from "./citation_disposition.js";
 import { SNOW_TYPE, DOC_TYPES, NEW_TYPES, globalCourtCopies } from "./document_types.js";
 /** @typedef {import("./contracts.js").DocumentRecord} DocumentRecord */
