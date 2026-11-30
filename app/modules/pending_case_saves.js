@@ -1,9 +1,18 @@
+// @ts-check
 import { nowISO } from "./calendar.js";
 import { kase } from "./writer_queries.js";
 import { workspaceState } from "./workspace_state.js";
 // Held saves retry current records, preserving failed and newly queued work.
 
+/** The services held shared saves use, supplied lazily by core.
+ * @typedef {{IDB_OK:boolean,idbGet:(key:string,ok:boolean)=>Promise<unknown>,idbSet:(key:string,value:unknown)=>Promise<boolean>,
+ * loadCaseFile:(text:string,isSaved?:boolean)=>{id:string}|null,mergeSharedFile:(cid:string,name:string)=>Promise<unknown>,
+ * caseFile:(cid:string)=>unknown,writeToFolder:(name:string,body:string)=>Promise<{ok:boolean,file?:unknown}>,
+ * rememberSaved:(k:Partial<import("./state.js").CaseRecord>,file:unknown)=>void,writeSummary:(cid:string,file:unknown)=>Promise<unknown>,
+ * saveDrafts:()=>Promise<unknown>|unknown,toast:(message:string)=>void,render:()=>void}} PendingCaseSaveServices */
+/** @param {PendingCaseSaveServices} services */
 export function createPendingCaseSaves(services) {
+  /** @param {string} name @param {string} body @param {string} [cid] */
   async function queuePending(name, body, cid) {
     workspaceState.PENDING = workspaceState.PENDING.filter((p) => p.name !== name);
     workspaceState.PENDING.push({ name: name, body: body, cid: cid || "", at: nowISO() });

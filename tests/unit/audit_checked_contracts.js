@@ -65,6 +65,8 @@ function base(rule) {
   return cents;
 }
 void base;`,
+  "workspace cases are a list": `import { workspaceState } from ${source("workspace_state.js")};\nworkspaceState.CASES = 42;`,
+  "the editor screen is text": `import { editorState } from ${source("editor_state.js")};\n/** @type {number} */\nconst screen = editorState.state.screen;\nvoid screen;`,
   "saved work reads a workspace context": `import { localSaveText } from ${source("saved_work.js")};\nlocalSaveText({});`,
   "saved-case state is text": `import { savedCaseState } from ${source("saved_work.js")};
 /** @param {import(${source("saved_work.js")}).SavedWorkContext} R */

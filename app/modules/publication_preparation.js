@@ -1,3 +1,4 @@
+// @ts-check
 import { citationOnlyClosureRequested, citationOnlyFollowup } from "./citation_disposition.js";
 import { inspAt } from "./inspection_facts.js";
 import { mailingDateMessage, mailingMaxDay, recordDay } from "../assets/shared.js";
@@ -7,7 +8,17 @@ import { doc, reinsp, originalNotice, recordHead, recordNow, isReferredCase, doc
 import { isEffective, specialType, activeRestrictions } from "./document_rules.js";
 import { validISO } from "./calendar.js";
 
+/** @typedef {import("./contracts.js").DocumentRecord} DocumentRecord */
+/** @typedef {import("./state.js").VisitRecord} VisitRecord */
+/** A draft being issued; every draft carries its item list. @typedef {DocumentRecord & {items:import("./contracts.js").DocumentItem[],caseId:string}} PublicationDraft */
+/** The services publication preparation uses, supplied lazily by core.
+ * @typedef {{today:string|number|Date,worksheetFaults:(r:VisitRecord,type:string|undefined)=>Iterable<string>,sourceDocFor:(cid:string)=>DocumentRecord|null,
+ * snow:{is:(d:PublicationDraft)=>boolean,lifecycle:(d:PublicationDraft)=>{ok:boolean,t:string}[]},
+ * newDocuments:{specialLifecycle:(d:PublicationDraft)=>{ok:boolean,t:string}[],releaseVisit:(d:PublicationDraft)=>(VisitRecord & {sourceDocId?:string})|null|undefined},
+ * cleanVisit:(r:VisitRecord)=>Record<string, unknown>,evid:()=>string,freezeSources:(d:PublicationDraft)=>DocumentRecord["frozen"],
+ * initialCitations:{enabled:(d:PublicationDraft)=>boolean,group:(d:PublicationDraft,attempt:Record<string, unknown>)=>unknown}}} PublicationServices */
 /* Lifecycle check phases. Each returns its faults in the order the single check produced them. */
+/** @param {PublicationDraft} d @param {DocumentRecord|null|undefined} src @param {DocumentRecord|null} current @returns {string[]} */
 function recordFaults(d, src, current) {
   const faults = [],
     first = originalNotice(d.caseId),
@@ -22,15 +33,17 @@ function recordFaults(d, src, current) {
   return faults;
 }
 
+/** @param {PublicationDraft} d @param {DocumentRecord|null|undefined} src @param {VisitRecord|null|undefined} r @returns {string[]} */
 function followUpFaults(d, src, r) {
   const faults = [];
-  if (src && (src.type === "compliance" || src.items.every((i) => i.withdrawn)))
+  if (src && (src.type === "compliance" || (src.items ?? []).every((i) => i.withdrawn)))
     faults.push("This case is completed; start a new case for new observations.");
   if (d.type !== "notice" && !r && !(d.type === "citation" && src && src.type === "notice"))
     faults.push("This follow-up needs its recorded inspection.");
   return faults;
 }
 
+/** @param {PublicationServices} services @param {PublicationDraft} d @param {VisitRecord|null|undefined} r @returns {string[]} */
 function visitFaults(services, d, r) {
   if (!r) return [];
   const faults = [...services.worksheetFaults(r, d.type)];
@@ -39,46 +52,55 @@ function visitFaults(services, d, r) {
   return faults;
 }
 
+/** @param {PublicationDraft} d @param {DocumentRecord|null|undefined} src @returns {string[]} */
 function itemFaults(d, src) {
   const faults = [];
-  if (src && stableJSON(src.items.map((i) => String(i.no))) !== stableJSON(d.items.map((i) => String(i.no))))
+  if (src && stableJSON((src.items ?? []).map((i) => String(i.no))) !== stableJSON(d.items.map((i) => String(i.no))))
     faults.push("Every issued item must retain its number and order through the follow-up.");
   return faults;
 }
 
+/** @param {PublicationDraft} d @returns {string[]} */
 function referralFaults(d) {
   const faults = [];
-  if (d.type !== "notice" && REFERRED_ONLY.indexOf(d.type) < 0 && isReferredCase(d.caseId))
+  if (d.type !== "notice" && REFERRED_ONLY.indexOf(String(d.type)) < 0 && isReferredCase(d.caseId))
     faults.push("A referred case permits only referral updates or compliance.");
   if (d.type === "referralUpdate" && !isReferredCase(d.caseId)) faults.push("Issue the initial referral before a referral update.");
   return faults;
 }
 
+/** @param {PublicationServices} services @param {PublicationDraft} d @returns {string[]} */
 function citationFaults(services, d) {
   if (d.type !== "citation") return [];
   const faults = [],
     numbers = d.items
       .filter((i) => i.cite && !i.withdrawn)
-      .map((i) => ((d.cits || {})[i.id] || {}).num)
-      .filter(Boolean);
+      .map((i) => (d.cits || {})[String(i.id)]?.num)
+      .flatMap((n) => (typeof n === "string" && n ? [n] : []));
   if (citationNumbersTaken(docsFor(d.caseId), numbers))
     faults.push("Each new citation needs a unique citation number. Corrections retain their existing number.");
   d.items
     .filter((i) => i.cite && !i.withdrawn)
     .forEach((i) => {
-      const c = d.cits[i.id] || {};
-      if (!validISO(c.issued) || c.issued < inspAt(d).date || c.issued > recordDay(services.today))
+      const issued = (d.cits || {})[String(i.id)]?.issued;
+      if (typeof issued !== "string" || !validISO(issued) || issued < inspAt(d).date || issued > recordDay(services.today))
         faults.push("Citation issue dates must be between the inspection and today.");
     });
   return faults;
 }
 
+/** @param {PublicationDraft} d @returns {string[]} */
 function mailingFaults(d) {
-  return validISO(d.mailed) && (d.mailed < inspAt(d).date || d.mailed > mailingMaxDay(d.type)) ? [mailingDateMessage(d.type)] : [];
+  const mailed = d.mailed;
+  return typeof mailed === "string" && validISO(mailed) && (mailed < inspAt(d).date || mailed > mailingMaxDay(String(d.type)))
+    ? [mailingDateMessage(String(d.type))]
+    : [];
 }
 
 // Preparation consumes current facts; it does not confirm, persist or file an issuance.
+/** @param {PublicationServices} services */
 export function createPublicationPreparation(services) {
+  /** @param {PublicationDraft|null|undefined} d */
   function lifecycleChecks(d) {
     if (d && d.initialPreview) return [];
     if (!d || !d.draft || d.correction) return [];
@@ -98,6 +120,7 @@ export function createPublicationPreparation(services) {
     return [...new Set(faults)].map((t) => ({ ok: false, t }));
   }
 
+  /** @param {PublicationDraft} d */
   function makePublication(d) {
     const r = d.fromReinspId ? reinsp(d.fromReinspId) : null;
     const base = recordHead(d.caseId),
@@ -144,7 +167,7 @@ export function createPublicationPreparation(services) {
       id: services.evid(),
       at: new Date(at).toISOString(),
       by: docInsp(d).id,
-      type: ISSUE_EVENT[d.type],
+      type: ISSUE_EVENT[String(d.type)],
       payload: {
         docId: d.id,
         snapshot: snap,
