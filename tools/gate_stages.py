@@ -135,12 +135,9 @@ def execute_stage(root, runner, stage):
     seal_stage(root, stage, chromium)
 
 
-def read_stage(folder, stage, inputs, provenance, expected_toolchain, identity):
-    found = staged_files(folder)  # validate the root and hash regular files without following links
-    relative = "verification/latest/stage-" + stage + ".json"
-    receipt = json.loads(checked_file(folder, relative).read_text(encoding="utf-8"))
+def _receipt_mismatch(receipt, stage, inputs, provenance, expected_toolchain, identity):
     common = {k: v for k, v in receipt.get("toolchain", {}).items() if k != "chromium"}
-    if (
+    return bool(
         receipt.get("stage") != stage
         or receipt.get("mode") != "full"
         or receipt.get("passed") is not True
@@ -153,11 +150,10 @@ def read_stage(folder, stage, inputs, provenance, expected_toolchain, identity):
         or not receipt["toolchain"]["chromium"]
         or not isinstance(receipt.get("files"), dict)
         or not receipt["files"]
-    ):
-        raise ValueError("Mismatched or incomplete " + stage + " stage evidence")
-    found.pop(relative)
-    if found != receipt["files"]:
-        raise ValueError("Stage artifact files differ from their recorded bytes")
+    )
+
+
+def _required_stage_files(stage):
     required = (
         {"test-results/results.json", "test-results/evidence.json", "test-results/r50-print-compatibility.json"}
         if stage == "regression"
@@ -170,6 +166,19 @@ def read_stage(folder, stage, inputs, provenance, expected_toolchain, identity):
         "verification/latest/" + name
         for name in (["format.log", "regression.log"] if stage == "regression" else ["build.log", "browser.log"]) + ["timings.json"]
     }
+    return required, logs
+
+
+def read_stage(folder, stage, inputs, provenance, expected_toolchain, identity):
+    found = staged_files(folder)  # validate the root and hash regular files without following links
+    relative = "verification/latest/stage-" + stage + ".json"
+    receipt = json.loads(checked_file(folder, relative).read_text(encoding="utf-8"))
+    if _receipt_mismatch(receipt, stage, inputs, provenance, expected_toolchain, identity):
+        raise ValueError("Mismatched or incomplete " + stage + " stage evidence")
+    found.pop(relative)
+    if found != receipt["files"]:
+        raise ValueError("Stage artifact files differ from their recorded bytes")
+    required, logs = _required_stage_files(stage)
     if not (required | logs) <= found.keys():
         raise ValueError("Missing required stage artifact files")
     prefix = "test-results/" if stage == "regression" else "verification/latest/browser/"
