@@ -20,15 +20,15 @@ Cross-area dependencies count the distinct services one area takes from another 
 
 | Area | Module | Owners | Examples | Outgoing cross-area dependencies | Incoming |
 | --- | --- | --- | --- | --- | --- |
-| Feature owners | `app_core.js` | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 50 | 49 |
+| Feature owners | `features_area.js` | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 49 | 49 |
 | Screens and shell | `screens_area.js` | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 45 | 32 |
-| Case work | `app_core.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 57 | 137 |
+| Case work | `casework_area.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 51 | 137 |
 | Records, publication and correction | `records_area.js` | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 26 | 17 |
 | Storage and recovery | `storage_area.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 19 | 45 |
 | Documents and history | `app_core.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 58 | 71 |
 | Event owners | `app_core.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 145 | 2 |
 | Core wiring and startup | `app_core.js` | 2 | `A11Y`, `writerStartup` | 12 | 44 |
-| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 15 |
+| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 8 |
 
 The Core wiring and startup section also holds the listener registrations, test seams and startup that run after every owner exists.
 
