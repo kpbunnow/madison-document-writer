@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Feature services retain explicit acceptance, authority and historical document guards. */
 const assert = require("assert/strict");
@@ -28,12 +29,10 @@ const owners = {
 const parse = (name) => acorn.parse(fs.readFileSync(path.join(directory, name + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
 const core = parse("app_core");
 const composition = new Map();
-for (const statement of core.body) {
-  const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-  for (const d of declaration?.declarations || []) {
-    const call = d.init?.type === "ConditionalExpression" ? d.init.consequent : d.init;
-    if (Object.values(owners).includes(call?.callee?.name)) composition.set(call.callee.name, call);
-  }
+// Construction order across app_core.js and the service-area modules it composes.
+for (const d of writerDeclarations()) {
+  const call = d.init?.type === "ConditionalExpression" ? d.init.consequent : d.init;
+  if (Object.values(owners).includes(call?.callee?.name)) composition.set(call.callee.name, call);
 }
 assert.deepEqual([...composition.keys()], Object.values(owners), "preserve service initialization order");
 for (const [owner, factory] of Object.entries(owners)) {

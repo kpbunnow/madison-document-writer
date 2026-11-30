@@ -12,7 +12,10 @@ function areaDeclarations(file, factory) {
     .body.map((node) => node.declaration || node)
     .find((node) => node.type === "FunctionDeclaration" && node.id.name === factory);
   if (!fn) throw new Error(file + " does not declare " + factory);
-  return fn.body.body.flatMap((statement) => statement.declarations || []);
+  const parameter = fn.params[0]?.name;
+  // `const { … } = core.group` and `const group = core.group` receive injected dependencies; they construct nothing.
+  const injected = (d) => d.init?.type === "MemberExpression" && d.init.object.type === "Identifier" && d.init.object.name === parameter;
+  return fn.body.body.flatMap((statement) => statement.declarations || []).filter((d) => !injected(d));
 }
 
 function writerDeclarations() {
