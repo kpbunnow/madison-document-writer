@@ -57,7 +57,7 @@
           ]
         },
         {
-          "file": "helper/case_store.py",
+          "file": "helper/authoring_validation.py",
           "symbols": [
             "_clean_owner_address"
           ]
@@ -126,7 +126,7 @@
           ]
         },
         {
-          "file": "helper/case_store.py",
+          "file": "helper/authoring_validation.py",
           "symbols": [
             "_validate_due_spacing"
           ]

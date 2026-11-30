@@ -1,0 +1,123 @@
+"""Case-file shape: the record, its events and document snapshots, and reading one case file from the share.
+
+Names that retained tests substitute on case_store are reached through case_store when each check runs (the
+delegates below and the `_store().name(...)` calls); case_store re-exports every function defined here.
+"""
+
+from json_numbers import finite_json
+from store_files import safe_json_name
+import case_integrity
+import json
+import re
+
+
+def _store():
+    import case_store
+
+    return case_store
+
+
+def case_number_key(*args, **kwargs):
+    return _store().case_number_key(*args, **kwargs)
+
+
+def digest(*args, **kwargs):
+    return _store().digest(*args, **kwargs)
+
+
+def read_plain_bytes(*args, **kwargs):
+    return _store().read_plain_bytes(*args, **kwargs)
+
+
+def validate_case(record, legacy=False):
+    if (
+        not isinstance(record, dict)
+        or record.get("format") != "madison-case-file"
+        or record.get("schema") not in ((2, 3, 4, 5) if legacy else (3, 4, 5))
+    ):
+        raise ValueError("Expected a schema-3 or schema-4 Madison case file; update all program files together")
+    case = record.get("case")
+    if not isinstance(case, dict) or any(not isinstance(case.get(k), str) or not case[k].strip() for k in ("number", "id")):
+        raise ValueError("Case number and identity are required")
+    case_number_key(case["number"])
+    inspectors = record.get("inspectors", [])
+    if not isinstance(record.get("events"), list) or not isinstance(inspectors, list) or any(not isinstance(x, dict) for x in inspectors):
+        raise ValueError("Invalid event or inspector list")
+    seen = set()
+    for event in record["events"]:
+        _require_valid_event(event, seen)
+        if not legacy:
+            _require_snapshot_shape(event)
+
+
+SNAPSHOT_SHAPE_ERROR = "A document in this case has a damaged structure; reopen the case and try again"
+
+
+def _require_snapshot_shape(event):
+    """Refuse incoming document snapshots whose parts are not the shapes every validator reads.
+
+    The browser always writes these parts as objects and lists. A request with another shape would otherwise fail
+    deep inside a validator with a generic "could not confirm" error instead of a clear refusal. Stored records are
+    read with legacy=True and are not refused here."""
+    payload = event.get("payload", {})
+    if "reinspection" in payload and not isinstance(payload["reinspection"], dict):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    snapshot = payload.get("snapshot", {})
+    items, cits, frozen = snapshot.get("items"), snapshot.get("cits"), snapshot.get("frozen")
+    if items is not None and (not isinstance(items, list) or any(not isinstance(i, dict) for i in items)):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    if cits is not None and (not isinstance(cits, dict) or any(not isinstance(c, dict) for c in cits.values())):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    if frozen is not None and (
+        not isinstance(frozen, dict)
+        or ("case" in frozen and not isinstance(frozen["case"], dict))
+        or (frozen.get("inspector") is not None and not isinstance(frozen["inspector"], dict))
+    ):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+
+
+def _require_valid_event(event, seen):
+    if not isinstance(event, dict) or not isinstance(event.get("id"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", event["id"]):
+        raise ValueError("Invalid event identity")
+    if event["id"] in seen:
+        raise ValueError("Duplicate event identity")
+    seen.add(event["id"])
+    if not isinstance(event.get("type"), str) or not event["type"].strip() or not isinstance(event.get("payload", {}), dict):
+        raise ValueError("Invalid event")
+    snapshot = event.get("payload", {}).get("snapshot", {})
+    if not isinstance(snapshot, dict):
+        raise ValueError("Invalid event")
+    if event["type"].endswith(".issued"):
+        if snapshot.get("draft"):
+            raise ValueError("A working draft cannot be published to the shared record")
+
+
+def remap(event, old_id, new_id):
+    event = json.loads(json.dumps(event))
+    payload = event.get("payload", {})
+    for item in (payload, payload.get("snapshot", {}), payload.get("reinspection", {})):
+        if item.get("caseId") == old_id:
+            item["caseId"] = new_id
+    return event
+
+
+UNREADABLE_CASE = "This case file could not be read as a Madison case record. It has been left unchanged; ask an administrator to review it."
+
+
+def case_json(raw):
+    """A stored case file's JSON, read from its bytes. A UTF-8 byte-order mark (left by an editor that re-saved the file)
+    is accepted wherever the file is read; nonfinite tokens and overflowing numbers are refused before browser transport."""
+    return finite_json(raw, "Case file numbers must be finite")
+
+
+def read_case(folder, name):
+    target = _store().Path(folder) / safe_json_name(name)
+    raw = read_plain_bytes(target)
+    try:
+        value = case_json(raw)
+        if not isinstance(value, dict):
+            raise ValueError("not a case record")
+        integrity = case_integrity.verify_record(value, folder)
+    except ValueError, RecursionError, TypeError, AttributeError, KeyError:
+        raise ValueError(UNREADABLE_CASE) from None
+    return {"ok": True, "file": value, "integrity": integrity, "revision": digest(raw), "name": target.name}
