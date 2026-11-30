@@ -16,10 +16,7 @@ def validate_basis(citation, snap):
     return shared_validate_basis(citation, snap, canonical_ordinance=pricing.canonical_ordinance, cents=pricing.cents, ordinal=pricing.ordinal)
 
 
-def authorize_override(folder, data):
-    from case_store import atomic_write, file_lock
-
-    actor(data)
+def _override_entry(data):
     if not re.fullmatch(r"[A-Za-z0-9-]{3,80}", str(data.get("caseNumber", ""))) or not re.fullmatch(
         r"[A-Za-z0-9-]+", str(data.get("citationNumber", ""))
     ):
@@ -35,6 +32,14 @@ def authorize_override(folder, data):
         or pricing.base_cents(entry, data.get("tier", 1), data.get("measurements")) is None
     ):
         raise ValueError("Choose a determined money deposit; mandatory appearance permits no deposit")
+    return charge, at, entry
+
+
+def authorize_override(folder, data):
+    from case_store import atomic_write, file_lock
+
+    actor(data)
+    charge, at, entry = _override_entry(data)
     amount = pricing.cents(data.get("amount"))
     if amount is None or amount <= 0 or data.get("mode") not in ("base", "total"):
         raise ValueError("Enter a positive approved base or total")
