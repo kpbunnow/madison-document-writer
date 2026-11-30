@@ -71,6 +71,17 @@ applyCommittedCase({mergeCaseEvents:()=>{},project:()=>{}},[], {format:"madison-
 createHelperRequests({recordIntegrity:{verify:42}});`,
   "verified transport needs a route": `import { createHelperRequests } from ${source("helper_requests.js")};
 createHelperRequests({recordIntegrity:{verify:async()=>{}}}).helperJSON(42);`,
+  "citation-only items are records": `import { citationOnlyItem } from ${source("citation_disposition.js")};\ncitationOnlyItem("initial-citation-only");`,
+  "a citation-only check needs document items": `import { citationOnlyFault } from ${source("citation_disposition.js")};\ncitationOnlyFault({ items: 3 });`,
+  "saved work reads a workspace context": `import { localSaveText } from ${source("saved_work.js")};\nlocalSaveText({});`,
+  "saved-case state is text": `import { savedCaseState } from ${source("saved_work.js")};
+/** @param {import(${source("saved_work.js")}).SavedWorkContext} R */
+function status(R) {
+  /** @type {number} */
+  const s = savedCaseState(R, { id: "c", number: "QA" }).status;
+  return s;
+}
+void status;`,
 };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dw-contracts-"));
 try {

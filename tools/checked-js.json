@@ -11,6 +11,8 @@
     "app/modules/helper_requests.js",
     "app/modules/helper_transport.js",
     "app/modules/helper_stopped.js",
-    "app/modules/screen_html.js"
+    "app/modules/screen_html.js",
+    "app/modules/citation_disposition.js",
+    "app/modules/saved_work.js"
   ]
 }
