@@ -711,7 +711,16 @@ const scopedServices = {
     "./screen_html.js",
     "./document_types.js",
   ],
+  "new_document_rules.js": [
+    "./citation_disposition.js",
+    "./document_rules.js",
+    "./writer_queries.js",
+    "./special_document_body.js",
+    "./record_values.js",
+    "./screen_html.js",
+  ],
   "new_documents.js": [
+    "./new_document_rules.js",
     "./special_document_body.js",
     "./citation_disposition.js",
     "./screen_html.js",

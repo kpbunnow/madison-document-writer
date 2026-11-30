@@ -138,6 +138,7 @@
     "app/modules/local_case_files.js",
     "app/modules/mailing_rules.js",
     "app/modules/navigation.js",
+    "app/modules/new_document_rules.js",
     "app/modules/new_documents.js",
     "app/modules/open_case_events.js",
     "app/modules/open_case_list.js",
