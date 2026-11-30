@@ -24,6 +24,7 @@
     "special_documents.py",
     "history_validation.py",
     "authoring_validation.py",
+    "visit_validation.py",
     "cash_validation.py",
     "issuance_validation.py",
     "case_projection.py",
@@ -164,6 +165,7 @@
     "special_documents.py": "helper/special_documents.py",
     "history_validation.py": "helper/history_validation.py",
     "authoring_validation.py": "helper/authoring_validation.py",
+    "visit_validation.py": "helper/visit_validation.py",
     "citation_disposition.py": "helper/citation_disposition.py",
     "json_numbers.py": "helper/json_numbers.py"
   }

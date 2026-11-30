@@ -20,12 +20,10 @@ import citation_pricing  # noqa: F401 - retained references run in this module's
 import cash_validation
 import publication_validation
 from citation_disposition import (
-    citation_only_closed,
     citation_only_item,
     validate_citation_only,
     citation_only_closure_requested,
     citation_only_followup,
-    validate_citation_only_result,
 )
 from issuance_validation import _validate_initial_notice_group, _validate_initial_citation_group
 from special_documents import (
@@ -36,6 +34,19 @@ from special_documents import (
     validate_best_interest_correction,  # noqa: F401 - retained references run in this module's namespace
     validate_special_fields,  # noqa: F401 - retained references run in this module's namespace
     validate_special_publication,
+)
+from visit_validation import (  # noqa: F401 - retained references and callers use these names here
+    visit_import_identity,
+    same_import_identity,
+    validate_document_import,
+    _validate_release_visit,
+    _validated_visit_source,
+    _validate_visit_import,
+    _validate_visit_outcomes,
+    validate_visit,
+    IMPORT_USED,
+    IMPORT_TYPES,
+    VISIT_IMPORT_TYPES,
 )
 from authoring_validation import (  # noqa: F401 - retained references and callers use these names here
     _validate_authoring_document,
@@ -886,160 +897,6 @@ def continuing_items(source, visits):
             if result.get("oc") == "corrected":
                 item.update(done=True, doneOn=result.get("on") or visit["date"])
     return rows
-
-
-IMPORT_USED = "This imported inspection has already been used; open the existing case"
-# inspectionKind in app_core.js: the imported inspection types. A visit worksheet is opened only from a
-# Reinspection or a CA Reinspection; documents may also carry the Initial Inspection they were written from.
-IMPORT_TYPES = ("initial", "reinspection", "caReinspection")
-VISIT_IMPORT_TYPES = ("reinspection", "caReinspection")
-
-
-def visit_import_identity(visit):
-    """A recorded visit's import key; a legacy visit without one is keyed by its reinspection date and time."""
-    return visit.get("importInspection") or dict(type="reinspection", date=visit.get("date"), time=visit.get("time", ""))
-
-
-def same_import_identity(key, imported):
-    """Mirror of sameInspection in case_timeline.js: a missing time on either side matches any time that day."""
-    return bool(
-        isinstance(key, dict)
-        and key
-        and key.get("type") == imported.get("type")
-        and key.get("date") == imported.get("date")
-        and (not key.get("time") or not imported.get("time") or key.get("time") == imported.get("time"))
-    )
-
-
-def validate_document_import(event, documents, visits):
-    """R59: a new document may not reuse an imported inspection already recorded in this case.
-
-    Refused when any earlier issued document (including corrected or withdrawn ones, whose evidence is
-    retained) or any recorded visit in the case carries the same identity. Not refused: a correction
-    (it keeps its original's identity); the visit the document is written from and any other document
-    written from that same visit (fromReinspId); the companion in the same initial issuance group.
-    Drafts are device-only, so the R53 refresh of an unissued draft never reaches this check.
-    """
-    snap = event["payload"]["snapshot"]
-    imported = snap.get("importInspection")
-    if event["type"] == "correction.issued" or not imported:
-        return
-    if not isinstance(imported, dict) or imported.get("type") not in IMPORT_TYPES or not calendar_date(imported.get("date")):
-        raise ValueError("Invalid imported inspection identity")
-    linked, group = snap.get("fromReinspId"), snap.get("issuanceGroup")
-    for other, other_event in documents.values():
-        # Only the named companion citation shares its initial notice's exemption. Arbitrary follow-ups
-        # may carry copied metadata, but that must never authorize inspection reuse.
-        companion = (
-            isinstance(group, dict)
-            and group.get("id") == other_event
-            and group.get("noticeId") == other.get("id") == snap.get("fromDocId")
-            and group.get("citationId") == snap.get("id")
-            and snap.get("type") == "citation"
-            and other.get("type") == "notice"
-            and other.get("issuanceGroup") == group
-        )
-        if linked and other.get("fromReinspId") == linked or companion:
-            continue
-        if same_import_identity(other.get("importInspection"), imported):
-            raise ValueError(IMPORT_USED)
-    if any(same_import_identity(visit_import_identity(r), imported) for r in visits if not linked or r.get("id") != linked):
-        raise ValueError(IMPORT_USED)
-
-
-def _validate_release_visit(*, record, visit, documents, superseded, voided, visits, at, check_date_window):
-    source = next((d for d in active_restrictions(documents, superseded, voided) if d["id"] == visit.get("sourceDocId")), None)
-    if (
-        not source
-        or visit.get("caseId") != record["case"]["id"]
-        or not calendar_date(visit.get("date"))
-        or visit["date"] < source["special"]["effective"]
-        or check_date_window
-        and visit["date"] > city_day(at).isoformat()
-        or not visit.get("inspectorId")
-        or len(str(visit.get("inspectionReference", "")).strip()) < 10
-        or visit.get("results") != {}
-    ):
-        raise ValueError("Record the actual verified occupancy-release inspection, not a synthetic violation worksheet")
-    if visit.get("scope") != source["special"]["scope"] or visit.get("scope") == "unit" and visit.get("unit") != source["special"].get("unit"):
-        raise ValueError("The release inspection must identify the exact restriction scope")
-    if any(r.get("id") == visit.get("id") or r.get("inspectionReference") == visit["inspectionReference"] for r in visits):
-        raise ValueError("This physical release inspection is already recorded")
-    return
-
-
-def _validated_visit_source(*, visit, documents, superseded, voided, visits):
-    source = current_document(documents, superseded, voided)
-    if (
-        not source
-        or source["id"] != visit.get("sourceDocId")
-        or source.get("type") == "compliance"
-        or citation_only_closed(source)
-        or all(i.get("withdrawn") for i in source["items"])
-    ):
-        raise ValueError("An inspection must use the current open case document")
-    if any(r.get("id") == visit.get("id") for r in visits):
-        raise ValueError("An inspection identity can only be recorded once")
-    return source
-
-
-def _validate_visit_import(*, visit, visits, documents):
-    imported = visit.get("importInspection")
-    if imported:
-        if not isinstance(imported, dict) or imported.get("type") not in VISIT_IMPORT_TYPES or not calendar_date(imported.get("date")):
-            raise ValueError("Invalid imported inspection identity")
-        prior = [visit_import_identity(r) for r in visits]
-        prior.extend(d[0].get("importInspection") for d in documents.values())
-        if any(same_import_identity(key, imported) for key in prior):
-            raise ValueError(IMPORT_USED)
-
-
-def _validate_visit_outcomes(*, record, visit, source, visits):
-    date = visit.get("date", "")
-    initial = source.get("frozen", {}).get("case", {}).get("date", record["case"].get("date", ""))
-    earliest = source.get("inspDate", initial)
-    if not calendar_date(date) or date < earliest:
-        raise ValueError("The inspection date precedes its source inspection")
-    results = visit.get("results", {})
-    if set(results) != {i["id"] for i in source["items"]}:
-        raise ValueError("An inspection must retain an outcome for every source item")
-    for item in continuing_items(source, visits):
-        result = results[item["id"]]
-        if citation_only_item(item) and not item.get("withdrawn"):
-            validate_citation_only_result(result)
-        elif item.get("withdrawn"):
-            if result.get("oc") != "withdrawn" or not result.get("carried"):
-                raise ValueError("A withdrawn item cannot be counted as newly compliant")
-        elif item.get("done"):
-            if result.get("oc") != "corrected" or result.get("on") != item.get("doneOn") or not result.get("carried"):
-                raise ValueError("Prior compliance must carry forward unchanged")
-        elif (
-            result.get("oc") not in ("corrected", "none", "progress", "noaccess")
-            or not calendar_date(result.get("on"))
-            or not initial <= result["on"] <= date
-        ):
-            raise ValueError("An inspection outcome or result date is invalid")
-
-
-def validate_visit(record, visit, documents, superseded, voided, visits, at=None, check_date_window=True):
-    if visit.get("purpose") == "occupancyRelease":
-        return _validate_release_visit(
-            record=record,
-            visit=visit,
-            documents=documents,
-            superseded=superseded,
-            voided=voided,
-            visits=visits,
-            at=at,
-            check_date_window=check_date_window,
-        )
-    source = _validated_visit_source(visit=visit, documents=documents, superseded=superseded, voided=voided, visits=visits)
-    _validate_visit_import(visit=visit, visits=visits, documents=documents)
-    _validate_visit_outcomes(record=record, visit=visit, source=source, visits=visits)
-    # A new visit is an observation already made: it cannot fall after the day it is recorded (historical events keep
-    # the evidence they were saved with).
-    if check_date_window and calendar_date(visit.get("date")) and visit["date"] > city_day(at).isoformat():
-        raise ValueError("The inspection date cannot be after the day it is recorded")
 
 
 def validate_publication(record, event, documents, superseded, voided, visits, check_date_window=True):
