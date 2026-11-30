@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 /* Feature registration preserves startup checkpoints, exclusivity and synchronous user actions. */
 const assert = require("assert/strict");
 const fs = require("fs");
@@ -12,31 +13,30 @@ const source = fs.readFileSync(path.join(directory, "app_core.js"), "utf8");
 const tree = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
 const expected = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/feature_event_order.json"), "utf8")).registrations;
 const constructors = new Map();
-for (const statement of tree.body) {
-  for (const d of statement.type === "VariableDeclaration" ? statement.declarations : []) {
-    if (d.init?.type === "CallExpression" && /^create\w+Events$/.test(d.init.callee.name || "")) {
-      constructors.set(d.id.name, d.init.callee.name);
-      // Scoped interfaces must stay lazy: capturing a later declaration here would change startup.
-      assert.equal(d.init.arguments.length, 1);
-      const composed = require("../fixtures/deferred_service_syntax.cjs").serviceComposition(d.init.arguments[0]);
-      const grouped = composed.properties.some(
-        (property) => property.value?.type === "ObjectExpression" || property.value?.callee?.name === "deferredServices",
-      );
-      if (grouped) {
-        const owner = d.id.name.replace(/Events$/, "").replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()) + "_events.js";
-        const syntax = acorn.parse(fs.readFileSync(path.join(directory, owner), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
-        require("../fixtures/scoped_service_contract.cjs").assertScopedServices(syntax, d.init.arguments[0], owner);
-      }
-      for (const property of grouped ? [] : composed.properties) {
-        assert.equal(property.type, "Property");
-        if (property.kind === "get") {
-          assert.equal(property.value.body.body.length, 1);
-          assert.equal(property.value.body.body[0].argument.name, property.key.name);
-        } else {
-          assert.equal(property.value.type, "ArrowFunctionExpression");
-          assert.equal(property.value.body.type, "CallExpression");
-          assert.equal(property.value.body.callee.name, property.key.name);
-        }
+// Event owners are constructed in events_area.js, which app_core.js composes in place.
+for (const d of writerDeclarations()) {
+  if (d.init?.type === "CallExpression" && /^create\w+Events$/.test(d.init.callee.name || "")) {
+    constructors.set(d.id.name, d.init.callee.name);
+    // Scoped interfaces must stay lazy: capturing a later declaration here would change startup.
+    assert.equal(d.init.arguments.length, 1);
+    const composed = require("../fixtures/deferred_service_syntax.cjs").serviceComposition(d.init.arguments[0]);
+    const grouped = composed.properties.some(
+      (property) => property.value?.type === "ObjectExpression" || property.value?.callee?.name === "deferredServices",
+    );
+    if (grouped) {
+      const owner = d.id.name.replace(/Events$/, "").replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()) + "_events.js";
+      const syntax = acorn.parse(fs.readFileSync(path.join(directory, owner), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+      require("../fixtures/scoped_service_contract.cjs").assertScopedServices(syntax, d.init.arguments[0], owner);
+    }
+    for (const property of grouped ? [] : composed.properties) {
+      assert.equal(property.type, "Property");
+      if (property.kind === "get") {
+        assert.equal(property.value.body.body.length, 1);
+        assert.equal(property.value.body.body[0].argument.name, property.key.name);
+      } else {
+        assert.equal(property.value.type, "ArrowFunctionExpression");
+        assert.equal(property.value.body.type, "CallExpression");
+        assert.equal(property.value.body.callee.name, property.key.name);
       }
     }
   }

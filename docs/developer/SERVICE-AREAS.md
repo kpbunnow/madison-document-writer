@@ -12,6 +12,7 @@ An area module exports one factory, `createXArea(core)`, that constructs the are
 - **Exported bindings stay the seam.** `app_core.js` keeps exporting every function under its existing `export let` name, and suites that evaluate the bundle reassign those bindings to stub a service. So an area also receives its *own* exported functions through `core` (the group named after the area, for example `records`), and returns each one as `owner.name`. Every lazy reference, same-area or cross-area, therefore still resolves app_core's binding when called, exactly as before the move. Names that suites use by name from the bundle (for example `makePublication`) stay exported from `app_core.js`.
 - **Values.** Values owned by another area (for example the feature owners `snow` or `recordIntegrity`) are read through their group (`features.snow`) at their original use checkpoint, never at construction. The scoped-service fixtures canonicalize that same-named member to the identifier it stands for.
 - **Imports.** An area module imports shared modules, state boundaries and `app_base.js` directly. It never imports `app_core.js` or another area module; `audit_service_areas.js` enforces this.
+- **Large groups.** A group holds at most 25 fields, like every service interface; an area that takes more from one area receives numbered groups (`caseWork`, `caseWork2`, …).
 - **Suites.** Suites find an owner with `writerDeclarations()` from `tests/fixtures/writer_composition.cjs`, which lists the declarations of `app_core.js` with each area factory expanded in place, so ordering checks across areas still hold.
 
 ## Areas
@@ -22,13 +23,13 @@ Cross-area dependencies count the distinct services one area takes from another 
 | --- | --- | --- | --- | --- | --- |
 | Feature owners | `features_area.js` | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 49 | 49 |
 | Screens and shell | `screens_area.js` | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 45 | 32 |
-| Case work | `casework_area.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 51 | 137 |
+| Case work | `casework_area.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 51 | 138 |
 | Records, publication and correction | `records_area.js` | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 26 | 17 |
 | Storage and recovery | `storage_area.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 19 | 45 |
-| Documents and history | `app_core.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 58 | 71 |
-| Event owners | `app_core.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 145 | 2 |
+| Documents and history | `documents_area.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 53 | 71 |
+| Event owners | `events_area.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 143 | 2 |
 | Core wiring and startup | `app_core.js` | 2 | `A11Y`, `writerStartup` | 12 | 44 |
-| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 8 |
+| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 0 |
 
 The Core wiring and startup section also holds the listener registrations, test seams and startup that run after every owner exists.
 

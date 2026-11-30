@@ -1,69 +1,27 @@
 import { deferredServices } from "./deferred_services.js";
+import { createEventsArea } from "./events_area.js";
+import { createDocumentsArea } from "./documents_area.js";
 import { createCaseWorkArea } from "./casework_area.js";
 import { createFeaturesArea } from "./features_area.js";
 import { createScreensArea } from "./screens_area.js";
 import { createStorageArea } from "./storage_area.js";
 import { createRecordsArea } from "./records_area.js";
 import { uid, MINDUE, FS_OK, CASEDIR_EXPECT, IDB_OK, storageMode, COMMITTED } from "./app_base.js";
-import { evid, appendEvent } from "./record_event_log.js";
-import { sourceDocFor } from "./writer_queries.js";
-import { ccLines, agentLines, addressProblem } from "./address_format.js";
-import { createDocumentReadiness } from "./document_readiness.js";
-import { createDocumentSources } from "./document_sources.js";
-import { createDocumentFeedback } from "./document_feedback.js";
-import { createCourtScheduling } from "./court_scheduling.js";
-import { createCitationCharges, CHARGE_DERIVED } from "./citation_charges.js";
-import { createDocumentPrinting } from "./document_printing.js";
-import { createDocumentDelivery } from "./document_delivery.js";
-import { authFetch } from "./helper_transport.js";
-import { createCitationDrafts } from "./citation_drafts.js";
-import { createVisitRecording } from "./visit_recording.js";
-import { createWorkingPapers } from "./working_papers.js";
-import { createInspectionHistory, itemHistory, itemInspectionHistory, hasItemInspectionHistory } from "./inspection_history.js";
-import { createCorrectionUI } from "./correction_ui.js";
-import { createRecordActions } from "./record_actions.js";
-import { createRecoveryUI } from "./recovery_ui.js";
-import { createCatalogForms, catalogKey } from "./catalog_forms.js";
-import { createRecordHistory } from "./record_history.js";
-import { changeVisitDate } from "./worksheet_workflow.js";
-import { caseFile, caseNumberAllowed, project } from "./case_records.js";
-import { activeDueTarget, dueContext, dueSelectedText, orderByDue } from "./deadline_assignment.js";
-import { pdfTransferState } from "./pdf_artifacts.js";
+import { appendEvent } from "./record_event_log.js";
+import { ccLines, agentLines } from "./address_format.js";
+import { CHARGE_DERIVED } from "./citation_charges.js";
+import { project } from "./case_records.js";
 import { inspAt } from "./inspection_facts.js";
-import { createDocumentPagination } from "./document_pagination.js";
-import { createUtilityEvents } from "./utility_events.js";
-import { createRecoveryEvents } from "./recovery_events.js";
-import { createCatalogEvents } from "./catalog_events.js";
-import { createSafetyEvents } from "./safety_events.js";
-import { createWorkflowEvents } from "./workflow_events.js";
-import { createWorkspaceEvents } from "./workspace_events.js";
-import { createCitationEvents } from "./citation_events.js";
-import { createDueDateEvents } from "./due_date_events.js";
-import { createImportEvents } from "./import_events.js";
-import { createOpenCaseList } from "./open_case_list.js";
-import { createOpenCaseEvents } from "./open_case_events.js";
 import { WORKFLOW_PREFS_KEY, loadWorkflowPreferences } from "./workflow_preferences.js";
 import { startSession as beginSession, clearWorkspace, exitClearConfirmed, exitClearHTML, markSessionClosed } from "./session_close.js";
-import { createReinspectionEvents } from "./reinspection_events.js";
-import { createEditorEvents } from "./editor_events.js";
-import { createSpecialDocumentEvents } from "./special_document_events.js";
-import { createCorrectionEvents } from "./correction_events.js";
-import { createContactEvents } from "./contact_events.js";
 import { BLOCKS, DOCBODY } from "./document_types.js";
 import { frozenOf, specialType } from "./document_rules.js";
-import { docsFor, reinspFor, correctionSource, docCase, docInsp, eventsFor } from "./writer_queries.js";
+import { docsFor, reinspFor, correctionSource } from "./writer_queries.js";
 import { stableJSON } from "./record_values.js";
-import { parseDate, parseTime, validISO } from "./calendar.js";
 
-import { fmtDate, longDate, fmtTime } from "./presentation_format.js";
-import { splitOwner } from "./mailing_rules.js";
-import { rnd12 } from "./record_ids.js";
-import { allItems } from "./catalog_queries.js";
-import { caseFileName } from "./case_file_rules.js";
+import { fmtDate } from "./presentation_format.js";
 
 import { createWriterStartup } from "./writer_startup.js";
-
-import { timelineCategory } from "./case_activity.js";
 
 import { DEPOSITS } from "./data/deposits.js";
 import { WriterState } from "./state.js";
@@ -77,10 +35,6 @@ import { createAccessibility } from "./accessibility.js";
 import { citationPricingDate as policyCitationPricingDate } from "./citation_policy.js";
 
 import { initTestFixtures, TEST_CASES as TEST_CASE_DATA } from "./test_fixtures.js";
-
-import { createDocumentRenderer } from "./document_render.js";
-
-import { createSavedWorkContext, createWorkspaceQueueContext, createLanguageDiscoveryContext } from "./app_view_contexts.js";
 
 /* Editor copy-click registration precedes the existing feature-service registrations. Dependencies stay lazy. */
 /* ===== Service area: Feature owners ===== */
@@ -639,647 +593,355 @@ export let {
 const { recoveryIncluded, recoverySharedState, persistRecoveryState } = storageArea;
 
 /* ===== Service area: Documents and history ===== */
-const recoveryUI = createRecoveryUI(
-  deferredServices(
+const documentsArea = createDocumentsArea({
+  wiring: deferredServices(
     {
-      document: () => document,
       ENTRY_IDS: () => ENTRY_IDS,
       recordFormKey: () => recordFormKey,
-      cancelCaseLookup: () => cancelCaseLookup,
-      captureWork: () => captureWork,
-      clearTimeout: () => clearTimeout,
-      navigation: () => navigation,
-      render: () => render,
-      toast: () => toast,
-      restoreWorkspaceBackup: () => restoreWorkspaceBackup,
-      caseUnsaved: () => caseUnsaved,
-    },
-    ["document", "ENTRY_IDS", "navigation"],
-  ),
-);
-export let { restoreWorkControls, saveAndContinue, restoreWorkspaceFile, renderRecoveryStatus, recoveryStatusHTML, recoveryModal } = recoveryUI;
-const catalogForms = createCatalogForms(deferredServices({ localStorage: () => localStorage }, ["localStorage"]));
-export let { keepCatalogForms } = catalogForms;
-const recordHistory = createRecordHistory(deferredServices({ fmtDate: () => fmtDate }));
-export let { recordHistoryHTML, revisionPrintNote } = recordHistory;
-
-const inspectionHistory = createInspectionHistory(deferredServices({ correctionVisitPatch: () => correctionVisitPatch }));
-export let { documentItemHistory } = inspectionHistory;
-const correctionUI = createCorrectionUI(
-  deferredServices({ correctionChanges: () => correctionChanges, today: () => today, correctionTypeAllowed: () => correctionTypeAllowed }, ["today"]),
-);
-export let { correctionDiffHTML, correctionPanel, recordActionModal } = correctionUI;
-const { correctionValueText } = correctionUI;
-const recordActions = createRecordActions(
-  deferredServices({
-    issueCorrection: () => issueCorrection,
-    publishDocument: () => publishDocument,
-    correctionEligibility: () => correctionEligibility,
-    toast: () => toast,
-    evid: () => evid,
-    render: () => render,
-    commitAmendment: () => commitAmendment,
-  }),
-);
-export let { runFinalize, voidDocument, addRecordNote, reconcileDocument, commitRecordAttempt } = recordActions;
-
-const workingPapers = createWorkingPapers(
-  deferredServices(
-    { ensureWalkContext: () => ensureWalkContext, ENTRY_IDS: () => ENTRY_IDS, document: () => document, recordFormKey: () => recordFormKey },
-    ["ENTRY_IDS", "document"],
-  ),
-);
-export let { captureWork } = workingPapers;
-const citationDrafts = createCitationDrafts(
-  deferredServices(
-    {
-      priorCitations: () => priorCitations,
-      uid: () => uid,
-      today: () => today,
-      citationNumber: () => citationNumber,
-      fmtDate: () => fmtDate,
-      nextCourtDate: () => nextCourtDate,
-      applyDeposit: () => applyDeposit,
-      saveDrafts: () => saveDrafts,
-      depositStep: () => depositStep,
-      sourceDocFor: () => sourceDocFor,
-      unissuedVisitFor: () => unissuedVisitFor,
-    },
-    ["today", "depositStep"],
-  ),
-);
-export let { citationTier, citationFromNotice, needsInitialCitation, citationRecoveryPanel } = citationDrafts;
-const visitRecording = createVisitRecording(
-  deferredServices({
-    appendEvent: () => appendEvent,
-    saveDrafts: () => saveDrafts,
-    toast: () => toast,
-    fmtDate: () => fmtDate,
-    render: () => render,
-  }),
-);
-export let { recordReinspection } = visitRecording;
-
-const documentPrinting = createDocumentPrinting(
-  deferredServices(
-    {
-      fmtDate: () => fmtDate,
-      today: () => today,
-      document: () => document,
-      citationDepositFault: () => citationDepositFault,
-      documentHTML: () => documentHTML,
-      snow: () => snow,
-      printableHTML: () => printableHTML,
-      paginate: () => paginate,
-    },
-    ["today", "document", "snow"],
-  ),
-);
-export let { printJob } = documentPrinting;
-const { documentFileName } = documentPrinting;
-const documentDelivery = createDocumentDelivery(
-  deferredServices(
-    {
-      authFetch: () => authFetch,
-      fmtDate: () => fmtDate,
-      today: () => today,
-      toast: () => toast,
-      toastHold: () => toastHold,
-      render: () => render,
-      documentFileName: () => documentFileName,
-      printJob: () => printJob,
-      document: () => document,
-      window: () => window,
-      URL: () => URL,
-      Blob: () => Blob,
-      atob: () => atob,
-      setTimeout: () => setTimeout,
-      confirm: () => confirm,
-      printNotice: () => printNotice,
-      recordIntegrity: () => recordIntegrity,
-      appendEvent: () => appendEvent,
-      saveCaseFile: () => saveCaseFile,
-      refreshArtifactLocations: () => refreshArtifactLocations,
-    },
-    ["today", "document", "window", "URL", "Blob", "recordIntegrity"],
-  ),
-);
-export let { checkHelper, emailDocument, openIssuedCopy, filePdf } = documentDelivery;
-
-const documentReadiness = createDocumentReadiness(
-  deferredServices(
-    {
-      addressProblem: () => addressProblem,
-      validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
-      correctionChecks: () => correctionChecks,
-      lifecycleChecks: () => lifecycleChecks,
-      authoringChecks: () => authoringChecks,
-      citationDepositFault: () => citationDepositFault,
-      catalogDraftBlocked: () => catalogDraftBlocked,
-      initialCitations: () => initialCitations,
-      newDocuments: () => newDocuments,
-      snow: () => snow,
       unchangedCorrectionValue: () => unchangedCorrectionValue,
       unchangedCourtDate: () => unchangedCourtDate,
-      attachCheckTargets: () => attachCheckTargets,
-      today: () => today,
-    },
-    ["initialCitations", "newDocuments", "snow", "today"],
-  ),
-);
-export let { checks } = documentReadiness;
-const dep_checks = checks;
-
-const documentFeedback = createDocumentFeedback(
-  deferredServices({ A11Y: () => A11Y, isLocked: () => isLocked, document: () => document, Event: () => Event }, ["A11Y", "document", "Event"]),
-);
-export let { toast, toastHold, toastUndo, fillBlank } = documentFeedback;
-const documentSources = createDocumentSources(
-  deferredServices({ snow: () => snow, initialOrderCitation: () => initialOrderCitation, docBody: () => docBody, docBlocks: () => docBlocks }, [
-    "snow",
-  ]),
-);
-export let { activeBlocks, freezeSources } = documentSources;
-
-const courtScheduling = createCourtScheduling({
-  get today() {
-    return today;
-  },
-  nowMillis: () => Date.now(),
-  random: () => Math.random(),
-});
-export let { nextCourtDate, citationNumber } = courtScheduling;
-const citationCharges = createCitationCharges(
-  deferredServices({ citationPricing: () => citationPricing, citationPricingDate: () => citationPricingDate, document: () => document }, [
-    "citationPricing",
-    "document",
-  ]),
-);
-export let { changeCharge: changeChargeBasis, applyDeposit } = citationCharges;
-const { changeCharge } = citationCharges;
-
-const documentRenderer = createDocumentRenderer(
-  deferredServices(
-    {
-      fmtDate: () => fmtDate,
-      fmtTime: () => fmtTime,
-      inspAt: () => inspAt,
-      longDate: () => longDate,
-      parseTime: () => parseTime,
-      validISO: () => validISO,
-      documentItemHistory: () => documentItemHistory,
-      revisionPrintNote: () => revisionPrintNote,
-      hasItemInspectionHistory: () => hasItemInspectionHistory,
-      catalogDraftNotice: () => catalogDraftNotice,
-      newDocuments: () => newDocuments,
-      MINDUE: () => MINDUE,
-      agentLines: () => agentLines,
-      ccLines: () => ccLines,
-      docBlocks: () => docBlocks,
-      docBody: () => docBody,
-      initialCitations: () => initialCitations,
-      isLocked: () => isLocked,
-      snow: () => snow,
-      structEditable: () => structEditable,
-      docCase: () => docCase,
-      docInsp: () => docInsp,
-      eventsFor: () => eventsFor,
-    },
-    ["newDocuments", "initialCitations", "snow"],
-  ),
-);
-export const { documentHTML, citationFaces } = documentRenderer;
-const { noticeHTML, citAmount, referralHistoryHTML } = documentRenderer;
-
-export const app_savedworkContext = createSavedWorkContext(
-  deferredServices(
-    {
-      caseUnsaved: () => caseUnsaved,
-      caseState: () => caseState,
-      recoveryStatusHTML: () => recoveryStatusHTML,
-      pdfTransferState: () => pdfTransferState,
       A11Y: () => A11Y,
-      CASEDIR_EXPECT: () => CASEDIR_EXPECT,
-      COMMITTED: () => COMMITTED,
-      recordIntegrity: () => recordIntegrity,
-      storageMode: () => storageMode,
+      isLocked: () => isLocked,
+      initialOrderCitation: () => initialOrderCitation,
+      docBody: () => docBody,
+      docBlocks: () => docBlocks,
+      citationPricingDate: () => citationPricingDate,
+      structEditable: () => structEditable,
+      PAGE_PX: () => PAGE_PX,
     },
-    ["caseUnsaved", "caseState", "recoveryStatusHTML", "pdfTransferState", "A11Y", "CASEDIR_EXPECT", "COMMITTED", "recordIntegrity", "storageMode"],
+    ["ENTRY_IDS", "A11Y", "PAGE_PX"],
   ),
-);
-export const app_workspacequeueContext = createWorkspaceQueueContext(
-  deferredServices(
+  caseWork: deferredServices(
     {
-      caseNumberAllowed: () => caseNumberAllowed,
-      pdfTransferState: () => pdfTransferState,
-      recordIntegrity: () => recordIntegrity,
-      snow: () => snow,
-    },
-    ["caseNumberAllowed", "pdfTransferState", "recordIntegrity", "snow"],
-  ),
-);
-export const app_languagediscoveryContext = createLanguageDiscoveryContext(
-  deferredServices(
-    {
-      allItems: () => allItems,
-      shell: () => shell,
-      catalogKey: () => catalogKey,
+      cancelCaseLookup: () => cancelCaseLookup,
+      caseUnsaved: () => caseUnsaved,
+      ensureWalkContext: () => ensureWalkContext,
+      citationDepositFault: () => citationDepositFault,
+      refreshArtifactLocations: () => refreshArtifactLocations,
+      validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
+      authoringChecks: () => authoringChecks,
+      catalogDraftBlocked: () => catalogDraftBlocked,
+      attachCheckTargets: () => attachCheckTargets,
+      catalogDraftNotice: () => catalogDraftNotice,
       catalogItem: () => catalogItem,
       catalogReviewPanel: () => catalogReviewPanel,
       catalogStatus: () => catalogStatus,
       catalogVisible: () => catalogVisible,
       effectiveCatalog: () => effectiveCatalog,
     },
-    ["allItems", "shell", "catalogKey", "catalogItem", "catalogReviewPanel", "catalogStatus", "catalogVisible", "effectiveCatalog"],
+    ["caseUnsaved", "catalogItem", "catalogReviewPanel", "catalogStatus", "catalogVisible", "effectiveCatalog"],
   ),
-);
-
-const documentPagination = createDocumentPagination(
-  deferredServices({ PAGE_PX: () => PAGE_PX, snow: () => snow, hasItemInspectionHistory: () => hasItemInspectionHistory }, ["PAGE_PX", "snow"]),
-);
-// Retain the original mutable function binding used by the existing disclosure audit.
-export let { paginate } = documentPagination;
-const { contHead } = documentPagination;
-
-/* Feature interfaces are lazy: no service or later state is read during construction. */
-/* ===== Service area: Event owners ===== */
-const utilityEvents = createUtilityEvents(
-  deferredServices(
+  features: deferredServices(
     {
-      checks: () => checks,
-      focusCheckTarget: () => focusCheckTarget,
-      highlightOpenChecks: () => highlightOpenChecks,
       navigation: () => navigation,
-      render: () => render,
-      saveDrafts: () => saveDrafts,
-      toast: () => toast,
-      worksheetChecks: () => worksheetChecks,
-    },
-    ["navigation"],
-  ),
-);
-const recoveryEvents = createRecoveryEvents({
-  ui: deferredServices({ captureWork: () => captureWork, render: () => render, scheduleDraftSave: () => scheduleDraftSave, toast: () => toast }),
-  recovery: deferredServices(
-    {
-      ENTRY_IDS: () => ENTRY_IDS,
-      IDB_OK: () => IDB_OK,
-      discardDraft: () => discardDraft,
-      downloadWorkspace: () => downloadWorkspace,
-      helperJSON: () => helperJSON,
-      keepChangedLocal: () => keepChangedLocal,
-      listRecovery: () => listRecovery,
-      loadCaseFile: () => loadCaseFile,
-      openChangedShared: () => openChangedShared,
-      recordFormKey: () => recordFormKey,
-      restorePreviousDraft: () => restorePreviousDraft,
-      restoreRecovery: () => restoreRecovery,
-      restoreWorkspaceFile: () => restoreWorkspaceFile,
-      returnToWorksheet: () => returnToWorksheet,
-      saveAndContinue: () => saveAndContinue,
-      saveDrafts: () => saveDrafts,
-      selectRecovery: () => selectRecovery,
-      validateRecovery: () => validateRecovery,
-    },
-    ["ENTRY_IDS", "IDB_OK"],
-  ),
-  publication: deferredServices(
-    {
-      citationFromNotice: () => citationFromNotice,
-      downloadFile: () => downloadFile,
-      filePdf: () => filePdf,
-      initialCitations: () => initialCitations,
-      isLocked: () => isLocked,
-      needsInitialCitation: () => needsInitialCitation,
-      printJob: () => printJob,
-      publishDocument: () => publishDocument,
-    },
-    ["initialCitations"],
-  ),
-});
-const catalogEvents = createCatalogEvents(
-  deferredServices(
-    {
-      adoptCatalogReview: () => adoptCatalogReview,
-      catalogForm: () => catalogForm,
-      catalogItem: () => catalogItem,
-      catalogKey: () => catalogKey,
-      catalogReplacementOptions: () => catalogReplacementOptions,
-      catalogReview: () => catalogReview,
-      catalogSelection: () => catalogSelection,
-      catalogStatus: () => catalogStatus,
-      helperJSON: () => helperJSON,
-      keepCatalogForms: () => keepCatalogForms,
-      languageClick: () => languageClick,
-      refreshCatalog: () => refreshCatalog,
-      refreshOverlay: () => refreshOverlay,
-      render: () => render,
-      renumber: () => renumber,
-      saveDrafts: () => saveDrafts,
+      depositStep: () => depositStep,
       snow: () => snow,
-      structEditable: () => structEditable,
-      toast: () => toast,
-      toggleLibraryItem: () => toggleLibraryItem,
-    },
-    ["snow"],
-  ),
-);
-const safetyEvents = createSafetyEvents(
-  deferredServices(
-    {
-      A11Y: () => A11Y,
-      applyConflict: () => applyConflict,
-      backupUnfinished: () => backupUnfinished,
-      caseState: () => caseState,
-      commitAmendment: () => commitAmendment,
-      flushPending: () => flushPending,
-      helperJSON: () => helperJSON,
-      inspectLock: () => inspectLock,
-      pdfTransferState: () => pdfTransferState,
-      preflightCase: () => preflightCase,
       recordIntegrity: () => recordIntegrity,
-      recoveryJobs: () => recoveryJobs,
-      refreshCatalog: () => refreshCatalog,
-      render: () => render,
-      saveCaseFile: () => saveCaseFile,
-      saveDrafts: () => saveDrafts,
-      showHealth: () => showHealth,
-      showLock: () => showLock,
-      showOutbox: () => showOutbox,
-      showSafety: () => showSafety,
-      startReinspection: () => startReinspection,
-      toast: () => toast,
+      initialCitations: () => initialCitations,
+      newDocuments: () => newDocuments,
+      citationPricing: () => citationPricing,
     },
-    ["A11Y", "recordIntegrity"],
+    ["navigation", "depositStep", "snow", "recordIntegrity", "initialCitations", "newDocuments", "citationPricing"],
   ),
-);
-const workflowEvents = createWorkflowEvents(
-  deferredServices(
+  screens: deferredServices(
     {
-      checkHelper: () => checkHelper,
-      downloadFile: () => downloadFile,
-      helperJSON: () => helperJSON,
-      navigation: () => navigation,
-      persistWorkspacePatch: () => persistWorkspacePatch,
-      planBulkDue: () => planBulkDue,
-      printOutbox: () => printOutbox,
-      refreshArtifactLocations: () => refreshArtifactLocations,
       render: () => render,
-      saveWorkflowPrefs: () => saveWorkflowPrefs,
-      selectedOutbox: () => selectedOutbox,
-      showBulkDue: () => showBulkDue,
-      showOutbox: () => showOutbox,
-      showReminderDraft: () => showReminderDraft,
-      showReminders: () => showReminders,
-      showTimeline: () => showTimeline,
-      timelineCategory: () => timelineCategory,
-      timelineRows: () => timelineRows,
-      toast: () => toast,
-      validISO: () => validISO,
-      writerOpenReportedCase: () => writerOpenReportedCase,
+      priorCitations: () => priorCitations,
+      printableHTML: () => printableHTML,
+      printNotice: () => printNotice,
+      caseState: () => caseState,
+      shell: () => shell,
     },
-    ["navigation"],
+    ["caseState", "shell"],
   ),
-);
-const workspaceEvents = createWorkspaceEvents({
-  ui: deferredServices(
+  storage: deferredServices({
+    restoreWorkspaceBackup: () => restoreWorkspaceBackup,
+    saveDrafts: () => saveDrafts,
+    unissuedVisitFor: () => unissuedVisitFor,
+    saveCaseFile: () => saveCaseFile,
+  }),
+  records: deferredServices({
+    correctionVisitPatch: () => correctionVisitPatch,
+    correctionChanges: () => correctionChanges,
+    correctionTypeAllowed: () => correctionTypeAllowed,
+    issueCorrection: () => issueCorrection,
+    publishDocument: () => publishDocument,
+    correctionEligibility: () => correctionEligibility,
+    commitAmendment: () => commitAmendment,
+    correctionChecks: () => correctionChecks,
+    lifecycleChecks: () => lifecycleChecks,
+  }),
+  documents: deferredServices(
     {
       captureWork: () => captureWork,
-      navigation: () => navigation,
-      refreshOverlay: () => refreshOverlay,
-      render: () => render,
       toast: () => toast,
+      recoveryStatusHTML: () => recoveryStatusHTML,
+      revisionPrintNote: () => revisionPrintNote,
+      documentItemHistory: () => documentItemHistory,
+      citationNumber: () => citationNumber,
+      nextCourtDate: () => nextCourtDate,
+      applyDeposit: () => applyDeposit,
+      paginate: () => paginate,
+      printJob: () => printJob,
+      toastHold: () => toastHold,
     },
-    ["navigation"],
+    ["recoveryStatusHTML"],
   ),
-  events: deferredServices(
-    {
-      catalogEvents: () => catalogEvents,
-      citationEvents: () => citationEvents,
-      contactEvents: () => contactEvents,
-      correctionEvents: () => correctionEvents,
-      editorEvents: () => editorEvents,
-      importEvents: () => importEvents,
-      recoveryEvents: () => recoveryEvents,
-      reinspectionEvents: () => reinspectionEvents,
-      workflowEvents: () => workflowEvents,
-    },
-    [
-      "catalogEvents",
-      "citationEvents",
-      "contactEvents",
-      "correctionEvents",
-      "editorEvents",
-      "importEvents",
-      "recoveryEvents",
-      "reinspectionEvents",
-      "workflowEvents",
-    ],
-  ),
-  cases: deferredServices({
-    caseFile: () => caseFile,
-    caseFileName: () => caseFileName,
-    caseNumberAllowed: () => caseNumberAllowed,
-    caseState: () => caseState,
+});
+export let {
+  restoreWorkControls,
+  saveAndContinue,
+  restoreWorkspaceFile,
+  renderRecoveryStatus,
+  recoveryStatusHTML,
+  recoveryModal,
+  keepCatalogForms,
+  recordHistoryHTML,
+  revisionPrintNote,
+  documentItemHistory,
+  correctionDiffHTML,
+  correctionPanel,
+  recordActionModal,
+  runFinalize,
+  voidDocument,
+  addRecordNote,
+  reconcileDocument,
+  commitRecordAttempt,
+  captureWork,
+  citationTier,
+  citationFromNotice,
+  needsInitialCitation,
+  citationRecoveryPanel,
+  recordReinspection,
+  printJob,
+  checkHelper,
+  emailDocument,
+  openIssuedCopy,
+  filePdf,
+  checks,
+  toast,
+  toastHold,
+  toastUndo,
+  fillBlank,
+  activeBlocks,
+  freezeSources,
+  nextCourtDate,
+  citationNumber,
+  changeChargeBasis,
+  applyDeposit,
+  documentHTML,
+  citationFaces,
+  app_savedworkContext,
+  app_workspacequeueContext,
+  app_languagediscoveryContext,
+  paginate,
+  recoveryUI,
+  catalogForms,
+  recordHistory,
+  inspectionHistory,
+  correctionUI,
+  recordActions,
+  workingPapers,
+  citationDrafts,
+  visitRecording,
+  documentPrinting,
+  documentDelivery,
+  documentFeedback,
+  documentSources,
+  courtScheduling,
+  citationCharges,
+} = documentsArea;
+const { correctionValueText, documentFileName, dep_checks, changeCharge, noticeHTML, citAmount, referralHistoryHTML, contHead } = documentsArea;
+
+/* ===== Service area: Event owners ===== */
+const eventsArea = createEventsArea({
+  documents: deferredServices({
+    checks: () => checks,
+    toast: () => toast,
+    captureWork: () => captureWork,
+    restoreWorkspaceFile: () => restoreWorkspaceFile,
+    saveAndContinue: () => saveAndContinue,
+    citationFromNotice: () => citationFromNotice,
+    filePdf: () => filePdf,
+    needsInitialCitation: () => needsInitialCitation,
+    printJob: () => printJob,
+    keepCatalogForms: () => keepCatalogForms,
+    checkHelper: () => checkHelper,
+    toastUndo: () => toastUndo,
+    recordReinspection: () => recordReinspection,
+    fillBlank: () => fillBlank,
+    openIssuedCopy: () => openIssuedCopy,
+    runFinalize: () => runFinalize,
+    addRecordNote: () => addRecordNote,
+    reconcileDocument: () => reconcileDocument,
+    voidDocument: () => voidDocument,
+    emailDocument: () => emailDocument,
+  }),
+  caseWork: deferredServices({
+    focusCheckTarget: () => focusCheckTarget,
+    highlightOpenChecks: () => highlightOpenChecks,
+    worksheetChecks: () => worksheetChecks,
+    scheduleDraftSave: () => scheduleDraftSave,
+    discardDraft: () => discardDraft,
+    keepChangedLocal: () => keepChangedLocal,
+    openChangedShared: () => openChangedShared,
+    downloadFile: () => downloadFile,
+    adoptCatalogReview: () => adoptCatalogReview,
+    catalogForm: () => catalogForm,
+    catalogItem: () => catalogItem,
+    catalogReplacementOptions: () => catalogReplacementOptions,
+    catalogReview: () => catalogReview,
+    catalogSelection: () => catalogSelection,
+    catalogStatus: () => catalogStatus,
+    refreshCatalog: () => refreshCatalog,
+    toggleLibraryItem: () => toggleLibraryItem,
+    applyConflict: () => applyConflict,
+    inspectLock: () => inspectLock,
+    preflightCase: () => preflightCase,
+    showHealth: () => showHealth,
+    showLock: () => showLock,
+    showOutbox: () => showOutbox,
+    showSafety: () => showSafety,
+    startReinspection: () => startReinspection,
+  }),
+  caseWork2: deferredServices({
+    persistWorkspacePatch: () => persistWorkspacePatch,
+    planBulkDue: () => planBulkDue,
+    printOutbox: () => printOutbox,
+    refreshArtifactLocations: () => refreshArtifactLocations,
+    saveWorkflowPrefs: () => saveWorkflowPrefs,
+    selectedOutbox: () => selectedOutbox,
+    showBulkDue: () => showBulkDue,
+    showReminderDraft: () => showReminderDraft,
+    showReminders: () => showReminders,
+    showTimeline: () => showTimeline,
+    timelineRows: () => timelineRows,
+    writerOpenReportedCase: () => writerOpenReportedCase,
     caseUnsaved: () => caseUnsaved,
     clearCases: () => clearCases,
-    downloadFile: () => downloadFile,
-    flushPending: () => flushPending,
     grantCaseFolder: () => grantCaseFolder,
     linkCaseFolder: () => linkCaseFolder,
     listCaseFolder: () => listCaseFolder,
     openFromFolder: () => openFromFolder,
     pickCaseFile: () => pickCaseFile,
-    preflightCase: () => preflightCase,
     rebuildIndex: () => rebuildIndex,
     removeCase: () => removeCase,
-    rnd12: () => rnd12,
-    saveCaseFile: () => saveCaseFile,
-    startReinspection: () => startReinspection,
-    storageMode: () => storageMode,
-    testWrite: () => testWrite,
-  }),
-});
-const citationEvents = createCitationEvents(
-  deferredServices(
-    {
-      depositStep: () => depositStep,
-      editCitation: () => editCitation,
-      initialCitations: () => initialCitations,
-      isLocked: () => isLocked,
-      refreshSheet: () => refreshSheet,
-      render: () => render,
-      saveDrafts: () => saveDrafts,
-      scheduleDraftSave: () => scheduleDraftSave,
-      structEditable: () => structEditable,
-      syncChip: () => syncChip,
-      dueDateEvents: () => dueDateEvents,
-    },
-    ["depositStep", "initialCitations", "dueDateEvents"],
-  ),
-);
-const dueDateEvents = createDueDateEvents(
-  deferredServices({
-    activeDueTarget: () => activeDueTarget,
+    editCitation: () => editCitation,
     assignDue: () => assignDue,
-    dueContext: () => dueContext,
-    dueSelectedText: () => dueSelectedText,
-    isLocked: () => isLocked,
-    orderByDue: () => orderByDue,
-    render: () => render,
-    renumber: () => renumber,
-    saveDrafts: () => saveDrafts,
-    scheduleDraftSave: () => scheduleDraftSave,
-    structEditable: () => structEditable,
-    toast: () => toast,
-    toastUndo: () => toastUndo,
-  }),
-);
-const openCaseList = createOpenCaseList(
-  deferredServices({
     cancelCaseLookup: () => cancelCaseLookup,
-    helperJSON: () => helperJSON,
-    render: () => render,
     findDatabaseCase: () => findDatabaseCase,
   }),
-);
-/* The Import inspection screen with the open-case list above the case-number lookup. */
-const openCasesCard = () => (WriterState.HELPER?.caseLookup ? openCaseList.card() : "");
-const importScreen = () => screenImport(openCaseList.card());
-const openCaseEvents = createOpenCaseEvents(deferredServices({ openCaseList: () => openCaseList }, ["openCaseList"]));
-const importEvents = createImportEvents(
-  deferredServices({
+  caseWork3: deferredServices({
+    screenImport: () => screenImport,
     accelaFromShare: () => accelaFromShare,
     accelaPlan: () => accelaPlan,
     acceptAccela: () => acceptAccela,
-    cancelCaseLookup: () => cancelCaseLookup,
     confirmDatabaseCase: () => confirmDatabaseCase,
-    findDatabaseCase: () => findDatabaseCase,
     openImportWorkspace: () => openImportWorkspace,
-    preflightCase: () => preflightCase,
-    render: () => render,
-    renderKeep: () => renderKeep,
-    saveDrafts: () => saveDrafts,
-    scheduleDraftSave: () => scheduleDraftSave,
     selectImportInspection: () => selectImportInspection,
-  }),
-);
-const reinspectionEvents = createReinspectionEvents(
-  deferredServices({
     advanceWalk: () => advanceWalk,
-    changeVisitDate: () => changeVisitDate,
     clearWalk: () => clearWalk,
-    discardWorksheet: () => discardWorksheet,
     docFromReinspection: () => docFromReinspection,
     ensureWalkContext: () => ensureWalkContext,
     focusWalkItem: () => focusWalkItem,
     nextWalkItem: () => nextWalkItem,
-    preflightCase: () => preflightCase,
     previousWalk: () => previousWalk,
-    recordReinspection: () => recordReinspection,
     recordReinspectionOutcome: () => recordReinspectionOutcome,
-    render: () => render,
-    renderKeep: () => renderKeep,
     returnWalkDetails: () => returnWalkDetails,
-    saveCaseFile: () => saveCaseFile,
-    saveDrafts: () => saveDrafts,
-    scheduleDraftSave: () => scheduleDraftSave,
     skipWalkDetails: () => skipWalkDetails,
-    startReinspection: () => startReinspection,
-    toast: () => toast,
     undoWalkOutcome: () => undoWalkOutcome,
     walkIdentity: () => walkIdentity,
+    updateDueIndicators: () => updateDueIndicators,
+    addCC: () => addCC,
+    addEmail: () => addEmail,
+    recipientPreview: () => recipientPreview,
+    removeCC: () => removeCC,
+    removeEmail: () => removeEmail,
   }),
-);
-const editorEvents = createEditorEvents({
-  ui: deferredServices({
-    fillBlank: () => fillBlank,
-    refreshSheet: () => refreshSheet,
-    render: () => render,
-    syncChip: () => syncChip,
-    toast: () => toast,
-    toastUndo: () => toastUndo,
-  }),
-  events: deferredServices(
+  caseWork4: deferredServices({ validateAndStandardizeAddresses: () => validateAndStandardizeAddresses }),
+  features: deferredServices(
     {
-      catalogEvents: () => catalogEvents,
-      citationEvents: () => citationEvents,
-      contactEvents: () => contactEvents,
-      correctionEvents: () => correctionEvents,
-      importEvents: () => importEvents,
-      reinspectionEvents: () => reinspectionEvents,
-      workspaceEvents: () => workspaceEvents,
-    },
-    ["catalogEvents", "citationEvents", "contactEvents", "correctionEvents", "importEvents", "reinspectionEvents", "workspaceEvents"],
-  ),
-  actions: deferredServices(
-    {
-      MINDUE: () => MINDUE,
-      blockers: () => blockers,
-      captureWork: () => captureWork,
-      grantCaseFolder: () => grantCaseFolder,
+      navigation: () => navigation,
       initialCitations: () => initialCitations,
-      isLocked: () => isLocked,
-      issueCorrection: () => issueCorrection,
+      languageClick: () => languageClick,
+      refreshOverlay: () => refreshOverlay,
+      renumber: () => renumber,
+      snow: () => snow,
+      recordIntegrity: () => recordIntegrity,
+      depositStep: () => depositStep,
+      refreshSheet: () => refreshSheet,
+      syncChip: () => syncChip,
       moveItem: () => moveItem,
       newDoc: () => newDoc,
       newDocuments: () => newDocuments,
-      openIssuedCopy: () => openIssuedCopy,
-      parseDate: () => parseDate,
-      parseTime: () => parseTime,
-      preflightCase: () => preflightCase,
-      printJob: () => printJob,
-      printNotice: () => printNotice,
-      refreshCatalog: () => refreshCatalog,
-      renumber: () => renumber,
-      runFinalize: () => runFinalize,
-      saveDrafts: () => saveDrafts,
-      scheduleDraftSave: () => scheduleDraftSave,
-      splitOwner: () => splitOwner,
-      structEditable: () => structEditable,
-      unchangedCorrectionValue: () => unchangedCorrectionValue,
-      updateDueIndicators: () => updateDueIndicators,
     },
-    ["initialCitations", "newDocuments"],
+    ["navigation", "initialCitations", "snow", "recordIntegrity", "depositStep", "newDocuments"],
   ),
-});
-const specialDocumentEvents = createSpecialDocumentEvents(deferredServices({ newDocuments: () => newDocuments }, ["newDocuments"]));
-const correctionEvents = createCorrectionEvents(
-  deferredServices({
-    addRecordNote: () => addRecordNote,
+  screens: deferredServices({
+    render: () => render,
+    helperJSON: () => helperJSON,
+    caseState: () => caseState,
+    testWrite: () => testWrite,
+    renderKeep: () => renderKeep,
+    printNotice: () => printNotice,
+  }),
+  storage: deferredServices({
+    saveDrafts: () => saveDrafts,
+    downloadWorkspace: () => downloadWorkspace,
+    listRecovery: () => listRecovery,
+    loadCaseFile: () => loadCaseFile,
+    restorePreviousDraft: () => restorePreviousDraft,
+    restoreRecovery: () => restoreRecovery,
+    returnToWorksheet: () => returnToWorksheet,
+    selectRecovery: () => selectRecovery,
+    validateRecovery: () => validateRecovery,
+    backupUnfinished: () => backupUnfinished,
+    flushPending: () => flushPending,
+    recoveryJobs: () => recoveryJobs,
+    saveCaseFile: () => saveCaseFile,
+    discardWorksheet: () => discardWorksheet,
+  }),
+  wiring: deferredServices(
+    {
+      ENTRY_IDS: () => ENTRY_IDS,
+      recordFormKey: () => recordFormKey,
+      isLocked: () => isLocked,
+      structEditable: () => structEditable,
+      A11Y: () => A11Y,
+      blockers: () => blockers,
+      unchangedCorrectionValue: () => unchangedCorrectionValue,
+      docBody: () => docBody,
+    },
+    ["ENTRY_IDS", "A11Y"],
+  ),
+  records: deferredServices({
+    publishDocument: () => publishDocument,
     commitAmendment: () => commitAmendment,
+    issueCorrection: () => issueCorrection,
     correctionChanges: () => correctionChanges,
     correctionTypeAllowed: () => correctionTypeAllowed,
-    docBody: () => docBody,
-    downloadFile: () => downloadFile,
-    isLocked: () => isLocked,
-    issueCorrection: () => issueCorrection,
-    itemHistory: () => itemHistory,
-    itemInspectionHistory: () => itemInspectionHistory,
-    preflightCase: () => preflightCase,
-    reconcileDocument: () => reconcileDocument,
-    render: () => render,
-    saveDrafts: () => saveDrafts,
-    scheduleDraftSave: () => scheduleDraftSave,
     startCorrection: () => startCorrection,
-    toast: () => toast,
-    voidDocument: () => voidDocument,
   }),
-);
-const contactEvents = createContactEvents(
-  deferredServices({
-    addCC: () => addCC,
-    addEmail: () => addEmail,
-    emailDocument: () => emailDocument,
-    recipientPreview: () => recipientPreview,
-    refreshOverlay: () => refreshOverlay,
-    removeCC: () => removeCC,
-    removeEmail: () => removeEmail,
-    render: () => render,
-    scheduleDraftSave: () => scheduleDraftSave,
-    validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
-  }),
-);
+});
+export let { correctionEvents } = eventsArea;
+const {
+  utilityEvents,
+  recoveryEvents,
+  catalogEvents,
+  safetyEvents,
+  workflowEvents,
+  workspaceEvents,
+  citationEvents,
+  dueDateEvents,
+  openCasesCard,
+  importScreen,
+  openCaseEvents,
+  importEvents,
+  reinspectionEvents,
+  editorEvents,
+  specialDocumentEvents,
+} = eventsArea;
+
 /* ===== Service area: Core wiring and startup ===== */
 utilityEvents.registerHelpClicks();
 utilityEvents.registerHelpKeys();
