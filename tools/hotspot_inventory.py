@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOTSPOTS = [
     "helper/case_integrity.py",
+    "helper/integrity_publication.py",
+    "helper/integrity_anchors.py",
     "helper/integrity_verification.py",
     "helper/case_store.py",
     "helper/publication_validation.py",

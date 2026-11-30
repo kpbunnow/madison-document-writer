@@ -35,6 +35,8 @@
     "highRisk": [
       "helper/artifact_store.py",
       "helper/case_integrity.py",
+      "helper/integrity_publication.py",
+      "helper/integrity_anchors.py",
       "helper/integrity_verification.py",
       "helper/case_projection.py",
       "helper/projection_values.py",

@@ -124,7 +124,7 @@
     {
       "id": "recovery-pending-guard",
       "category": "recovery guard",
-      "file": "helper/case_integrity.py",
+      "file": "helper/integrity_publication.py",
       "find": "    if intent[\"recovery\"] and not allow_recovery and not _automatic_restart_intent(intent):",
       "replace": "    if False:",
       "suites": [
