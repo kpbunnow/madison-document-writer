@@ -960,13 +960,17 @@ def _validated_catalog_review_request(data):
         and data["replaces"] not in manifest["items"]
     ):
         raise ValueError("Catalog key or replacement is not in the bundled catalog")
+    _validate_catalog_review_fields(data, status)
+    return key, status
+
+
+def _validate_catalog_review_fields(data, status):
     if not isinstance(data["ordinances"], list) or not all(isinstance(s, str) and 1 <= len(s.strip()) <= 100 for s in data["ordinances"]):
         raise ValueError("Invalid ordinance references")
     if any(not isinstance(data[n], str) or len(data[n].strip()) > 5000 for n in ("reviewer", "wording", "source", "replaces")):
         raise ValueError("Invalid catalog review fields")
     if not data["reviewer"].strip() or not data["source"].strip() or status == "approved" and (not data["wording"].strip() or not data["ordinances"]):
         raise ValueError("Reviewer, source, approved wording and ordinance references are required")
-    return key, status
 
 
 def catalog_review(data):
