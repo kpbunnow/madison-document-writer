@@ -328,6 +328,17 @@ The owner's tester ran fresh clones of main on synthetic data. None of this clos
 - **S65-1 and S65-2:** open cases by inspector (soonest deadline first, Continue case) and both Reinspection results (corrected items ruled through, due dates unchanged) passed on synthetic cases in the R66 round; the case-file-could-not-be-included note and the wording approval remain City and division checks.
 - **Owner decisions of 2026-11-01:** a correction cannot add new items; a case that exists only as an unissued draft is not listed in Open cases by inspector; a completely blank Violator row is dropped when Recipients is closed. See 03-DOMAIN-RULES.md.
 
+## R87 release acceptance — OPEN
+
+| ID | City/staff check | Required result |
+| --- | --- | --- |
+| S87-1 | Install R87 from the shared release folder over R86 on a PC that uses the shared case folder, restart Document Writer once (Exit Document Writer, then the desktop icon), then start a PC still on R86 against the same share | The helper starts and Writer opens; Tools & settings → Connection & setup shows Program/helper versions Match; the R86 PC is told to restart and cannot save to the share |
+| S87-2 | With the Weights and Measures supervisor, write a notice using Weights and Measures language, then issue a first and a second citation for one respondent | The entries are selectable and print the cited section; the first citation is priced at $200 and the second at $500 under 22.21(2); the supervisor confirms the wording |
+| S87-3 | Issue a citation whose number differs only in letter case from one already issued on another case; mail a notice ahead with a due date on or before the mailing date | The citation is refused and names the other case; the notice lists the due-date check before issuance and issues once the date is after mailing |
+| S87-4 | In Reports, check Open violations by area, the workbook Open violations column and a property card for a case closed by its initial citation and for a snow case | Neither case counts as open; the property card shows Closed by citation with its date |
+
+All R87 items remain OPEN, together with the R86, R85, R84 and R83 items, SSRS-1 to SSRS-7 and the carried items. S86-1 is superseded by S87-1.
+
 ## R86 release acceptance — OPEN
 
 | ID | City/staff check | Required result |
