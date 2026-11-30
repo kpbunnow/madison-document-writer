@@ -158,9 +158,19 @@
         {
           "file": "helper/citation_pricing.py",
           "symbols": [
-            "policy_at",
+            "policy_at"
+          ]
+        },
+        {
+          "file": "helper/pricing_amounts.py",
+          "symbols": [
             "base_cents",
-            "assessment_cents",
+            "assessment_cents"
+          ]
+        },
+        {
+          "file": "helper/pricing_validation.py",
+          "symbols": [
             "validate_pricing"
           ]
         }

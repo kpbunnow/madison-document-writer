@@ -4,10 +4,18 @@ Names that retained tests substitute on case_store are reached through case_stor
 delegates below and the `_store().name(...)` calls); case_store re-exports every function defined here.
 """
 
-from citation_disposition import citation_only_item, require_citation_only_lifecycle
+from citation_disposition import require_citation_only_lifecycle
 from special_documents import SPECIAL_TYPES, validate_best_interest_correction
+from correction_history import (  # noqa: F401 - callers and tests use these names here
+    _validate_correction_target,
+    _validate_scoped_correction,
+    _validate_correction_items,
+    _validate_reinspection_notice_correction,
+    _validate_correction_review,
+    _apply_visit_correction,
+    _validate_history_correction,
+)
 import citation_pricing
-import copy
 
 
 def _store():
@@ -58,117 +66,6 @@ def validate_special_fields(*args, **kwargs):
 
 def validate_visit(*args, **kwargs):
     return _store().validate_visit(*args, **kwargs)
-
-
-def _validate_correction_target(*, payload, documents, superseded, visits):
-    target = payload.get("replaces")
-    old = documents.get(target)
-    if not old or old[1] != payload.get("baseEventId") or target in superseded:
-        raise ValueError("The correction target has changed or was already replaced")
-    active_versions = [d for d in documents if d not in superseded]
-    if not active_versions or active_versions[-1] != target or any((r.get("sourceDocId") == target for r in visits)):
-        raise ValueError("Later work depends on this document. Correct the latest document or add a record note")
-    original = old[0]
-    return (target, original)
-
-
-def _validate_scoped_correction(*, original, snap):
-    if original.get("type") in SPECIAL_TYPES:
-        if len(str(snap.get("revision", {}).get("externalReference", "")).strip()) < 10:
-            raise ValueError("Scoped corrections require a reviewed division amendment reference")
-        for key in ("mode", "releases", "scope", "unit", "effective", "affected", "deadlineMode", "reviewDate", "expiryDate"):
-            if snap.get("special", {}).get(key) != original.get("special", {}).get(key):
-                raise ValueError("Use a newly reviewed action to change restriction, release, scope or conditional extension facts")
-
-
-def _validate_correction_items(*, original, snap, same_type, record):
-    allowed_type = (
-        original.get("fromReinspId")
-        and original.get("type") != "citation"
-        and (original.get("type") not in SPECIAL_TYPES)
-        and (snap.get("type") in ("extension", "referral", "referralUpdate", "compliance"))
-    )
-    if not (same_type or allowed_type) or [(i.get("id"), i.get("no")) for i in snap["items"]] != [
-        (i.get("id"), i.get("no")) for i in original["items"]
-    ]:
-        raise ValueError("A correction cannot change document type, item identity, order or numbering")
-    if snap.get("frozen", {}).get("case", {}).get("number") != original.get("frozen", {}).get("case", {}).get("number", record["case"]["number"]):
-        raise ValueError("A correction cannot change case number")
-    if any(citation_only_item(old) != citation_only_item(new) for old, new in zip(original["items"], snap["items"])):
-        raise ValueError("A citation-only correction must retain its closure disposition")
-    if snap.get("frozen", {}).get("omitRepairDueDate") != original.get("frozen", {}).get("omitRepairDueDate"):
-        raise ValueError("A correction must retain its source repair due-date column layout")
-    if original.get("type") == "citation":
-        if any(
-            (
-                snap.get("cits", {}).get(i["id"], {}).get("num") != original.get("cits", {}).get(i["id"], {}).get("num")
-                for i in original["items"]
-                if i.get("cite")
-            )
-        ):
-            raise ValueError("A citation correction must retain its original citation numbers")
-
-
-def _validate_reinspection_notice_correction(*, original, snap):
-    """A corrected Reinspection Notice still reports the due dates as assigned, as its first issue did."""
-    if original.get("type") == "reinspectionNotice" and snap.get("type") == "reinspectionNotice":
-        if any(not i.get("withdrawn") and (i.get("due") or "") != (o.get("due") or "") for i, o in zip(snap["items"], original["items"])):
-            raise ValueError("A Reinspection Notice keeps every due date as assigned")
-
-
-def _validate_correction_review(*, snap, target, original, payload, event):
-    revision = snap.get("revision", {})
-    if (
-        revision.get("targetId") != target
-        or revision.get("rootId") != original.get("revision", {}).get("rootId", target)
-        or revision.get("number") != original.get("revision", {}).get("number", 0) + 1
-    ):
-        raise ValueError("Invalid correction revision chain")
-    if len(str(payload.get("reason", "")).strip()) < 10 or not payload.get("changes") or (not payload.get("reviewedAt")) or (not event.get("by")):
-        raise ValueError("A correction needs a reason, change review and identified inspector")
-    if snap.get("type") in ("citation", "referral", "referralUpdate") and len(str(revision.get("externalReference", "")).strip()) < 10:
-        raise ValueError("Record the court or attorney amendment instructions or reference")
-    if any((i.get("withdrawn") and len(str(i.get("withdrawalReason", "")).strip()) < 10 for i in snap["items"])):
-        raise ValueError("A withdrawn item needs a specific reason")
-
-
-def _apply_visit_correction(*, visits, patch, original, snap):
-    visit = next((r for r in visits if r.get("id") == patch.get("id")), None)
-    if not visit or patch.get("id") != original.get("fromReinspId") or patch.get("baseEventId") != visit.get("_eventId"):
-        raise ValueError("The visit correction is not linked to the original recorded visit")
-    for key, result in patch.get("results", {}).items():
-        if (
-            key not in visit.get("results", {})
-            or visit["results"][key].get("carried")
-            or result.get("oc") not in ("none", "corrected", "progress", "noaccess")
-        ):
-            raise ValueError("The visit correction cannot change a carried or unrelated observation")
-    amended = copy.deepcopy(visit)
-    amended.update({k: patch[k] for k in ("date", "time") if k in patch})
-    amended["results"].update(patch.get("results", {}))
-    initial = snap.get("frozen", {}).get("case", {}).get("date", "")
-    if not calendar_date(amended.get("date")) or any(
-        (
-            not r.get("carried")
-            and (not calendar_date(r.get("on") or amended["date"]) or not initial <= (r.get("on") or amended["date"]) <= amended["date"])
-            for r in amended["results"].values()
-        )
-    ):
-        raise ValueError("The amended result dates must fall within their inspection")
-    visit.update(amended)
-
-
-def _validate_history_correction(*, payload, documents, superseded, visits, snap, record, event):
-    target, original = _validate_correction_target(payload=payload, documents=documents, superseded=superseded, visits=visits)
-    same_type = snap.get("type") == original.get("type")
-    _validate_scoped_correction(original=original, snap=snap)
-    _validate_correction_items(original=original, snap=snap, same_type=same_type, record=record)
-    _validate_reinspection_notice_correction(original=original, snap=snap)
-    _validate_correction_review(snap=snap, target=target, original=original, payload=payload, event=event)
-    patch = payload.get("visitCorrection")
-    if patch:
-        _apply_visit_correction(visits=visits, patch=patch, original=original, snap=snap)
-    superseded.add(target)
 
 
 def _validate_history_snapshot(*, payload, event, historical_ids):

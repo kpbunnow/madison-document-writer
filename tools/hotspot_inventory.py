@@ -14,11 +14,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOTSPOTS = [
     "helper/case_integrity.py",
+    "helper/integrity_publication.py",
+    "helper/integrity_anchors.py",
     "helper/integrity_verification.py",
     "helper/case_store.py",
     "helper/publication_validation.py",
     "helper/special_documents.py",
+    "helper/special_fields.py",
     "helper/history_validation.py",
+    "helper/correction_history.py",
     "helper/authoring_validation.py",
     "helper/visit_validation.py",
     "helper/shared_citation_history.py",
@@ -35,8 +39,12 @@ HOTSPOTS = [
     "helper/parcel_history.py",
     "helper/index_validation.py",
     "helper/case_projection.py",
+    "helper/projection_replay.py",
+    "helper/projection_rows.py",
     "helper/projection_values.py",
     "helper/citation_pricing.py",
+    "helper/pricing_amounts.py",
+    "helper/pricing_validation.py",
 ]
 EFFECTS = {
     "fileRead": {"open", "read_bytes", "read_text", "read_plain_bytes", "plain_json_files", "iterdir", "glob", "stat", "exists", "is_dir"},
