@@ -16,7 +16,10 @@ const assert = require("node:assert/strict"),
   source = source.slice(0, ret.start) + reference + "\n" + source.slice(ret.start).replace("baseLookupPlan,", "baseLookupPlan,referenceLookupPlan,");
   source += '\nexport {WriterState} from "./state.js";export {INSPECTORS} from "./data/inspectors.js";';
   const built = await esbuild.build({
-    stdin: { contents: withHistoricalBindings(source), resolveDir: dir },
+    stdin: {
+      contents: withHistoricalBindings(source, ["WriterState", "inspAt", "isReferredCase", "insp", "REFERRED_ONLY", "parseTime", "recordDay"]),
+      resolveDir: dir,
+    },
     bundle: true,
     write: false,
     format: "cjs",
