@@ -487,6 +487,8 @@
     "helper/correction_history.py",
     "helper/desktop_launch.py",
     "helper/draft_backups.py",
+    "helper/handler_posts.py",
+    "helper/handler_reads.py",
     "helper/helper_logging.py",
     "helper/helper_session.py",
     "helper/history_validation.py",

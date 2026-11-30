@@ -35,8 +35,7 @@ from pathlib import Path
 from json_numbers import finite_json
 
 sys.path.insert(0, str(Path(__file__).parent / "vendor/site"))
-import address_parser
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit
 import hashlib
 import base64, re, uuid  # noqa: F401 - tests and retained references use this name on server
 import secrets
@@ -50,25 +49,27 @@ from reporting_reads import ordered_reads, SummaryInputs  # noqa: F401 - tests a
 import sys
 import artifact_store
 import render_security
-import operations_helper
+import operations_helper  # noqa: F401 - tests and retained references use this name on server
 import workflow_helper
 from helper_logging import logged, record
 from datetime import datetime, timezone  # noqa: F401 - tests and retained references use this name on server
-from case_lookup import lookup as lookup_case, CaseLookupError
-import inspector_cases
+from case_lookup import lookup as lookup_case, CaseLookupError  # noqa: F401 - the route mixins read this through server
+import inspector_cases  # noqa: F401 - tests and retained references use this name on server
 from case_store import (
-    read_case,
+    read_case,  # noqa: F401 - tests and retained references use this name on server
     save_case,
     save_summary,
     file_lock,  # noqa: F401 - tests and retained references use this name on server
     atomic_write,  # noqa: F401 - tests and retained references use this name on server
     publish_new,  # noqa: F401 - tests and retained references use this name on server
-    case_number_key,
-    case_file_key,
-    citation_history,
-    history_refusal,
+    case_number_key,  # noqa: F401 - tests and retained references use this name on server
+    case_file_key,  # noqa: F401 - tests and retained references use this name on server
+    citation_history,  # noqa: F401 - the route mixins read this through server
+    history_refusal,  # noqa: F401 - the route mixins read this through server
     held_lock_kinds,
 )
+from handler_posts import PostRoutes
+from handler_reads import ReadRoutes
 from reporting_index import (  # noqa: F401 - callers and tests use these names here
     case_dir,
     gis_dir,
@@ -177,7 +178,7 @@ def resource(name):
 
 
 OUTDIR_NAME = "Documents To Be Mailed And Recorded"
-from runtime_identity import VERSION as HELPER_VERSION, HELPER_BUILD
+from runtime_identity import VERSION as HELPER_VERSION, HELPER_BUILD  # noqa: F401 - the route mixins read this through server
 
 # Writes to the shared folder that an out-of-date or unverified copy must not make.
 RELEASE_GATED = {
@@ -409,7 +410,7 @@ SHARED_ROUTES = {
 }
 
 
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(PostRoutes, ReadRoutes, http.server.SimpleHTTPRequestHandler):
     timeout = 60  # a half-sent request must not hold a thread forever
 
     def __init__(self, *a, **kw):
@@ -548,25 +549,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _administration_post(self, route):
-        import admin_rules
-
-        try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 65536:
-                raise ValueError("Invalid request size")
-            data = request_json(self.rfile.read(size))
-            if not isinstance(data, dict):
-                raise ValueError("Expected JSON object")
-            result = (
-                admin_rules.authorize_override(case_dir(), data)
-                if route.endswith("deposit-override")
-                else admin_rules.update_letter(case_dir(), data)
-            )
-            return self._json(200, result)
-        except (OSError, ValueError, TypeError, KeyError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-
     def do_POST(self):
         if self._guard_read():
             return self._json(403, {"ok": False, "error": "Forbidden"})
@@ -623,267 +605,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         finally:
             answered.set()
 
-    def _get_lock_status(self, route):
-        try:
-            return self._json(200, operations_helper.lock_status(case_dir(), parse_qs(urlsplit(self.path).query).get("number", [""])[0]))
-        except (ValueError, TypeError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-        except OSError:
-            return self._json(503, {"ok": False, "error": "Shared case folder unavailable"})
-
-    def _get_workflow_reads(self, route):
-        try:
-            if route == "/outbox/list":
-                result = workflow_helper.outbox_files(sys.modules[__name__])
-            else:
-                result = workflow_helper.shared_views(case_dir())
-            return self._json(200, result)
-        except (ValueError, TypeError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-        except OSError:
-            return self._json(503, {"ok": False, "error": "Shared folder unavailable"})
-
-    def _get_snow_letter(self, route):
-        import snow_rules
-
-        refused = self._guard_read()
-        if refused:
-            return self._json(403, {"ok": False, "error": refused})
-        try:
-            return self._json(200, {"ok": True, "letter": snow_rules.validate_letter(snow_rules.read_letter(case_dir()))})
-        except (OSError, ValueError, TypeError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-
-    def _get_citation_history(self, route):
-        try:
-            return self._json(200, citation_history(case_dir()))
-        except (ValueError, TypeError, AttributeError, KeyError, RecursionError) as error:
-            # The refusal names the shared case file an administrator must review.
-            return self._json(400, {"ok": False, "error": history_refusal(error)})
-        except OSError:
-            return self._json(503, {"ok": False, "error": "Shared citation history unavailable"})
-
-    def _get_case_list(self, route):
-        try:
-            cd = case_dir()
-            if not cd.is_dir():
-                raise OSError("The shared case folder is unavailable")
-            files = [
-                {"name": p.name, "size": p.stat().st_size, "mod": p.stat().st_mtime * 1000}
-                for p in plain_json_files(cd)
-                if not p.name.startswith("_")
-            ]
-            return self._json(200, {"ok": True, "files": sorted(files, key=lambda p: p["mod"], reverse=True)})
-        except Exception as error:
-            return self._json(503, {"ok": False, "error": public_message(error)})
-
-    def _get_case_open(self, route):
-        try:
-            if not case_dir().is_dir():
-                # An unreachable share is not a missing case: say so, so the case is not taken to be deleted.
-                return self._json(503, {"ok": False, "error": "The shared case folder is unavailable"})
-            return self._json(200, read_case(case_dir(), parse_qs(urlsplit(self.path).query).get("name", [""])[0]))
-        except FileNotFoundError:
-            return self._json(404, {"ok": False, "missing": True, "error": "Case file not found"})
-        except Exception as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-
-    def _get_case_resolve(self, route):
-        try:
-            number = parse_qs(urlsplit(self.path).query).get("number", [""])[0]
-            number_key = case_number_key(number)
-            folder = case_dir()
-            if not folder.is_dir():
-                return self._json(503, {"ok": False, "error": "The shared case folder is unavailable"})
-            names = [p.name for p in plain_json_files(folder) if case_file_key(p) == number_key]
-            if not names:
-                raise FileNotFoundError("Case file not found")
-            if len(names) != 1:
-                raise ValueError("Conflicting case files for this number")
-            found = read_case(case_dir(), names[0])
-            if case_number_key(found["file"]["case"]["number"]) != number_key:
-                raise ValueError("Case number differs from its filename")
-            return self._json(200, found)
-        except FileNotFoundError as error:
-            return self._json(404, {"ok": False, "missing": True, "error": public_message(error)})
-        except OSError:
-            return self._json(503, {"ok": False, "error": "The shared case folder is unavailable"})
-        except Exception as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-
-    def _get_reporting(self, route):
-        try:
-            if self.path.startswith("/reporting/index"):
-                return self._json(200, read_index())
-            if self.path.startswith("/reporting/parcels"):
-                with CACHE_LOCK:
-                    c = read_cache()
-                return self._json(
-                    200,
-                    {"ok": True, "parcels": {p: v for p, v in c["parcels"].items() if p not in c["missing"]}, "missing": sorted(c["missing"])},
-                )
-            if self.path.startswith("/reporting/areas"):
-                return self._json(200, read_areas())
-        except Exception as e:
-            return self._json(500, {"ok": False, "error": public_message(e)})
-        return self._json(404, {"ok": False, "error": "unknown endpoint"})
-
-    def _get_status(self, route):
-        if not self._has_token():
-            return self._json(200, {"ok": True, "version": HELPER_VERSION, "ready": True})
-        status = {
-            "ok": True,
-            "version": HELPER_VERSION,
-            "caseStore": True,
-            "caseDir": "",
-            "caseReachable": False,
-            "out": "",
-            "outReachable": False,
-            "outLocal": False,
-            "outbox": 0,
-            "chrome": bool(find_chrome()),
-            "outlook": bool(find_outlook()),
-            # The City case report lookup runs only on Windows; the program then opens on Import inspection.
-            "caseLookup": os.name == "nt",
-        }
-        try:
-            folder = case_dir()
-            status.update(caseDir=str(folder), caseReachable=folder.is_dir())
-        except OSError, ValueError:
-            pass
-        try:
-            dest = out_dir()
-            status.update(
-                out=str(dest), outReachable=dest.is_dir(), outLocal=dest == HERE / OUTDIR_NAME and share_root() != HERE, outbox=outbox_count()
-            )
-        except OSError, ValueError:
-            pass
-        status.update(operations_helper.health(sys.modules[__name__]))
-        return self._json(200, status)
-
-    def _get_backup_list(self, route):
-        try:
-            return self._json(200, backup_list())
-        except Exception as error:
-            return self._json(503, {"ok": False, "error": public_message(error)})
-
-    def _get_catalog_reviews(self, route):
-        try:
-            return self._json(200, {"ok": True, "events": catalog_events()})
-        except Exception as error:
-            return self._json(503, {"ok": False, "error": public_message(error)})
-
-    def _post_session_bootstrap(self, route):
-        try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 16 or request_json(self.rfile.read(size)) != {}:
-                raise ValueError("Invalid bootstrap request")
-        except ValueError, TypeError:
-            return self._json(400, {"ok": False, "error": "Invalid bootstrap request"})
-        return self._json(200, {"ok": True, "token": SESSION_TOKEN, "bootstrap": SESSION_BOOTSTRAP})
-
-    def _post_lock_or_probe(self, route):
-        try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 4096:
-                raise ValueError("Invalid request size")
-            data = request_json(self.rfile.read(size))
-            if not isinstance(data, dict):
-                raise ValueError("Expected JSON object")
-            if route == "/locks/release":
-                result = operations_helper.release_lock(case_dir(), data)
-            else:
-                if data:
-                    raise ValueError("No setup parameters expected")
-                result = {
-                    "ok": True,
-                    "version": HELPER_VERSION,
-                    "chrome": bool(find_chrome()),
-                    "outlook": bool(find_outlook()),
-                    **operations_helper.health(sys.modules[__name__], True),
-                }
-            return self._json(200, result)
-        except (ValueError, TypeError, KeyError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-        except OSError, RuntimeError:
-            return self._json(503, {"ok": False, "error": "Shared case folder unavailable; no lock released"})
-
-    def _post_workflow(self, route):
-        try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 32768:
-                raise ValueError("Invalid request size")
-            data = request_json(self.rfile.read(size))
-            if route == "/outbox/read":
-                _, raw = workflow_helper.outbox_read(sys.modules[__name__], data)
-                self.send_response(200)
-                self.send_header("Content-Type", "application/pdf")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                return self.wfile.write(raw)
-            if route == "/outbox/batch-sync":
-                result = workflow_helper.sync_selected(sys.modules[__name__], data)
-            elif route == "/reporting/views":
-                result = workflow_helper.save_view(case_dir(), data)
-            else:
-                result = workflow_helper.reminder_draft(sys.modules[__name__], data)
-            return self._json(200, result)
-        except (ValueError, TypeError, KeyError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-        except OSError, RuntimeError:
-            return self._json(503, {"ok": False, "error": "Operation unavailable; local work kept"})
-
-    def _post_address_parse(self, route):
-        try:
-            n = int(self.headers.get("Content-Length", "0"))
-            if not 0 < n <= 12000:
-                raise ValueError("Invalid address request size")
-            data = request_json(self.rfile.read(n).decode("utf-8"))
-            if not isinstance(data, dict) or set(data) != {"raw"}:
-                raise ValueError("Expected only a raw mailing address")
-            return self._json(200, {"ok": True, **address_parser.parse_address(data["raw"])})
-        except ValueError, TypeError:
-            return self._json(400, {"ok": False, "error": "Invalid local address parse request"})
-
-    def _post_case_lookup(self, route):
-        try:
-            n = int(self.headers.get("Content-Length", "0"))
-            if not 0 < n <= 2048:
-                return self._json(413, {"ok": False, "error": "Invalid lookup request size"})
-            data = request_json(self.rfile.read(n).decode("utf-8"))
-            if not isinstance(data, dict) or set(data) != {"caseNumber"}:
-                raise ValueError("Expected only a caseNumber")
-            return self._json(200, lookup_case(share_root(), data["caseNumber"]))
-        except CaseLookupError as error:
-            return self._json(error.status, {"ok": False, "error": public_message(error)})
-        except ValueError, TypeError:
-            return self._json(400, {"ok": False, "error": "Invalid case lookup request"})
-        except Exception:
-            return self._json(503, {"ok": False, "error": "Case lookup is unavailable. Check the installation and retry; your work is kept."})
-
-    def _post_inspector_cases(self, route):
-        """The inspector list (empty body) or one inspector's open cases ({"inspector": name as listed}); read-only."""
-        try:
-            n = int(self.headers.get("Content-Length", "0"))
-            if not 0 < n <= 2048:
-                return self._json(413, {"ok": False, "error": "Invalid request size"})
-            data = request_json(self.rfile.read(n).decode("utf-8"))
-            if route in ("/inspector-cases/list", "/inspector-cases/names"):
-                if data not in ({}, {"refresh": True}):
-                    raise ValueError("Expected an empty request or refresh")
-                if route == "/inspector-cases/names":
-                    return self._json(200, inspector_cases.inspector_names(share_root(), refresh=bool(data)))
-                return self._json(200, inspector_cases.inspectors(share_root(), refresh=bool(data)))
-            if not isinstance(data, dict) or set(data) != {"inspector"}:
-                raise ValueError("Expected only an inspector")
-            return self._json(200, inspector_cases.open_cases(share_root(), data["inspector"], case_dir()))
-        except CaseLookupError as error:
-            return self._json(error.status, {"ok": False, "error": public_message(error)})
-        except ValueError, TypeError:
-            return self._json(400, {"ok": False, "error": "Invalid open-case request"})
-        except Exception:
-            return self._json(503, {"ok": False, "error": "The open-case list is unavailable. Check the installation and retry; your work is kept."})
-
     def _post_shared_records(self, route):
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -898,51 +619,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except Exception as error:
             return self._json(503, {"ok": False, "error": public_message(error)})
 
-    def _post_artifact_read(self, route):
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if not 0 < n <= 4096:
-                raise ValueError("Invalid artifact request size")
-            data = request_json(self.rfile.read(n).decode("utf-8"))
-            if not isinstance(data, dict) or set(data) != {"filename", "sha256", "docId"}:
-                raise ValueError("Invalid artifact request")
-            path, raw = verified_artifact(data["filename"], data["sha256"], data["docId"])
-            if len(raw) > MAX_BODY:
-                raise ValueError("Archived PDF exceeds the response limit")
-            return self._json(
-                200,
-                {"ok": True, "pdf": base64.b64encode(raw).decode("ascii"), "sha256": data["sha256"], "local": path.parent == HERE / OUTDIR_NAME},
-            )
-        except (ValueError, TypeError, KeyError) as error:
-            return self._json(400, {"ok": False, "error": public_message(error)})
-        except FileNotFoundError as error:
-            return self._json(404, {"ok": False, "error": public_message(error)})
-        except Exception as error:
-            return self._json(503, {"ok": False, "error": public_message(error)})
-
     def _post_save_pdf(self, route):
         return self._pdf(email=False)
 
     def _post_email(self, route):
         return self._pdf(email=True)
-
-    def _post_parcels(self, route):
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if n <= 0 or n > 1024 * 1024:
-                return self._json(413, {"ok": False, "error": "that request is not a parcel list"})
-            try:
-                data = request_json(self.rfile.read(n).decode("utf-8"))
-            except ValueError:
-                data = None
-            if not isinstance(data, dict):
-                return self._json(400, {"ok": False, "error": "Send a JSON object with a list of parcels."})
-            ids = data.get("ids") or []
-            if not isinstance(ids, list) or len(ids) > 5000:
-                return self._json(400, {"ok": False, "error": "ids must be a list of parcels"})
-            return self._json(200, lookup_parcels(ids, bool(data.get("refresh"))))
-        except Exception as e:
-            return self._json(500, {"ok": False, "error": public_message(e)})
 
     def _guard(self):
         """Only this machine's own page may drive the helper.
