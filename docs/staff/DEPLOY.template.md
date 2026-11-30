@@ -94,7 +94,7 @@ Complete the carried-forward **{{RELEASE_NUMBER}}-ACCEPTANCE-RECORD.md** before 
 - [ ] Clean offline install on each Python version in use.
 - [ ] Two inspectors saving the same case at once over the share.
 - [ ] Integrity anchor receipts written, and protected from change or deletion.
-- [ ] PDF filing and printing of all four citation copies.
+- [ ] PDF filing and printing of the Court, Agency and Defendant copies for new citations, plus retained four-copy reprints and corrections.
 - [ ] Outlook draft handoff.
 - [ ] Case lookup returns a case from the live report (no `SSRS_` error), the inspector list loads, and a Snow Removal case opens as a snow citation.
 - [ ] Backup and restore.
