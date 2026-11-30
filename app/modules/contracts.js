@@ -8,6 +8,16 @@
  * @typedef {{case:{number:string,[key:string]:unknown},events:{id:string}[],schema?:number,[key:string]:unknown}} SavedCaseFile */
 /** @typedef {{file:SavedCaseFile,name:string,revision:string,integrity?:unknown}} CaseStoreAcknowledgment */
 /** @typedef {{ok:true,file:CaseFile,name:string,revision:string,integrity?:unknown}|{ok:false,error:string,missing?:boolean}} CaseStoreResult */
+/** Document record facts read by the checked rule modules. Records stay open: the helper and integrity verifier, not
+ * these declarations, validate issued content.
+ * @typedef {{id?:string,due?:string,done?:boolean,doneOn?:string,withdrawn?:boolean,cite?:boolean,dueExempt?:string,[key:string]:unknown}} DocumentItem */
+/** @typedef {{type?:string,[key:string]:unknown}} ImportedInspection */
+/** @typedef {{cite?:boolean,[key:string]:unknown}} ImportRule */
+/** @typedef {{noticeId?:string,citationId?:string,[key:string]:unknown}} IssuanceGroup */
+/** @typedef {{id?:string,type?:string,draft?:boolean,void?:boolean,superseded?:boolean,filedAt?:string,fromReinspId?:string|null,
+ * fromDocId?:string|null,correction?:unknown,pendingAmendment?:unknown,initialPreview?:unknown,importInspection?:ImportedInspection|null,
+ * importRule?:ImportRule|null,issuanceGroup?:IssuanceGroup|null,items?:DocumentItem[],[key:string]:unknown}} DocumentRecord */
+/** @typedef {{carried?:boolean,oc?:string,on?:string,due?:string,cite?:boolean,note?:string,[key:string]:unknown}} VisitResult */
 /** @param {string} id @param {string} at @param {string} by @param {string} type @param {Record<string,unknown>} payload @returns {CaseEvent} */
 export function makeEvent(id, at, by, type, payload) {
   return { id, at, by, type, payload };
