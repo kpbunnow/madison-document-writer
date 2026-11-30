@@ -39,6 +39,8 @@ HOTSPOTS = [
     "helper/parcel_history.py",
     "helper/index_validation.py",
     "helper/case_projection.py",
+    "helper/projection_replay.py",
+    "helper/projection_rows.py",
     "helper/projection_values.py",
     "helper/citation_pricing.py",
     "helper/pricing_amounts.py",

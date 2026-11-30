@@ -508,6 +508,8 @@
     "helper/prepare_deployment.py",
     "helper/pricing_amounts.py",
     "helper/pricing_validation.py",
+    "helper/projection_replay.py",
+    "helper/projection_rows.py",
     "helper/projection_values.py",
     "helper/public_errors.py",
     "helper/publication_validation.py",
