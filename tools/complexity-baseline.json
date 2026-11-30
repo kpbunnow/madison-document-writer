@@ -6,7 +6,7 @@
     "python": 2
   },
   "violations": {
-    "helper/case_store.py:file_lock:C901": 13,
-    "helper/launch.py:main:C901": 17
+    "helper/launch.py:main:C901": 17,
+    "helper/store_files.py:file_lock:C901": 13
   }
 }
