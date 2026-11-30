@@ -480,6 +480,7 @@
     "helper/desktop_launch.py",
     "helper/helper_logging.py",
     "helper/helper_session.py",
+    "helper/history_validation.py",
     "helper/index_validation.py",
     "helper/inspector_cases.py",
     "helper/install_release.py",
