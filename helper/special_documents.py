@@ -9,7 +9,6 @@ current_document, continuing_items and active_restrictions there, so the delegat
 call inside a release check) read them from case_store when each check runs.
 """
 
-
 from citation_disposition import validate_carried_citation_only
 from special_fields import (  # noqa: F401 - callers and tests use these names here
     _validate_reviewed_scope,
