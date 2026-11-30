@@ -15,19 +15,19 @@ An area module exports one factory, `createXArea(core)`, that constructs the are
 
 ## Areas
 
-Cross-area dependencies count the distinct services one area takes from another (lazy resolvers, getters and forwarders alike); a moved area receives each of them once.
+Cross-area dependencies count the distinct services one area takes from another (lazy resolvers, getters and forwarders alike); a moved area receives each of them once. A moved area imports `app_base.js` directly, so its base helpers no longer appear as coupling.
 
 | Area | Module | Owners | Examples | Outgoing cross-area dependencies | Incoming |
 | --- | --- | --- | --- | --- | --- |
 | Feature owners | `app_core.js` | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 50 | 49 |
-| Screens and shell | `app_core.js` | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 49 | 32 |
+| Screens and shell | `screens_area.js` | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 45 | 32 |
 | Case work | `app_core.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 57 | 137 |
 | Records, publication and correction | `records_area.js` | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 26 | 17 |
-| Storage and recovery | `app_core.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 22 | 45 |
+| Storage and recovery | `storage_area.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 19 | 45 |
 | Documents and history | `app_core.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 58 | 71 |
 | Event owners | `app_core.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 145 | 2 |
 | Core wiring and startup | `app_core.js` | 2 | `A11Y`, `writerStartup` | 12 | 44 |
-| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 22 |
+| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 15 |
 
 The Core wiring and startup section also holds the listener registrations, test seams and startup that run after every owner exists.
 

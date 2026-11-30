@@ -54,12 +54,10 @@
     "Screens and shell -> Event owners": 2,
     "Screens and shell -> Feature owners": 11,
     "Screens and shell -> Storage and recovery": 3,
-    "Screens and shell -> base": 4,
     "Storage and recovery -> Case work": 10,
     "Storage and recovery -> Core wiring and startup": 3,
     "Storage and recovery -> Documents and history": 3,
     "Storage and recovery -> Feature owners": 1,
-    "Storage and recovery -> Screens and shell": 2,
-    "Storage and recovery -> base": 3
+    "Storage and recovery -> Screens and shell": 2
   }
 }

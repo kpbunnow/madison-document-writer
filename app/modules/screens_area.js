@@ -1,0 +1,217 @@
+/* Service area: Screens and shell (moved from app_core.js, in its original order).
+   Every cross-area dependency is declared once by app_core.js in `core`, grouped by the owning area; see SERVICE-AREAS.md. */
+import { createHelperRequests } from "./helper_requests.js";
+import { deferredServices } from "./deferred_services.js";
+import { createCaseSummaryAdapter } from "./case_summary_adapter.js";
+import { createWorkspaceShell } from "./workspace_shell.js";
+import { createBrowserPrinting } from "./browser_printing.js";
+import { createStorageStatus } from "./storage_status.js";
+import { FS_OK, IDB_OK, CASEDIR_EXPECT, storageMode } from "./app_base.js";
+import { createStorageProbe } from "./storage_probe.js";
+import { createCaseStatus } from "./case_status.js";
+import { createCitationHistory } from "./citation_history.js";
+import { createWorkspaceScreen } from "./workspace_screen.js";
+import { createLanguageShortcuts } from "./language_shortcuts.js";
+import { createWorkspaceJump } from "./workspace_jump.js";
+import { createReinspectionBatch } from "./reinspection_batch.js";
+import { createLanguageViews } from "./language_views.js";
+import { createScreenOverlays } from "./screen_overlays.js";
+import { createAppScreens } from "./app_screens.js";
+
+export function createScreensArea(core) {
+  const { refreshOverlay, reviewModalHTML, editorEnhance, enhanceDialog, paintEditorPreview, screenWrite } = core.features;
+  const {
+    app_savedworkContext,
+    toast,
+    app_workspacequeueContext,
+    recoveryStatusHTML,
+    toastUndo,
+    app_languagediscoveryContext,
+    checks,
+    correctionDiffHTML,
+    recordActionModal,
+    recoveryModal,
+    restoreWorkControls,
+  } = core.documents;
+  const {
+    grantCaseFolder,
+    remindersPanel,
+    workspaceTasks,
+    recordReinspectionOutcome,
+    caseUnsaved,
+    checkRowHTML,
+    importWindowHTML,
+    recipientPreview,
+    sharedChangeModal,
+    ensureWalkContext,
+    highlightOpenChecks,
+    scheduleDraftSave,
+    screenReinspect,
+    updateSaveStatus,
+    walkIdentity,
+  } = core.caseWork;
+  const { writeToFolder, unissuedVisitFor, saveDrafts } = core.storage;
+  const { openCasesCard, importScreen } = core.events;
+  const { isLocked } = core.wiring;
+  const features = core.features;
+  const wiring = core.wiring;
+
+  const helperRequests = createHelperRequests(deferredServices({ recordIntegrity: () => features.recordIntegrity }, ["recordIntegrity"]));
+  const { helperJSON } = helperRequests;
+  const caseSummaryAdapter = createCaseSummaryAdapter(deferredServices({ recordIntegrity: () => features.recordIntegrity }, ["recordIntegrity"]));
+  const { summarize } = caseSummaryAdapter;
+
+  const workspaceShell = createWorkspaceShell(
+    deferredServices(
+      { navigation: () => features.navigation, recordIntegrity: () => features.recordIntegrity, app_savedworkContext: () => app_savedworkContext },
+      ["navigation", "recordIntegrity"],
+    ),
+  );
+  const { shell } = workspaceShell;
+  const browserPrinting = createBrowserPrinting(
+    deferredServices(
+      { document: () => document, window: () => window, URL: () => URL, Blob: () => Blob, setTimeout: () => setTimeout, toast: () => toast },
+      ["document", "window", "URL", "Blob"],
+    ),
+  );
+  const { printableHTML, printNotice } = browserPrinting;
+  const storageStatus = createStorageStatus({
+    get window() {
+      return typeof window !== "undefined" ? window : undefined;
+    },
+    get FS_OK() {
+      return FS_OK;
+    },
+    get IDB_OK() {
+      return IDB_OK;
+    },
+    get CASEDIR_EXPECT() {
+      return CASEDIR_EXPECT;
+    },
+    storageMode: (...args) => storageMode(...args),
+  });
+  const { storageReport, reindexReport } = storageStatus;
+  const storageProbe = createStorageProbe(
+    deferredServices({
+      toast: () => toast,
+      grantCaseFolder: () => grantCaseFolder,
+      helperJSON: () => helperJSON,
+      writeToFolder: () => writeToFolder,
+      render: () => render,
+    }),
+  );
+  const { testWrite } = storageProbe;
+
+  const caseStatus = createCaseStatus(
+    deferredServices({ snow: () => features.snow, today: () => today, unissuedVisitFor: () => unissuedVisitFor }, ["snow", "today"]),
+  );
+  const { caseState } = caseStatus;
+  const citationHistory = createCitationHistory(deferredServices({ today: () => today }, ["today"]));
+  const { priorCitations } = citationHistory;
+  const workspaceScreen = createWorkspaceScreen(
+    deferredServices(
+      {
+        app_workspacequeueContext: () => app_workspacequeueContext,
+        caseState: () => caseState,
+        document: () => document,
+        openCasesCard: () => openCasesCard,
+        recoveryStatusHTML: () => recoveryStatusHTML,
+        remindersPanel: () => remindersPanel,
+        shell: () => shell,
+        workspaceTasks: () => workspaceTasks,
+      },
+      ["document"],
+    ),
+  );
+  const { revealIssuedCase, focusIssuedCase, screenCases } = workspaceScreen;
+  createLanguageShortcuts(deferredServices({ refreshOverlay: () => refreshOverlay }));
+  createWorkspaceJump();
+  createReinspectionBatch(
+    deferredServices({
+      recordReinspectionOutcome: () => recordReinspectionOutcome,
+      toastUndo: () => toastUndo,
+      saveDrafts: () => saveDrafts,
+      render: () => render,
+    }),
+  );
+  const languageViews = createLanguageViews(deferredServices({ app_languagediscoveryContext: () => app_languagediscoveryContext }));
+  const { screenLibrary, pickerHTML } = languageViews;
+  const screenOverlays = createScreenOverlays(
+    deferredServices(
+      {
+        CASEDIR_EXPECT: () => CASEDIR_EXPECT,
+        blockers: () => wiring.blockers,
+        caseUnsaved: () => caseUnsaved,
+        checkRowHTML: () => checkRowHTML,
+        checks: () => checks,
+        correctionDiffHTML: () => correctionDiffHTML,
+        importWindowHTML: () => importWindowHTML,
+        initialCitations: () => features.initialCitations,
+        pickerHTML: () => pickerHTML,
+        recipientPreview: () => recipientPreview,
+        recordActionModal: () => recordActionModal,
+        recoveryModal: () => recoveryModal,
+        reindexReport: () => reindexReport,
+        reviewModalHTML: () => reviewModalHTML,
+        sharedChangeModal: () => sharedChangeModal,
+        storageReport: () => storageReport,
+        today: () => today,
+      },
+      ["CASEDIR_EXPECT", "blockers", "initialCitations", "today"],
+    ),
+  );
+  const { overlayHTML } = screenOverlays;
+  const appScreens = createAppScreens(
+    deferredServices(
+      {
+        A11Y: () => wiring.A11Y,
+        IDB_OK: () => IDB_OK,
+        app_languagediscoveryContext: () => app_languagediscoveryContext,
+        document: () => document,
+        editorEnhance: () => editorEnhance,
+        enhanceDialog: () => enhanceDialog,
+        ensureWalkContext: () => ensureWalkContext,
+        highlightOpenChecks: () => highlightOpenChecks,
+        isLocked: () => isLocked,
+        location: () => location,
+        navigation: () => features.navigation,
+        newDocuments: () => features.newDocuments,
+        overlayHTML: () => overlayHTML,
+        paintEditorPreview: () => paintEditorPreview,
+        restoreWorkControls: () => restoreWorkControls,
+        scheduleDraftSave: () => scheduleDraftSave,
+        screenCases: () => screenCases,
+        screenImport: () => importScreen,
+        screenLibrary: () => screenLibrary,
+        screenReinspect: () => screenReinspect,
+        screenWrite: () => screenWrite,
+        updateSaveStatus: () => updateSaveStatus,
+        walkIdentity: () => walkIdentity,
+        window: () => window,
+      },
+      ["A11Y", "IDB_OK", "document", "location", "navigation", "newDocuments", "window"],
+    ),
+  );
+  const { render, renderKeep } = appScreens;
+
+  return {
+    helperJSON,
+    summarize,
+    shell,
+    printableHTML,
+    printNotice,
+    storageReport,
+    reindexReport,
+    testWrite,
+    caseState,
+    priorCitations,
+    revealIssuedCase,
+    focusIssuedCase,
+    screenCases,
+    screenLibrary,
+    pickerHTML,
+    overlayHTML,
+    render,
+    renderKeep,
+  };
+}
