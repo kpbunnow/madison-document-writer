@@ -133,6 +133,8 @@ export function createRecordsArea(core) {
   const { startCorrection, issueCorrection } = correctionWorkflow;
 
   return {
+    makePublication,
+    makeCorrectionAttempt,
     commitAmendment,
     lifecycleChecks,
     publishDocument,

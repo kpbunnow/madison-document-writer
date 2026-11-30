@@ -928,6 +928,8 @@ const recordsArea = createRecordsArea({
   ),
 });
 export let {
+  makePublication,
+  makeCorrectionAttempt,
   commitAmendment,
   lifecycleChecks,
   publishDocument,
