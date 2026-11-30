@@ -37,7 +37,11 @@ def validate_view(view):
         or view["dateMode"] not in {"fixed", "month", "year", "all", "today"}
     ):
         raise ValueError("Invalid view settings")
-    filters = view["filters"]
+    _validate_view_filters(view["filters"])
+    return view
+
+
+def _validate_view_filters(filters):
     if not isinstance(filters, dict) or set(filters) - FILTERS:
         raise ValueError("Invalid filters")
     for key, value in filters.items():
@@ -46,7 +50,6 @@ def validate_view(view):
                 raise ValueError("Invalid areas")
         elif not isinstance(value, str) or len(value) > 300:
             raise ValueError("Invalid filter value")
-    return view
 
 
 def views_folder(folder):

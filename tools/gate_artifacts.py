@@ -152,6 +152,39 @@ def is_carried_pair(jobs, attempt_started):
     return all(carried)
 
 
+def _producer_artifact(artifacts, stage, run, producer, head, info):
+    name = "stage-" + stage + "-" + str(run) + "-" + str(producer)
+    found = [a for a in artifacts if a["name"] == name]
+    if len(found) != 1:
+        raise ValueError("Missing or ambiguous producer artifact; rerun all jobs")
+    artifact = found[0]
+    source = artifact["workflow_run"]
+    if (
+        artifact["expired"] is not False
+        or type(artifact["id"]) is not int
+        or artifact["id"] <= 0
+        or not 0 < artifact["size_in_bytes"] <= MAX_ARCHIVE
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact.get("digest", ""))
+        or source["id"] != int(run)
+        or source["head_sha"] != head
+        or source["repository_id"] != info["repository"]["id"]
+        or source["head_repository_id"] != info["head_repository"]["id"]
+    ):
+        raise ValueError("Expired or mismatched producer artifact metadata")
+    return {key: artifact[key] for key in ("id", "name", "digest", "size_in_bytes")}
+
+
+def _producer_jobs(api, run, producer, head):
+    jobs = pages(api, "/actions/runs/" + str(run) + "/attempts/" + str(producer) + "/jobs", "jobs")
+    selected = [j for j in jobs if j["name"] in {"regression checks", "browser checks"}]
+    if not selected:
+        return None  # Some API responses omit carried producer jobs entirely.
+    if len(selected) != 2 or {j["name"] for j in selected} != {"regression checks", "browser checks"}:
+        raise ValueError("Both complete producers must come from one attempt; rerun all jobs")
+    require_jobs(selected, run, producer, head)
+    return selected
+
+
 def select(api, repository, run, attempt, head):
     if not re.fullmatch(r"[1-9][0-9]*", str(run)) or not re.fullmatch(r"[1-9][0-9]*", str(attempt)) or not re.fullmatch(r"[0-9a-f]{40}", head):
         raise ValueError("Identified GitHub run, attempt and source head required")
@@ -162,39 +195,15 @@ def select(api, repository, run, attempt, head):
     for producer in range(int(attempt), max(0, int(attempt) - 20), -1):
         prior = info if producer == int(attempt) else api.get("/actions/runs/" + str(run) + "/attempts/" + str(producer))
         started = require_run(prior, repository, run, producer, head)
-        jobs = pages(api, "/actions/runs/" + str(run) + "/attempts/" + str(producer) + "/jobs", "jobs")
-        selected = [j for j in jobs if j["name"] in {"regression checks", "browser checks"}]
-        if not selected:
-            continue  # Some API responses omit carried producer jobs entirely.
-        if len(selected) != 2 or {j["name"] for j in selected} != {"regression checks", "browser checks"}:
-            raise ValueError("Both complete producers must come from one attempt; rerun all jobs")
-        require_jobs(selected, run, producer, head)
+        selected = _producer_jobs(api, run, producer, head)
+        if selected is None:
+            continue
         if is_carried_pair(selected, started):
             carried.append((producer, selected))
             continue
         if any(execution(jobs) != execution(selected) for _, jobs in carried):
             raise ValueError("Carried producers differ from their original execution; rerun all jobs")
-        pair = {}
-        for stage in ("regression", "browser"):
-            name = "stage-" + stage + "-" + str(run) + "-" + str(producer)
-            found = [a for a in artifacts if a["name"] == name]
-            if len(found) != 1:
-                raise ValueError("Missing or ambiguous producer artifact; rerun all jobs")
-            artifact = found[0]
-            source = artifact["workflow_run"]
-            if (
-                artifact["expired"] is not False
-                or type(artifact["id"]) is not int
-                or artifact["id"] <= 0
-                or not 0 < artifact["size_in_bytes"] <= MAX_ARCHIVE
-                or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact.get("digest", ""))
-                or source["id"] != int(run)
-                or source["head_sha"] != head
-                or source["repository_id"] != info["repository"]["id"]
-                or source["head_repository_id"] != info["head_repository"]["id"]
-            ):
-                raise ValueError("Expired or mismatched producer artifact metadata")
-            pair[stage] = {key: artifact[key] for key in ("id", "name", "digest", "size_in_bytes")}
+        pair = {stage: _producer_artifact(artifacts, stage, run, producer, head, info) for stage in ("regression", "browser")}
         return {
             "identity": {"run": str(run), "attempt": str(producer)},
             "assemblyIdentity": {"run": str(run), "attempt": str(attempt)},

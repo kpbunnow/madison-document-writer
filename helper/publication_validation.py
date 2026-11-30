@@ -14,17 +14,15 @@ def _number_keys(numbers, fold):
     return [str(n).upper() if fold and n else n for n in numbers]
 
 
-def _validate_publication_identity(
-    *, event, record, check_date_window, calendar_date, mailing_max_day, mailing_message, special_types, supplemental_types
-):
-    payload, snap = (event["payload"], event["payload"]["snapshot"])
-    kind = snap.get("type")
+def _require_issued_kind(event, kind, special_types):
     if (
         kind not in ("notice", "extension", "reinspectionNotice", "citation", "referral", "referralUpdate", "compliance", *special_types)
         or event["type"] != kind + ".issued"
     ):
         raise ValueError("The issued event and document type disagree")
-    items = snap["items"]
+
+
+def _require_unique_items(items, kind, supplemental_types):
     if (
         not items
         and kind not in supplemental_types
@@ -32,6 +30,9 @@ def _validate_publication_identity(
         or len({str(i.get("no", "")) for i in items}) != len(items)
     ):
         raise ValueError("Every document needs unique item identities and numbers")
+
+
+def _require_signed_identity(payload, snap, event, calendar_date):
     if (
         payload.get("docId") != snap["id"]
         or not event.get("by")
@@ -39,10 +40,9 @@ def _validate_publication_identity(
         or (not calendar_date(snap.get("mailed")))
     ):
         raise ValueError("The issued document is missing its identity, signer, date or frozen source")
-    initial = snap.get("frozen", {}).get("case", {}).get("date", record["case"].get("date", ""))
-    inspected = snap.get("inspDate") or initial
-    if snap.get("caseId") != record["case"]["id"] or snap["frozen"]["inspector"].get("id") != event["by"]:
-        raise ValueError("The document case or signer disagrees with the saved record")
+
+
+def _require_inspection_dates(*, event, snap, kind, items, initial, inspected, check_date_window, calendar_date, mailing_max_day, mailing_message):
     if not calendar_date(inspected) or not inspected <= snap["mailed"] <= (mailing_max_day(kind, event["at"]) if check_date_window else "9999-12-31"):
         raise ValueError(mailing_message(kind))
     if any(
@@ -52,6 +52,33 @@ def _validate_publication_identity(
         )
     ):
         raise ValueError("Compliance dates must fall within the recorded inspection")
+
+
+def _validate_publication_identity(
+    *, event, record, check_date_window, calendar_date, mailing_max_day, mailing_message, special_types, supplemental_types
+):
+    payload, snap = (event["payload"], event["payload"]["snapshot"])
+    kind = snap.get("type")
+    _require_issued_kind(event, kind, special_types)
+    items = snap["items"]
+    _require_unique_items(items, kind, supplemental_types)
+    _require_signed_identity(payload, snap, event, calendar_date)
+    initial = snap.get("frozen", {}).get("case", {}).get("date", record["case"].get("date", ""))
+    inspected = snap.get("inspDate") or initial
+    if snap.get("caseId") != record["case"]["id"] or snap["frozen"]["inspector"].get("id") != event["by"]:
+        raise ValueError("The document case or signer disagrees with the saved record")
+    _require_inspection_dates(
+        event=event,
+        snap=snap,
+        kind=kind,
+        items=items,
+        initial=initial,
+        inspected=inspected,
+        check_date_window=check_date_window,
+        calendar_date=calendar_date,
+        mailing_max_day=mailing_max_day,
+        mailing_message=mailing_message,
+    )
     return (payload, snap, kind, items)
 
 
@@ -118,6 +145,14 @@ def _validate_followup_visit(*, visits, source, documents, snap, items, rid, sup
             raise ValueError("The document and recorded inspection outcomes disagree")
 
 
+def _validate_reinspection_notice_outcomes(items, source):
+    # A Reinspection Notice is a status update: it never assigns, moves or removes a due date.
+    if all(i.get("done") or i.get("withdrawn") or citation_only_item(i) for i in items):
+        raise ValueError("A Reinspection Notice needs at least one outstanding item")
+    if any(not i.get("withdrawn") and (i.get("due") or "") != (p.get("due") or "") for i, p in zip(items, source["items"])):
+        raise ValueError("A Reinspection Notice keeps every due date as assigned")
+
+
 def _validate_followup_outcomes(*, kind, items, source):
     if kind == "compliance" and any((not i.get("done") and (not i.get("withdrawn")) and not citation_only_item(i) for i in items)):
         raise ValueError("A compliance letter cannot close unresolved items")
@@ -125,11 +160,7 @@ def _validate_followup_outcomes(*, kind, items, source):
         if previous.get("withdrawn") and (not item.get("withdrawn")) or (previous.get("done") and (not item.get("done"))):
             raise ValueError("Prior compliance and withdrawals must remain in later documents")
     if kind == "reinspectionNotice":
-        # A Reinspection Notice is a status update: it never assigns, moves or removes a due date.
-        if all(i.get("done") or i.get("withdrawn") or citation_only_item(i) for i in items):
-            raise ValueError("A Reinspection Notice needs at least one outstanding item")
-        if any(not i.get("withdrawn") and (i.get("due") or "") != (p.get("due") or "") for i, p in zip(items, source["items"])):
-            raise ValueError("A Reinspection Notice keeps every due date as assigned")
+        _validate_reinspection_notice_outcomes(items, source)
 
 
 def _validate_new_citation_numbers(*, items, documents, snap, fold=False):

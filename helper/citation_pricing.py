@@ -373,11 +373,7 @@ def _retains_pricing_basis(*, snap, item, cit, charge, original):
     return False
 
 
-def _validate_pricing_selection(*, snap, item, cit, charge, case):
-    sections = [canonical_ordinance(s) for s in item.get("sections", [])]
-    if cit.get("preparedSections") is not None and charge not in sections and len(str(cit.get("differentChargeSource", "")).strip()) < 10:
-        raise ValueError("Citation charge differs from the current item; record approved confirmation")
-    entry = resolve(charge, item_key(item), cit.get("scheduleEntryId", ""), at=cit.get("pricedOn") or cit.get("issued"))
+def _validate_building_size_row(*, snap, cit, charge, entry):
     if snap.get("authoringVersion", 0) >= 9 and entry and (entry.get("rule") or {}).get("kind") == "building-duration":
         area = (cit.get("measurements") or {}).get("area")
         selected = next(
@@ -390,12 +386,19 @@ def _validate_pricing_selection(*, snap, item, cit, charge, case):
         )
         if not selected or cit.get("scheduleEntryId") != selected["id"]:
             raise ValueError("Floor area must select the matching building-size schedule row")
-    if (
-        snap.get("authoringVersion", 0) >= 10
-        and entry
-        and (entry.get("window") == "site" or (isinstance(entry.get("window"), dict) and entry["window"].get("kind") == "site-season"))
-        and cit.get("siteMatch") != site_basis(case)
-    ):
+
+
+def _site_window(entry):
+    return entry.get("window") == "site" or (isinstance(entry.get("window"), dict) and entry["window"].get("kind") == "site-season")
+
+
+def _validate_pricing_selection(*, snap, item, cit, charge, case):
+    sections = [canonical_ordinance(s) for s in item.get("sections", [])]
+    if cit.get("preparedSections") is not None and charge not in sections and len(str(cit.get("differentChargeSource", "")).strip()) < 10:
+        raise ValueError("Citation charge differs from the current item; record approved confirmation")
+    entry = resolve(charge, item_key(item), cit.get("scheduleEntryId", ""), at=cit.get("pricedOn") or cit.get("issued"))
+    _validate_building_size_row(snap=snap, cit=cit, charge=charge, entry=entry)
+    if snap.get("authoringVersion", 0) >= 10 and entry and _site_window(entry) and cit.get("siteMatch") != site_basis(case):
         raise ValueError("Citation must record how prior citations at this property were matched")
     return entry
 
