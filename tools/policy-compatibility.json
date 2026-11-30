@@ -228,7 +228,7 @@
           ]
         },
         {
-          "file": "helper/server.py",
+          "file": "helper/draft_backups.py",
           "symbols": [
             "_checked_backup",
             "validate_draft_deposits"
