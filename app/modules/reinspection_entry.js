@@ -24,6 +24,14 @@ function carriedResult(it) {
   return oc ? { oc, on: citationOnlyItem(it) ? "" : it.doneOn || "", due: "", note: "", cite: false, carried: true } : null;
 }
 
+function sourceRefusal(src) {
+  if (citationOnlyClosed(src)) return "This case closed with its initial citation; no follow-up inspection is required.";
+  if (!src || !src.items.length) return "Finish and issue the notice first — a reinspection works off the document the owner received";
+  if (src.type === "compliance" || src.items.every((i) => i.withdrawn))
+    return "This case is completed. Use a new case for new observations or correct a recording error from the document history.";
+  return "";
+}
+
 export function createReinspectionEntry(services) {
   function startRefusal(cid) {
     if (services.snow.isCase(kase(cid)))
@@ -59,14 +67,6 @@ export function createReinspectionEntry(services) {
     services.restoreWalkFor(open);
     services.render();
     return true;
-  }
-
-  function sourceRefusal(src) {
-    if (citationOnlyClosed(src)) return "This case closed with its initial citation; no follow-up inspection is required.";
-    if (!src || !src.items.length) return "Finish and issue the notice first — a reinspection works off the document the owner received";
-    if (src.type === "compliance" || src.items.every((i) => i.withdrawn))
-      return "This case is completed. Use a new case for new observations or correct a recording error from the document history.";
-    return "";
   }
 
   function startReinspection(cid, importedRow) {
