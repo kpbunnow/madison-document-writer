@@ -13,6 +13,8 @@ const imports = {
   REFERRED_ONLY: "./document_types.js",
   parseTime: "./calendar.js",
   recordDay: "../assets/shared.js",
+  validCaseNumber: "../assets/shared.js",
+  citSelector: "./presentation_format.js",
 };
 function withHistoricalBindings(source, names = ["WriterState"]) {
   const ast = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });

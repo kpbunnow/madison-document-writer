@@ -546,7 +546,9 @@ const scopedServices = {
     "./document_types.js",
     "./calendar.js",
   ],
+  "reinspection_rules.js": ["../assets/shared.js", "./writer_queries.js", "./presentation_format.js", "./document_types.js"],
   "reinspection.js": [
+    "./reinspection_rules.js",
     "./worksheet_html.js",
     "./citation_disposition.js",
     "./screen_html.js",

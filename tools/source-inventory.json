@@ -164,6 +164,7 @@
     "app/modules/reinspection_batch.js",
     "app/modules/reinspection_entry.js",
     "app/modules/reinspection_events.js",
+    "app/modules/reinspection_rules.js",
     "app/modules/report_catalog.js",
     "app/modules/report_connection.js",
     "app/modules/report_facts.js",
