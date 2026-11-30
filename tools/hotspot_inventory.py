@@ -23,6 +23,7 @@ HOTSPOTS = [
     "helper/visit_validation.py",
     "helper/shared_citation_history.py",
     "helper/store_files.py",
+    "helper/case_shape.py",
     "helper/cash_validation.py",
     "helper/issuance_validation.py",
     "helper/server.py",
