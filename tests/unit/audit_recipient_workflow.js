@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent postal formatting and recipient workflow; retain normalization and correction scope. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ walk(parse("recipient_workflow"), (n) => {
   }
 });
 assert.deepEqual([...used].sort(), ["addressParser", "render"]);
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   e = entries.find((n) => n.id.name === "recipientWorkflow");
 assert.equal(e.init.callee.name, "createRecipientWorkflow");
 assert.deepEqual(

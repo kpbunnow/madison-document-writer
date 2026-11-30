@@ -1,33 +1,41 @@
 # Writer service areas
 
-`app/modules/app_core.js` is the Writer's single composition root. Its 98 service owners are grouped into labelled sections (`/* ===== Service area: … ===== */`) in their original construction order, and the small base helpers that every area uses live in `app/modules/app_base.js`.
+`app/modules/app_core.js` is the Writer's composition root. Its service owners are grouped into eight labelled sections (`/* ===== Service area: … ===== */`) in their original construction order, and the small base helpers that every area uses live in `app/modules/app_base.js`. The areas are moving out of `app_core.js` into one service-area module each (`*_area.js`); the table below shows which have moved.
 
-## Why one composition root
+## From one root to area modules
 
-Maintainability item 2 measured the owners' lazy dependencies before choosing a layout. Every area reaches into four to seven others, in both directions. The heaviest pairs are Event owners → Case work (98) and Feature owners → Documents and history (31). Many of these references point at owners that are constructed later. `audit_scoped_architecture.js` forbids module cycles. Moving each area into its own module would therefore require an injected interface for every area. That would re-declare roughly 600 dependencies a second time and change the structural contract that about 45 suites check. On the owner's decision of 2026-11-13, the areas stay in one root, grouped and measured instead of physically split.
+Maintainability item 2 measured the owners' lazy dependencies before choosing a layout. Every area reaches into four to seven others, in both directions, and many references point at owners that are constructed later. On the owner's decision of 2026-11-13 the areas first stayed in one root, grouped and measured. On 2026-11-30 the owner reversed that decision and approved the full split by area, delivered in several pull requests of one or two areas each, each through its own Full gate.
+
+An area module exports one factory, `createXArea(core)`, that constructs the area's owners in their original order and returns the functions `app_core.js` exports. `app_core.js` calls it inside the area's section, at the area's original place in construction order, and re-exports the returned functions under their existing names.
+
+- **Injected dependencies.** `core` holds every dependency the area takes from another area, declared once in `app_core.js` as a `deferredServices` group named after the owning area (`documents`, `storage`, `screens`, `caseWork`, `wiring`, `features`, …). The area module destructures function dependencies at the top of its factory. Each is a deferred forwarder, so the owner is still resolved only when the function is called and construction order is unchanged.
+- **Values.** Values owned by another area (for example the feature owners `snow` or `recordIntegrity`) are read through their group (`features.snow`) at their original use checkpoint, never at construction. The scoped-service fixtures canonicalize that same-named member to the identifier it stands for.
+- **Imports.** An area module imports shared modules, state boundaries and `app_base.js` directly. It never imports `app_core.js` or another area module; `audit_service_areas.js` enforces this.
+- **Suites.** Suites find an owner with `writerDeclarations()` from `tests/fixtures/writer_composition.cjs`, which lists the declarations of `app_core.js` with each area factory expanded in place, so ordering checks across areas still hold.
 
 ## Areas
 
-| Area | Owners | Examples | Outgoing cross-area references | Incoming |
-| --- | --- | --- | --- | --- |
-| Feature owners | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 96 | 90 |
-| Screens and shell | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 55 | 91 |
-| Case work | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 114 | 171 |
-| Records, publication and correction | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 32 | 19 |
-| Storage and recovery | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 50 | 76 |
-| Documents and history | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 79 | 117 |
-| Event owners | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 232 | 2 |
-| Core wiring and startup | 2 | `A11Y`, `writerStartup` | 12 | 69 |
-| base (`app_base.js`) | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 35 |
+Cross-area dependencies count the distinct services one area takes from another (lazy resolvers, getters and forwarders alike); a moved area receives each of them once.
 
+| Area | Module | Owners | Examples | Outgoing cross-area dependencies | Incoming |
+| --- | --- | --- | --- | --- | --- |
+| Feature owners | `app_core.js` | 12 | `editorScreens`, `snow`, `administration`, `libraryReview`, … | 50 | 49 |
+| Screens and shell | `app_core.js` | 15 | `helperRequests`, `caseSummaryAdapter`, `workspaceShell`, `browserPrinting`, … | 49 | 32 |
+| Case work | `app_core.js` | 17 | `folderConnections`, `caseFolderWorkflow`, `localCaseFiles`, `draftSaveControls`, … | 57 | 137 |
+| Records, publication and correction | `records_area.js` | 5 | `recordCommit`, `publicationPreparation`, `publicationWorkflow`, `correctionPreparation`, … | 26 | 17 |
+| Storage and recovery | `app_core.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 22 | 45 |
+| Documents and history | `app_core.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 58 | 71 |
+| Event owners | `app_core.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 145 | 2 |
+| Core wiring and startup | `app_core.js` | 2 | `A11Y`, `writerStartup` | 12 | 44 |
+| base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 22 |
 
 The Core wiring and startup section also holds the listener registrations, test seams and startup that run after every owner exists.
 
 ## Rules
 
-- **New owners.** Construct a new owner inside the section for its area, after that area's existing owners. Construction order is behavior: listeners register in this order.
+- **New owners.** Construct a new owner inside the section for its area (or inside its area module, once moved), after that area's existing owners. Construction order is behavior: listeners register in this order.
 - **New dependencies.** Prefer a dependency on an owner in the same area, a shared module, or `app_base.js`. A base helper may import shared modules and state boundaries only. It never calls a service owner.
-- **Coupling ratchet.** `tests/unit/audit_service_areas.js` recomputes the cross-area reference counts with `tools/service_areas.cjs`.
+- **Coupling ratchet.** `tests/unit/audit_service_areas.js` recomputes the cross-area dependency counts with `tools/service_areas.cjs`.
   - It fails when any area pair grows, when a new pair appears, or when an owner sits outside a section.
   - It also fails when an improvement is not recorded. In that case, lower `tools/service-areas.json` to the measured value (`node tools/service_areas.cjs` prints it).
 - **Changing the map.** Adding, renaming or reordering an area needs review: update the section header and the baseline together.

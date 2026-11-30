@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 /* Reinspection loads independently and retains live worksheet references, outcome/undo and focus/save order. */
 const assert = require("assert/strict"),
   fs = require("fs"),
@@ -7,7 +8,7 @@ const assert = require("assert/strict"),
 const root = path.resolve(__dirname, "../.."),
   directory = path.join(root, "app/modules");
 const parse = (n) => acorn.parse(fs.readFileSync(path.join(directory, n + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((d) => d.id.name === "reinspection");
 assert.equal(entry.init.callee.name, "createReinspection");
 assert.ok(declarations.indexOf(entry) > declarations.findIndex((d) => d.id.name === "addressParser"));

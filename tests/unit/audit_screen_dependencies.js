@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independently loadable screen owners, live facts, scoped wiring and retained repaint ordering. */
 const assert = require("assert/strict"),
@@ -95,7 +96,7 @@ function walk(n, f) {
   Object.values(n).forEach((x) => walk(x, f));
 }
 const parse = (file) => acorn.parse(fs.readFileSync(path.join(dir, file + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 for (const [file, { ctor, instance, inputs }] of Object.entries(specs)) {
   const used = new Set();
   walk(parse(file), (n) => {

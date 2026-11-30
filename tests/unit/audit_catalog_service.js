@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent review/preflight composition retains stale reads and durable workspace patch ordering. */
 const assert = require("assert/strict"),
@@ -21,7 +22,7 @@ walk(parse("language_catalog"), (n) => {
     required.add(n.property.name);
   }
 });
-const decl = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const decl = writerDeclarations(),
   construction = decl.find((d) => d.id.name === "languageCatalog");
 assert.equal(construction.init.callee.name, "createLanguageCatalog");
 assert.ok(decl.indexOf(construction) > decl.findIndex((d) => d.id.name === "addressParser"));

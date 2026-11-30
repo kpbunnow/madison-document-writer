@@ -1,8 +1,26 @@
 /* Canonicalize the approved lazy declaration into the literal descriptor shape it generates.
-   Only zero-argument identifier resolvers and explicit value-name lists are accepted. */
+   Only zero-argument identifier resolvers and explicit value-name lists are accepted.
+   Inside a service-area module, a value owned by another area is read from its injected group
+   (`features.snow`); that same-named member is canonicalized to the identifier it stands for. */
 const assert = require("node:assert/strict");
+function areaValue(node, key) {
+  if (node?.type !== "MemberExpression" || node.computed || node.object.type !== "Identifier" || node.property.name !== key) return node;
+  return { type: "Identifier", name: key, start: node.start, end: node.end };
+}
+function literalComposition(node) {
+  const properties = node.properties.map((property) => {
+    if (property.type !== "Property" || property.kind !== "get" || property.value.body.body.length !== 1) return property;
+    const [statement] = property.value.body.body;
+    if (statement.type !== "ReturnStatement") return property;
+    const argument = areaValue(statement.argument, property.key.name);
+    if (argument === statement.argument) return property;
+    const body = { ...property.value.body, body: [{ ...statement, argument }] };
+    return { ...property, value: { ...property.value, body } };
+  });
+  return { ...node, properties };
+}
 function serviceComposition(node) {
-  if (node.type === "ObjectExpression") return node;
+  if (node.type === "ObjectExpression") return literalComposition(node);
   assert.equal(node.type, "CallExpression");
   assert.equal(node.callee.name, "deferredServices", "only the independently tested lazy adapter is allowed");
   assert.ok(node.arguments.length >= 1 && node.arguments.length <= 2);
@@ -27,9 +45,9 @@ function serviceComposition(node) {
     assert.equal(property.value.type, "ArrowFunctionExpression");
     assert.equal(property.value.async, false);
     assert.equal(property.value.params.length, 0);
-    assert.equal(property.value.body.type, "Identifier", "resolver must defer a named binding");
-    const getter = valueKeys.includes(property.key.name),
-      target = property.value.body;
+    const target = areaValue(property.value.body, property.key.name);
+    assert.equal(target.type, "Identifier", "resolver must defer a named binding");
+    const getter = valueKeys.includes(property.key.name);
     return {
       ...property,
       kind: getter ? "get" : "init",

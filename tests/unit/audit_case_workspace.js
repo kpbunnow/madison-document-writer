@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent live case-record operations and guarded load/merge/rollback coordination. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ walk(parse("case_loading"), (n) => {
   }
 });
 assert.deepEqual([...used].sort(), ["toast", "recordIntegrity", "render", "saveDrafts", "refreshArtifactLocations"].sort());
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((n) => n.id.name === "caseLoading");
 assert.equal(entry.init.callee.name, "createCaseLoading");
 assert.deepEqual(new Set(serviceComposition(entry.init.arguments[0]).properties.map((p) => p.key.name)), used);

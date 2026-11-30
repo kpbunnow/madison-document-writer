@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Readiness and Reports handoff load independently and preserve restoration/request boundaries. */
 const assert = require("assert/strict"),
@@ -30,7 +31,7 @@ assert.deepEqual([...required].sort(), [
   "preflightCase",
   "render",
 ]);
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((n) => n.id.name === "writerHandoff");
 assert.equal(entry.init.callee.name, "createWriterHandoff");
 assert.ok(declarations.indexOf(entry) > declarations.findIndex((n) => n.id.name === "pdfArtifacts"));

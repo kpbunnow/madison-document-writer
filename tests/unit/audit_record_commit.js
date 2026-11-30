@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Shared publication/correction confirmation retains exact durable attempts and adapter ordering. */
 const assert = require("assert/strict"),
@@ -42,7 +43,7 @@ walk(
   },
 );
 assert.deepEqual([...used].sort(), fields.slice().sort());
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((n) => n.id.name === "recordCommit");
 assert.equal(entry.init.callee.name, "createRecordCommit");
 assert.deepEqual(new Set(serviceComposition(entry.init.arguments[0]).properties.map((p) => p.key.name)), used);

@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Small case activity owner preserves reminder scope, live dates and read-only event ordering. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ walk(parse("case_activity"), (n) => {
   }
 });
 assert.deepEqual([...required].sort(), ["A11Y", "caseState", "fmtDate", "navigation", "sourceDocFor", "today"].sort(), "bounded activity interface");
-const decl = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const decl = writerDeclarations(),
   entry = decl.find((n) => n.id.name === "caseActivity");
 assert.equal(entry.init.callee.name, "createCaseActivity");
 assert.ok(decl.indexOf(entry) > decl.findIndex((n) => n.id.name === "accelaImport"));

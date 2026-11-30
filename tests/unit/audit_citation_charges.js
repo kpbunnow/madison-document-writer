@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent court calendar/numbering and charge/deposit edit boundaries. */
 const assert = require("assert/strict"),
@@ -19,7 +20,7 @@ const defs = {
   courtScheduling: ["court_scheduling", "createCourtScheduling", ["today", "nowMillis", "random"]],
   citationCharges: ["citation_charges", "createCitationCharges", ["citationPricing", "citationPricingDate", "document"]],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let previous = entries.findIndex((n) => n.id.name === "documentDelivery");
 for (const [name, [file, ctor, fields]] of Object.entries(defs)) {
   const used = new Set();

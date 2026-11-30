@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Correction preparation and workflow preserve lineage, checks, retry identity and post-confirmation delivery. */
 const assert = require("assert/strict"),
@@ -14,7 +15,7 @@ function walk(n, visit) {
   visit(n);
   Object.values(n).forEach((c) => walk(c, visit));
 }
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const declarations = writerDeclarations();
 const interfaces = {
   correction_preparation: ["validateAndStandardizeAddresses", "freezeSources", "hasItemInspectionHistory", "documentItemHistory", "evid", "today"],
   correction_workflow: [

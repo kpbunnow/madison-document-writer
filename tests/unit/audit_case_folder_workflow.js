@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Case folder and summary owner: permission, original bytes and refusal/partial-result behavior. */
 const assert = require("assert/strict"),
@@ -23,7 +24,7 @@ walk(parse("case_folder_workflow"), (n) => {
   }
 });
 assert.deepEqual([...used].sort(), fields.slice().sort());
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   e = entries.find((n) => n.id.name === "caseFolderWorkflow");
 assert.equal(e.init.callee.name, "createCaseFolderWorkflow");
 assert.deepEqual(new Set(serviceComposition(e.init.arguments[0]).properties.map((p) => p.key.name)), used);

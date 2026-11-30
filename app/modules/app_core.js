@@ -29,7 +29,7 @@ import { createRecordActions } from "./record_actions.js";
 import { createRecoveryUI } from "./recovery_ui.js";
 import { createCatalogForms, catalogKey } from "./catalog_forms.js";
 import { createRecordHistory } from "./record_history.js";
-import { createWorksheetWorkflow, cleanVisit, changeVisitDate } from "./worksheet_workflow.js";
+import { createWorksheetWorkflow, changeVisitDate } from "./worksheet_workflow.js";
 import { createCaseRecovery } from "./case_recovery.js";
 import { createAutomaticRecovery } from "./automatic_recovery.js";
 import { createWorkspaceBackup } from "./workspace_backup.js";
@@ -40,12 +40,8 @@ import { createPendingCaseSaves } from "./pending_case_saves.js";
 import { createCaseSaveWorkflow } from "./case_save_workflow.js";
 import { createWorkspaceDatabase } from "./workspace_database.js";
 import { createDraftPersistence } from "./draft_persistence.js";
-import { createCorrectionPreparation } from "./correction_preparation.js";
-import { createCorrectionWorkflow } from "./correction_workflow.js";
-import { createPublicationPreparation } from "./publication_preparation.js";
-import { createPublicationWorkflow } from "./publication_workflow.js";
-import { createRecordCommit } from "./record_commit.js";
 import { createCitationWorkflow } from "./citation_workflow.js";
+import { createRecordsArea } from "./records_area.js";
 import { createItemSelection } from "./item_selection.js";
 import { createWorkspaceTasks } from "./workspace_tasks.js";
 import {
@@ -896,114 +892,54 @@ const workspaceTaskPresentation = createWorkspaceTasks(
 export let { workspaceTasks } = workspaceTaskPresentation;
 
 /* ===== Service area: Records, publication and correction ===== */
-const recordCommit = createRecordCommit(
-  deferredServices(
-    {
-      toast: () => toast,
-      saveDrafts: () => saveDrafts,
-      caseFile: () => caseFile,
-      COMMITTED: () => COMMITTED,
-      helperJSON: () => helperJSON,
-      mergeCaseEvents: () => mergeCaseEvents,
-      project: () => project,
-      rememberSaved: () => rememberSaved,
-      idbSet: () => idbSet,
-      writeSummary: () => writeSummary,
-      render: () => render,
-    },
-    ["COMMITTED"],
-  ),
-);
-export let { commitAmendment } = recordCommit;
-
-const publicationPreparation = createPublicationPreparation(
-  deferredServices(
+const recordsArea = createRecordsArea({
+  documents: deferredServices({
+    toast: () => toast,
+    freezeSources: () => freezeSources,
+    printJob: () => printJob,
+    filePdf: () => filePdf,
+    emailDocument: () => emailDocument,
+    needsInitialCitation: () => needsInitialCitation,
+    documentItemHistory: () => documentItemHistory,
+  }),
+  storage: deferredServices({ saveDrafts: () => saveDrafts, idbSet: () => idbSet, worksheetFaults: () => worksheetFaults }),
+  screens: deferredServices({
+    helperJSON: () => helperJSON,
+    render: () => render,
+    revealIssuedCase: () => revealIssuedCase,
+    focusIssuedCase: () => focusIssuedCase,
+  }),
+  caseWork: deferredServices({
+    writeSummary: () => writeSummary,
+    commitCitationEdits: () => commitCitationEdits,
+    refreshCatalog: () => refreshCatalog,
+    validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
+  }),
+  wiring: deferredServices({ blockers: () => blockers, docBody: () => docBody, docBlocks: () => docBlocks }),
+  features: deferredServices(
     {
       snow: () => snow,
       newDocuments: () => newDocuments,
-      sourceDocFor: () => sourceDocFor,
-      worksheetFaults: () => worksheetFaults,
-      today: () => today,
-      cleanVisit: () => cleanVisit,
-      evid: () => evid,
-      freezeSources: () => freezeSources,
       initialCitations: () => initialCitations,
-    },
-    ["snow", "newDocuments", "today", "initialCitations"],
-  ),
-);
-export let { lifecycleChecks } = publicationPreparation;
-const { makePublication } = publicationPreparation;
-
-const publicationWorkflow = createPublicationWorkflow(
-  deferredServices(
-    {
       recordIntegrity: () => recordIntegrity,
-      toast: () => toast,
-      commitCitationEdits: () => commitCitationEdits,
-      saveDrafts: () => saveDrafts,
-      render: () => render,
-      refreshCatalog: () => refreshCatalog,
-      initialCitations: () => initialCitations,
       citationPricing: () => citationPricing,
-      blockers: () => blockers,
-      makePublication: () => makePublication,
-      commitAmendment: () => commitAmendment,
-      printJob: () => printJob,
-      filePdf: () => filePdf,
-      emailDocument: () => emailDocument,
-      needsInitialCitation: () => needsInitialCitation,
-      revealIssuedCase: () => revealIssuedCase,
-      focusIssuedCase: () => focusIssuedCase,
     },
-    ["recordIntegrity", "initialCitations", "citationPricing"],
+    ["snow", "newDocuments", "initialCitations", "recordIntegrity", "citationPricing"],
   ),
-);
-export let { publishDocument, publicationPanel } = publicationWorkflow;
-
-const correctionPreparation = createCorrectionPreparation(
-  deferredServices(
-    {
-      validateAndStandardizeAddresses: () => validateAndStandardizeAddresses,
-      freezeSources: () => freezeSources,
-      hasItemInspectionHistory: () => hasItemInspectionHistory,
-      documentItemHistory: () => documentItemHistory,
-      evid: () => evid,
-      today: () => today,
-    },
-    ["today"],
-  ),
-);
-export let { correctionChanges, correctionEligibility, correctionChecks, correctionTypeAllowed, correctionVisitPatch } = correctionPreparation;
-const { makeCorrectionAttempt } = correctionPreparation;
-
-const correctionWorkflow = createCorrectionWorkflow({
-  correctionEligibility: (...args) => correctionEligibility(...args),
-  uid: (...args) => uid(...args),
-  get today() {
-    return today;
-  },
-  docBody: (...args) => docBody(...args),
-  docBlocks: (...args) => docBlocks(...args),
-  saveDrafts: (...args) => saveDrafts(...args),
-  render: (...args) => render(...args),
-  toast: (...args) => toast(...args),
-  get recordIntegrity() {
-    return recordIntegrity;
-  },
-  commitCitationEdits: (...args) => commitCitationEdits(...args),
-  get citationPricing() {
-    return citationPricing;
-  },
-  blockers: (...args) => blockers(...args),
-  makeCorrectionAttempt: (...args) => makeCorrectionAttempt(...args),
-  commitAmendment: (...args) => commitAmendment(...args),
-  printJob: (...args) => printJob(...args),
-  filePdf: (...args) => filePdf(...args),
-  emailDocument: (...args) => emailDocument(...args),
-  scrollTo: (...args) => window.scrollTo(...args),
 });
-export let { startCorrection, issueCorrection } = correctionWorkflow;
+export let {
+  commitAmendment,
+  lifecycleChecks,
+  publishDocument,
+  publicationPanel,
+  correctionChanges,
+  correctionEligibility,
+  correctionChecks,
+  correctionTypeAllowed,
+  correctionVisitPatch,
+  startCorrection,
+  issueCorrection,
+} = recordsArea;
 
 /* ===== Service area: Storage and recovery ===== */
 const workspaceDatabase = createWorkspaceDatabase(deferredServices({ IDB_OK: () => IDB_OK, indexedDB: () => indexedDB }, ["IDB_OK", "indexedDB"]));

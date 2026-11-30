@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Folder permission/link restoration without Writer startup or native file access. */
 const assert = require("assert/strict"),
@@ -23,7 +24,7 @@ walk(parse("folder_connections"), (n) => {
   }
 });
 assert.deepEqual([...used].sort(), fields.slice().sort());
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   e = entries.find((n) => n.id.name === "folderConnections");
 assert.equal(e.init.callee.name, "createFolderConnections");
 assert.deepEqual(new Set(serviceComposition(e.init.arguments[0]).properties.map((p) => p.key.name)), used);
