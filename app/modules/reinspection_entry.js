@@ -25,52 +25,62 @@ function carriedResult(it) {
 }
 
 export function createReinspectionEntry(services) {
-  function startReinspection(cid, importedRow) {
-    if (services.snow.isCase(kase(cid))) {
-      services.toast("Snow cases cite each inspection directly; import the next snow inspection instead of creating a reinspection.");
-      return;
-    }
-    if (services.recordIntegrity.blocked(cid)) {
-      services.toast("This record was changed outside the program. Read-only.");
-      return;
-    }
-    services.clearWalk();
+  function startRefusal(cid) {
+    if (services.snow.isCase(kase(cid)))
+      return "Snow cases cite each inspection directly; import the next snow inspection instead of creating a reinspection.";
+    if (services.recordIntegrity.blocked(cid)) return "This record was changed outside the program. Read-only.";
+    return "";
+  }
+
+  function openDraftDocument(doc, message) {
+    editor.state.docId = doc.id;
+    editor.state.screen = "write";
+    services.render();
+    services.toast(message);
+  }
+
+  // Unfinished work on the case is reopened instead of starting another inspection.
+  function resumeOpenWork(cid, importedRow) {
     const correction = draftDocFor(cid);
     if (correction && correction.correction) {
-      editor.state.docId = correction.id;
-      editor.state.screen = "write";
-      services.render();
-      services.toast("Finish or discard the correction before starting another inspection");
-      return;
+      openDraftDocument(correction, "Finish or discard the correction before starting another inspection");
+      return true;
     }
     const unfinished = draftDocFor(cid);
     if (unfinished) {
-      editor.state.docId = unfinished.id;
-      editor.state.screen = "write";
-      services.render();
-      services.toast("Continue the unfinished document first.");
-      return;
+      openDraftDocument(unfinished, "Continue the unfinished document first.");
+      return true;
     }
     const open = draftReinspFor(cid) || services.unissuedVisitFor(cid);
-    if (open) {
-      refreshImportedVisit(open, importedRow);
-      editor.state.reinspId = open.id;
-      editor.state.screen = "reinspect";
-      services.restoreWalkFor(open);
-      services.render();
+    if (!open) return false;
+    refreshImportedVisit(open, importedRow);
+    editor.state.reinspId = open.id;
+    editor.state.screen = "reinspect";
+    services.restoreWalkFor(open);
+    services.render();
+    return true;
+  }
+
+  function sourceRefusal(src) {
+    if (citationOnlyClosed(src)) return "This case closed with its initial citation; no follow-up inspection is required.";
+    if (!src || !src.items.length) return "Finish and issue the notice first — a reinspection works off the document the owner received";
+    if (src.type === "compliance" || src.items.every((i) => i.withdrawn))
+      return "This case is completed. Use a new case for new observations or correct a recording error from the document history.";
+    return "";
+  }
+
+  function startReinspection(cid, importedRow) {
+    const refused = startRefusal(cid);
+    if (refused) {
+      services.toast(refused);
       return;
     }
+    services.clearWalk();
+    if (resumeOpenWork(cid, importedRow)) return;
     const src = services.sourceDocFor(cid);
-    if (citationOnlyClosed(src)) {
-      services.toast("This case closed with its initial citation; no follow-up inspection is required.");
-      return;
-    }
-    if (!src || !src.items.length) {
-      services.toast("Finish and issue the notice first — a reinspection works off the document the owner received");
-      return;
-    }
-    if (src.type === "compliance" || src.items.every((i) => i.withdrawn)) {
-      services.toast("This case is completed. Use a new case for new observations or correct a recording error from the document history.");
+    const unavailable = sourceRefusal(src);
+    if (unavailable) {
+      services.toast(unavailable);
       return;
     }
     const k = kase(cid);
