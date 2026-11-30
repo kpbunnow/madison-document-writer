@@ -154,6 +154,31 @@ for name in ("library.js", "deposits.js", "inspectors.js"):
 )
 
 
+def _check_deploy_guide(text, release, helper):
+    if "{{" in text:
+        raise SystemExit("Install guide template has an unfilled placeholder")
+    for key, pattern in [("caseSchema", r"\bcase schema (\d+)"), ("summaryVersion", r"\bsummary (\d+)"), ("authoringVersion", r"\bauthoring (\d+)")]:
+        if any(int(v) != MANIFEST[key] for v in re.findall(pattern, text)):
+            raise SystemExit("Install guide states " + key + " other than " + str(MANIFEST[key]))
+    number = release.split()[-1]
+    if any(r != number for r in re.findall(r"\bR\d{2,3}\b", text.replace(number + "-ACCEPTANCE-RECORD.md", "City acceptance record"))):
+        raise SystemExit("Install guide names a release other than " + number)
+    if any(v != helper for v in re.findall(r"\b20\d\d\.\d\d\.\d\d\.\d+\b", text)):
+        raise SystemExit("Install guide names a helper version other than " + helper)
+    if any(v != release for v in re.findall(r"\b20\d\d-\d\d-\d\d R\d+\b", text)):
+        raise SystemExit("Install guide names a build other than " + release)
+
+
+def _snow_settings(meta, labels):
+    snow = [
+        k
+        for k in labels
+        if (k.startswith("snow") or k == "mc2000CaseNumberLabel") and k in meta and isinstance(meta[k], (bool, str)) and k != "snowDefaultDescription"
+    ]
+    value = lambda v: ("Yes" if v else "No") if isinstance(v, bool) else v
+    return "\n".join("   - " + labels[k] + ": **" + str(value(meta[k])) + "** (`" + k + "`)" for k in snow)
+
+
 def render_deploy_guide():
     "R34: the staff install guide is generated from the release files and fails the build if it drifts."
     release = STAMP if re.fullmatch(r"\d{4}-\d{2}-\d{2} R\d+", STAMP) else (GENERATED / "RELEASE").read_text(encoding="utf-8").strip()
@@ -167,12 +192,6 @@ def render_deploy_guide():
     start = meta.get("snowSeasonStartMonthDay", "07-01")
     day = release[:10]
     year = int(day[:4]) - (1 if day[5:] < start else 0)
-    snow = [
-        k
-        for k in labels
-        if (k.startswith("snow") or k == "mc2000CaseNumberLabel") and k in meta and isinstance(meta[k], (bool, str)) and k != "snowDefaultDescription"
-    ]
-    value = lambda v: ("Yes" if v else "No") if isinstance(v, bool) else v
     text = rd("DEPLOY.template.md")
     for key, val in {
         "RELEASE": release,
@@ -183,24 +202,13 @@ def render_deploy_guide():
         "PYTHON_RANGE": "3.%d" % tags[0] if len(tags) == 1 else "3.%d–3.%d" % (tags[0], tags[-1]),
         "FILE_LIST": "\n".join("- `" + name + "`" for name in required),
         "SNOW_SEASON": "%d–%s" % (year, str(year + 1)[-2:]),
-        "SNOW_SETTINGS": "\n".join("   - " + labels[k] + ": **" + str(value(meta[k])) + "** (`" + k + "`)" for k in snow),
+        "SNOW_SETTINGS": _snow_settings(meta, labels),
         "CASE_SCHEMA": str(MANIFEST["caseSchema"]),
         "SUMMARY_VERSION": str(MANIFEST["summaryVersion"]),
         "AUTHORING": str(MANIFEST["authoringVersion"]),
     }.items():
         text = text.replace("{{" + key + "}}", val)
-    if "{{" in text:
-        raise SystemExit("Install guide template has an unfilled placeholder")
-    for key, pattern in [("caseSchema", r"\bcase schema (\d+)"), ("summaryVersion", r"\bsummary (\d+)"), ("authoringVersion", r"\bauthoring (\d+)")]:
-        if any(int(v) != MANIFEST[key] for v in re.findall(pattern, text)):
-            raise SystemExit("Install guide states " + key + " other than " + str(MANIFEST[key]))
-    number = release.split()[-1]
-    if any(r != number for r in re.findall(r"\bR\d{2,3}\b", text.replace(number + "-ACCEPTANCE-RECORD.md", "City acceptance record"))):
-        raise SystemExit("Install guide names a release other than " + number)
-    if any(v != helper for v in re.findall(r"\b20\d\d\.\d\d\.\d\d\.\d+\b", text)):
-        raise SystemExit("Install guide names a helper version other than " + helper)
-    if any(v != release for v in re.findall(r"\b20\d\d-\d\d-\d\d R\d+\b", text)):
-        raise SystemExit("Install guide names a build other than " + release)
+    _check_deploy_guide(text, release, helper)
     (GENERATED / "DEPLOY.md").write_text(text, encoding="utf-8")
 
 

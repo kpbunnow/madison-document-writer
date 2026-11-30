@@ -203,52 +203,35 @@ def reuse_running_helper(local, share):
     return False
 
 
-def main():
-    if sys.version_info < (3, 14):
-        raise RuntimeError("Python 3.14 or later is required.")
-    source = Path(__file__).resolve().parent
-    local = Path(os.environ["LOCALAPPDATA"]) / "MadisonDocWriter"
-    local.mkdir(parents=True, exist_ok=True)
-    # Never copy files under an older running process.
+def _update_from_share(local, share, share_file):
+    say("Checking the shared release before updating.")
+    restart = False
     try:
-        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
-            occupied = True
-    except OSError:
-        occupied = False
-    share_file = local / "share.txt"
-    share = shared_folder(local, source, share_file)
-    if occupied and reuse_running_helper(local, share):
-        return 0
-    if install_release.recover(local):
-        raise RuntimeError("An interrupted update was rolled back. Run the launcher again to start a consistent version.")
-    if share and share.is_dir():
-        say("Checking the shared release before updating.")
-        restart = False
-        try:
-            with tempfile.TemporaryDirectory(prefix="install-", dir=local) as staging:
-                approved = verified_update.stage_update(share, Path(staging), local)
-                names = list(approved["files"]) + ["runtime-manifest.json", "verified-install.json"]
-                install_release.install(Path(staging), local, names)
-                restart = approved != MANIFEST
-            say("Installed release is current with the shared folder.")
-            (local / UPDATE_BLOCKED).unlink(missing_ok=True)
-        except ValueError as error:
-            say(str(error), WARNING)
-            if not (local / "verified-install.json").is_file():
-                raise
-            # Keep the verified installed copy so drafts can be opened, but pause shared saves until the shared release
-            # verifies. A desktop launch tells the user after Writer opens.
-            (local / UPDATE_BLOCKED).write_text(json.dumps({"reason": str(error).split("\n")[0]}), encoding="utf-8")
-            startup_warnings.append(
-                str(error).split("\n")[0]
-                + " Document Writer has started with the version already installed. Saving to the shared folder is paused until IT fixes the deployment folder."
-            )
-        # Anchor settings are configured locally by IT and never copied from a share.
-        share_file.write_text(str(share), encoding="utf-8")
-        if restart:
-            raise RestartInstalled()
-    else:
-        say("The shared folder is unavailable. Starting the installed copy; shared saves will queue on this device.")
+        with tempfile.TemporaryDirectory(prefix="install-", dir=local) as staging:
+            approved = verified_update.stage_update(share, Path(staging), local)
+            names = list(approved["files"]) + ["runtime-manifest.json", "verified-install.json"]
+            install_release.install(Path(staging), local, names)
+            restart = approved != MANIFEST
+        say("Installed release is current with the shared folder.")
+        (local / UPDATE_BLOCKED).unlink(missing_ok=True)
+    except ValueError as error:
+        say(str(error), WARNING)
+        if not (local / "verified-install.json").is_file():
+            raise
+        # Keep the verified installed copy so drafts can be opened, but pause shared saves until the shared release
+        # verifies. A desktop launch tells the user after Writer opens.
+        (local / UPDATE_BLOCKED).write_text(json.dumps({"reason": str(error).split("\n")[0]}), encoding="utf-8")
+        startup_warnings.append(
+            str(error).split("\n")[0]
+            + " Document Writer has started with the version already installed. Saving to the shared folder is paused until IT fixes the deployment folder."
+        )
+    # Anchor settings are configured locally by IT and never copied from a share.
+    share_file.write_text(str(share), encoding="utf-8")
+    if restart:
+        raise RestartInstalled()
+
+
+def _require_installed_files(local):
     absent = [name for name in REQUIRED if not (local / name).is_file()]
     if "vendor/python/rfc8785/__init__.py" in absent:
         raise RuntimeError("Integrity library missing; reinstall the complete deploy folder")
@@ -256,17 +239,50 @@ def main():
         raise RuntimeError(
             ("Run the installed Document Writer shortcut. For a first installation, IT installs from an independently verified package.")
         )
+
+
+def _port_occupied():
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def _install_address_parser(local):
+    result = install_runtime.install(local)
+    if not result["available"]:
+        say(result.get("reason", "address parser unavailable; R19 fallback"), WARNING)
+        if result.get("detail"):
+            desktop_launch.LOGGER.warning("Address parser installation output: %s", result["detail"])
+
+
+def main():
+    if sys.version_info < (3, 14):
+        raise RuntimeError("Python 3.14 or later is required.")
+    source = Path(__file__).resolve().parent
+    local = Path(os.environ["LOCALAPPDATA"]) / "MadisonDocWriter"
+    local.mkdir(parents=True, exist_ok=True)
+    # Never copy files under an older running process.
+    occupied = _port_occupied()
+    share_file = local / "share.txt"
+    share = shared_folder(local, source, share_file)
+    if occupied and reuse_running_helper(local, share):
+        return 0
+    if install_release.recover(local):
+        raise RuntimeError("An interrupted update was rolled back. Run the launcher again to start a consistent version.")
+    if share and share.is_dir():
+        _update_from_share(local, share, share_file)
+    else:
+        say("The shared folder is unavailable. Starting the installed copy; shared saves will queue on this device.")
+    _require_installed_files(local)
     created, shortcut = desktop_launch.create_shortcut(local)
     if shortcut and not created:
         say(
             "A desktop shortcut could not be created. Start the installed launcher directly: " + str(local / "Start Document Writer.bat"),
             WARNING,
         )
-    result = install_runtime.install(local)
-    if not result["available"]:
-        say(result.get("reason", "address parser unavailable; R19 fallback"), WARNING)
-        if result.get("detail"):
-            desktop_launch.LOGGER.warning("Address parser installation output: %s", result["detail"])
+    _install_address_parser(local)
     env = dict(os.environ, DW_PORT=str(PORT), PYTHONDONTWRITEBYTECODE="1")
     if desktop_launch.windowless():
         # Desktop launch: start the helper hidden and detached, wait until it answers, open Writer, exit.
