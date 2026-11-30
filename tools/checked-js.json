@@ -13,6 +13,8 @@
     "app/modules/helper_stopped.js",
     "app/modules/screen_html.js",
     "app/modules/citation_disposition.js",
-    "app/modules/saved_work.js"
+    "app/modules/saved_work.js",
+    "app/modules/policy_schedule.js",
+    "app/modules/citation_policy.js"
   ]
 }
