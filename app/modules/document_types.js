@@ -2,7 +2,10 @@
 import { APPROVED_LANGUAGE } from "./data/approved_language.js";
 import { CITATION_POLICY } from "./citation_policy.js";
 // An initial citation delivers its paired notice's order furniture in one letter.
-export const deliveredByCitation = (d) => !!d && d.type === "notice" && d.authoringVersion >= 11 && !!d.issuanceGroup?.citationId;
+/** @param {import("./contracts.js").DocumentRecord|null|undefined} d */
+export const deliveredByCitation = (d) => !!d && d.type === "notice" && (d.authoringVersion ?? 0) >= 11 && !!d.issuanceGroup?.citationId;
+/** A document type the Writer offers. @typedef {{id:string,label:string,ready:boolean,pfx?:string,stacked?:boolean,history?:boolean,[key:string]:unknown}} DocType */
+/** @type {DocType[]} */
 export const NEW_TYPES = [
   {
     id: "summaryAbatement",
@@ -51,7 +54,8 @@ export const BLOCKS = APPROVED_LANGUAGE.blocks;
 
 export const EXTERIOR_WORK = /exterior|porch|siding|fence|paint|window|roof/i;
 
-export const DOC_TYPES = [
+/** @type {DocType[]} */
+const DOC_TYPE_ROWS = [
   { id: "notice", label: "Official Notice", ready: true, pfx: "" },
   { id: "extension", label: "Extension", ready: true, pfx: "EXTENSION" },
   { id: "citation", label: "Citation", ready: true, pfx: "CITATION" },
@@ -65,9 +69,8 @@ export const DOC_TYPES = [
      rather than starting over */
   { id: "referralUpdate", label: "Update for Case Referral", ready: true, pfx: "UPDATE FOR CASE REFERRAL", stacked: true, history: true },
   { id: "placard", label: "Placard / Order to Vacate", ready: false },
-]
-  .filter((t) => t.ready)
-  .concat(NEW_TYPES);
+];
+export const DOC_TYPES = DOC_TYPE_ROWS.filter((t) => t.ready).concat(NEW_TYPES);
 
 /* Reinspection outcomes. Anything that is not 'corrected' stays on the case
    and carries onto the next document with its original item number. */
@@ -124,13 +127,16 @@ export const courtTime = () => COURT_TIMES[0];
    and the seconds walked until one is free. */
 export const CITEPOCH = Date.UTC(2020, 0, 1);
 
+/** The policy fees as these legacy constants read them; the generated policy states no effectiveDate, so it stays undefined.
+ * @type {{effectiveDate?:string,penaltyPercent:number,crimeLabCents:number,courtRates:{cents:number}[],ccMinCents:number,ccMaxCents:number}} */
+const POLICY_FEES = CITATION_POLICY.fees;
 export const CITFEES = {
-  effectiveDate: CITATION_POLICY.fees.effectiveDate,
-  penaltyPct: CITATION_POLICY.fees.penaltyPercent / 100,
-  crimeLab: CITATION_POLICY.fees.crimeLabCents / 100,
-  courtCosts: CITATION_POLICY.fees.courtRates.at(-1).cents / 100,
-  ccMin: CITATION_POLICY.fees.ccMinCents / 100,
-  ccMax: CITATION_POLICY.fees.ccMaxCents / 100,
+  effectiveDate: POLICY_FEES.effectiveDate,
+  penaltyPct: POLICY_FEES.penaltyPercent / 100,
+  crimeLab: POLICY_FEES.crimeLabCents / 100,
+  courtCosts: POLICY_FEES.courtRates[POLICY_FEES.courtRates.length - 1].cents / 100,
+  ccMin: POLICY_FEES.ccMinCents / 100,
+  ccMax: POLICY_FEES.ccMaxCents / 100,
 };
 
 /* ---------- the case file as an event log ----------
@@ -148,6 +154,7 @@ export const SCHEMA = 5;
 /* One place decides which types can be published, and the event registry is
    built from it. Adding a document type cannot leave issuing broken, and
    cannot leave the event it emits unrecognised. */
+/** @type {Record<string, string>} */
 export const ISSUE_EVENT = {};
 
 DOC_TYPES.filter((t) => t.ready).forEach((t) => {
