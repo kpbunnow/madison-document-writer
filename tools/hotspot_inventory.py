@@ -32,6 +32,8 @@ HOTSPOTS = [
     "helper/cash_validation.py",
     "helper/issuance_validation.py",
     "helper/server.py",
+    "helper/handler_posts.py",
+    "helper/handler_reads.py",
     "helper/reporting_index.py",
     "helper/catalog_reviews.py",
     "helper/draft_backups.py",
