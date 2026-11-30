@@ -187,6 +187,7 @@
     "app/modules/session_close.js",
     "app/modules/shared_case_storage.js",
     "app/modules/snow_cases.js",
+    "app/modules/special_document_body.js",
     "app/modules/special_document_events.js",
     "app/modules/startup_state.js",
     "app/modules/state.js",
