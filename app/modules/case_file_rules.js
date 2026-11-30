@@ -1,3 +1,4 @@
+// @ts-check
 /* Case shape, identity, correction-history and merge rules; no trust, UI or storage decisions. */
 import { caseNumberKey } from "../assets/shared.js";
 import { byTime, clone, caseDetails, stableJSON, assignOwnData, ownValue } from "./record_values.js";
@@ -25,6 +26,16 @@ export const ID_FIELDS = [
 
 export const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** A non-null object, the shape test every check below already uses. @param {unknown} value @returns {value is Record<string, unknown>} */
+const isRecord = (value) => !!value && typeof value === "object";
+/** An issued snapshot's item list; issued snapshots are checked to carry one before correction history is read.
+ * @param {unknown} value @returns {Record<string, unknown>[]} */
+const listOf = (value) => (Array.isArray(value) ? value : []);
+/** One ordinary property read of a record; undefined from anything else, as reading a missing field of a primitive gives.
+ * @param {unknown} value @param {string} key @returns {unknown} */
+const field = (value, key) => (isRecord(value) ? value[key] : undefined);
+
+/** @param {Record<string, unknown>} local @param {Record<string, unknown>} remote @param {Record<string, unknown>|null|undefined} base @returns {Record<string, unknown>} */
 export function mergeCaseDetails(local, remote, base) {
   const output = caseDetails(remote),
     a = caseDetails(local),
@@ -50,6 +61,7 @@ export function mergeCaseDetails(local, remote, base) {
   return output;
 }
 
+/** @param {{number?:unknown,address?:string}} k @returns {string|null} */
 export function caseFileName(k) {
   if (!caseNumberKey(k.number)) return null;
   return (
@@ -58,7 +70,7 @@ export function caseFileName(k) {
       .replace(/\s+/g, " ")
       .trim() +
     " - " +
-    k.number
+    String(k.number)
       .replace(/[\\/:*?"<>|]/g, "-")
       .replace(/\s+/g, " ")
       .trim() +
@@ -66,8 +78,9 @@ export function caseFileName(k) {
   );
 }
 
+/** @param {unknown} o @param {number} [depth] @returns {boolean} */
 export function badIds(o, depth) {
-  if (!o || typeof o !== "object" || (depth || 0) > 12) return false;
+  if (!isRecord(o) || (depth || 0) > 12) return false;
   return Object.keys(o).some((key) => {
     const v = o[key];
     if (typeof v === "string") return ID_FIELDS.indexOf(key) >= 0 && v !== "" && !ID_OK.test(v);
@@ -75,6 +88,7 @@ export function badIds(o, depth) {
   });
 }
 
+/** @param {Record<string, unknown>} k */
 function caseRecipientFault(k) {
   if (k.ownerAddr !== undefined && (!Array.isArray(k.ownerAddr) || k.ownerAddr.some((x) => typeof x !== "string")))
     return "the owner address is not a list of text lines";
@@ -83,6 +97,7 @@ function caseRecipientFault(k) {
   return "";
 }
 
+/** @param {Record<string, unknown>} f */
 function caseListsFault(f) {
   if (f.inspectors !== undefined && !Array.isArray(f.inspectors)) return "the inspector list is not a list";
   if ((f.inspectors || []).some((i) => !i || typeof i !== "object" || !String(i.id || "").trim())) return "an inspector record is incomplete";
@@ -90,8 +105,9 @@ function caseListsFault(f) {
   return "";
 }
 
+/** @param {Record<string, unknown>} p @param {string} at */
 function issuedSnapshotFault(p, at) {
-  if (!p.snapshot || typeof p.snapshot !== "object") return "an issued document carries no snapshot" + at;
+  if (!p.snapshot || !isRecord(p.snapshot)) return "an issued document carries no snapshot" + at;
   if (!Array.isArray(p.snapshot.items)) return "an issued document has no item list" + at;
   if (!p.snapshot.id || !p.snapshot.caseId) return "an issued document has no identity" + at;
   if (p.snapshot.items.some(invalidSnapshotItem)) return "an item has an invalid identity or ordinance list" + at;
@@ -99,30 +115,38 @@ function issuedSnapshotFault(p, at) {
   return "";
 }
 
-const invalidSnapshotItem = (it) =>
-  !it || typeof it !== "object" || !it.id || !Array.isArray(it.sections) || it.sections.some((x) => typeof x !== "string");
+/** @param {unknown} it */
+const invalidSnapshotItem = (it) => !it || !isRecord(it) || !it.id || !Array.isArray(it.sections) || it.sections.some((x) => typeof x !== "string");
+/** @param {Record<string, unknown>} snapshot */
 const invalidFrozenAddress = (snapshot) =>
-  snapshot.frozen && snapshot.frozen.case && snapshot.frozen.case.ownerAddr !== undefined && !Array.isArray(snapshot.frozen.case.ownerAddr);
+  snapshot.frozen &&
+  field(snapshot.frozen, "case") &&
+  field(field(snapshot.frozen, "case"), "ownerAddr") !== undefined &&
+  !Array.isArray(field(field(snapshot.frozen, "case"), "ownerAddr"));
 
 // A record with an id not seen before; the id is recorded as seen here, before any later check.
+/** @param {unknown} e @param {Record<string, number>} seen @param {string} at */
 function eventIdentityFault(e, seen, at) {
-  if (!e || typeof e !== "object") return "an event is not a record" + at;
+  if (!e || !isRecord(e)) return "an event is not a record" + at;
   if (!String(e.id || "").trim()) return "an event has no id" + at;
-  if (seen[e.id]) return "two events share an id" + at;
-  seen[e.id] = 1;
+  if (seen[String(e.id)]) return "two events share an id" + at;
+  seen[String(e.id)] = 1;
   return "";
 }
 
+/** @param {Record<string, unknown>} e @param {string} at */
 function eventShapeFault(e, at) {
-  if (!String(e.at || "").trim() || isNaN(new Date(e.at).getTime())) return "an event has no usable date" + at;
+  if (!String(e.at || "").trim() || isNaN(Reflect.construct(Date, [e.at]).getTime())) return "an event has no usable date" + at;
   if (!String(e.type || "").trim()) return "an event has no type" + at;
   if (e.payload !== undefined && (!e.payload || typeof e.payload !== "object")) return "an event payload is not a record" + at;
   return "";
 }
 
+/** @param {Record<string, unknown>} e @param {string} at */
 function eventPayloadFault(e, at) {
-  const p = e.payload || {};
-  if (/\.issued$/.test(e.type)) {
+  const payload = e.payload;
+  const p = isRecord(payload) ? payload : {};
+  if (/\.issued$/.test(String(e.type))) {
     const fault = issuedSnapshotFault(p, at);
     if (fault) return fault;
   }
@@ -130,10 +154,14 @@ function eventPayloadFault(e, at) {
   return "";
 }
 
+/** @param {unknown} e @param {Record<string, number>} seen @param {string} at */
 function caseEventFault(e, seen, at) {
-  return eventIdentityFault(e, seen, at) || eventShapeFault(e, at) || eventPayloadFault(e, at);
+  const identity = eventIdentityFault(e, seen, at);
+  if (identity || !isRecord(e)) return identity;
+  return eventShapeFault(e, at) || eventPayloadFault(e, at);
 }
 
+/** @param {unknown} value */
 function caseIdentityFieldFault(value) {
   if (!value) return "the case has no number";
   if (typeof value !== "string") return "the case identity and number must be text";
@@ -141,15 +169,18 @@ function caseIdentityFieldFault(value) {
 }
 
 // Read each identity once, in the original refusal order, before the recipients.
+/** @param {unknown} k */
 function caseRecordFault(k) {
-  if (!k || typeof k !== "object") return "it carries no case";
+  if (!k || !isRecord(k)) return "it carries no case";
   return caseIdentityFieldFault(k.id) || caseIdentityFieldFault(k.number) || caseRecipientFault(k);
 }
 
 // The first fault among the events, in file order.
+/** @param {Record<string, unknown>} f */
 function caseEventsFault(f) {
   const seen = Object.create(null);
-  const evs = f.events || [];
+  const events = f.events;
+  const evs = Array.isArray(events) ? events : [];
   for (let n = 0; n < evs.length; n++) {
     const e = evs[n],
       at = " (event " + (n + 1) + " of " + evs.length + ")";
@@ -159,8 +190,9 @@ function caseEventsFault(f) {
   return "";
 }
 
+/** @param {unknown} f @returns {string} */
 export function caseFileFault(f) {
-  if (!f || typeof f !== "object") return "it is not a record";
+  if (!f || !isRecord(f)) return "it is not a record";
   if (f.format !== "madison-case-file") return "it is not a Madison case file";
   const caseFault = caseRecordFault(f["case"]);
   if (caseFault) return caseFault;
@@ -169,40 +201,46 @@ export function caseFileFault(f) {
   const eventsFault = caseEventsFault(f);
   if (eventsFault) return eventsFault;
   if (badIds(f)) return "it carries an identifier the program cannot use";
-  return correctionHistoryFault(f.events || []);
+  const events = f.events;
+  return correctionHistoryFault(Array.isArray(events) ? events : []);
 }
 
 // A correction must replace the current, unchanged version with a reason, a revision link, an allowed type and the
 // same item identities.
+/** @param {Map<unknown, Record<string, unknown>>} docs @param {Set<unknown>} changed @param {Record<string, unknown>} p */
 function correctionEventFault(docs, changed, p) {
   const old = docs.get(p.replaces);
   if (!old || old.eventId !== p.baseEventId || changed.has(p.replaces))
     return "Conflicting corrections: keep both drafts for review and reopen the current shared case";
-  if (!String(p.reason || "").trim() || !p.snapshot.revision) return "A correction is missing its reason or revision link";
+  if (!String(p.reason || "").trim() || !field(p.snapshot, "revision")) return "A correction is missing its reason or revision link";
   if (
-    !recordCorrectionTypeAllowed(old, p.snapshot.type) ||
-    stableJSON(old.items.map((i) => [i.id, i.no])) !== stableJSON(p.snapshot.items.map((i) => [i.id, i.no]))
+    !recordCorrectionTypeAllowed(old, field(p.snapshot, "type")) ||
+    stableJSON(listOf(old.items).map((i) => [i.id, i.no])) !== stableJSON(listOf(field(p.snapshot, "items")).map((i) => [i.id, i.no]))
   )
     return "A correction changed the document type or item identities";
   return "";
 }
 
+/** @param {{at:string,id:string,type?:unknown,payload?:unknown}[]} events @returns {string} */
 export function correctionHistoryFault(events) {
+  /** @type {Map<unknown, Record<string, unknown>>} */
   const docs = new Map(),
     changed = new Set();
   for (const ev of events.slice().sort(byTime)) {
-    const p = ev.payload || {};
-    if (/\.issued$/.test(ev.type) && p.snapshot) {
-      if (docs.has(p.snapshot.id)) return "Two issued records share a document identity";
+    const payload = ev.payload;
+    const p = isRecord(payload) ? payload : {};
+    if (/\.issued$/.test(String(ev.type)) && p.snapshot) {
+      if (docs.has(field(p.snapshot, "id"))) return "Two issued records share a document identity";
       if (ev.type === "correction.issued") {
         const fault = correctionEventFault(docs, changed, p);
         if (fault) return fault;
         changed.add(p.replaces);
       }
-      docs.set(p.snapshot.id, assignOwnData({}, p.snapshot, { eventId: ev.id }));
+      docs.set(field(p.snapshot, "id"), assignOwnData({}, isRecord(p.snapshot) ? p.snapshot : null, { eventId: ev.id }));
     }
   }
   return "";
 }
 
+/** @param {{number?:unknown}} k */
 export const summaryName = (k) => caseNumberKey(k.number) + ".json";

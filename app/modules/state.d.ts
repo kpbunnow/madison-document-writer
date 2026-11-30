@@ -27,7 +27,7 @@ export type VisitRecord = {
 };
 
 /** A shared save waiting for the folder. */
-export type PendingSave = { cid: string; name?: string; body?: string; [key: string]: unknown };
+export type PendingSave = { cid: string; name: string; body: string; at?: string; [key: string]: unknown };
 
 /** The editor's current view: which screen, document, visit, modal and picker are showing. */
 export type EditorView = {

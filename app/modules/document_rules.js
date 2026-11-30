@@ -30,7 +30,7 @@ export const allItemExtension = (d) => (d?.authoringVersion || 0) >= ALL_ITEM_EX
 /** @param {DocumentRecord|null|undefined} d */
 export const simpleVacancy = (d) => d?.type === "vacancyExtension" && (d.authoringVersion || 0) >= ALL_ITEM_EXTENSIONS;
 
-/** @param {string|undefined} type */
+/** @param {unknown} type */
 export const specialType = (type) => NEW_TYPES.find((t) => t.id === type);
 
 /** @param {DocumentRecord|null|undefined} d */
@@ -169,9 +169,9 @@ export const dueItems = (d) => (d.items || []).filter((i) => !i.done && !i.withd
 /** @param {import("./contracts.js").DocumentItem[]} items */
 export const distinctDues = (items) => [...new Set(items.map((i) => i.due).filter(Boolean))];
 
-/** @type {(string|undefined)[]} */
+/** @type {unknown[]} */
 const FOLLOWUP_CORRECTION_TYPES = ["extension", "referral", "referralUpdate", "compliance"];
-/** @param {DocumentRecord} src @param {string|undefined} type */
+/** @param {{type?:unknown,fromReinspId?:unknown}} src @param {unknown} type */
 export function recordCorrectionTypeAllowed(src, type) {
   if (type === src.type) return true;
   if (specialType(src.type)) return false;
