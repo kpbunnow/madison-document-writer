@@ -504,6 +504,7 @@
     "helper/server.py",
     "helper/session-bootstrap.js",
     "helper/snow_rules.py",
+    "helper/special_documents.py",
     "helper/ssrs_fetch.ps1",
     "helper/ssrs_reports.py",
     "helper/trusted-connections.json",

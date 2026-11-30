@@ -40,6 +40,7 @@
       "helper/projection_values.py",
       "helper/citation_pricing.py",
       "helper/case_store.py",
+      "helper/special_documents.py",
       "helper/cash_validation.py",
       "helper/issuance_validation.py",
       "helper/install_release.py",
