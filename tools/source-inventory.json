@@ -510,6 +510,7 @@
     "helper/special_documents.py",
     "helper/ssrs_fetch.ps1",
     "helper/ssrs_reports.py",
+    "helper/store_files.py",
     "helper/trusted-connections.json",
     "helper/trusted_connections.py",
     "helper/vendor/python/rfc8785-0.1.4.dist-info/LICENSE",
