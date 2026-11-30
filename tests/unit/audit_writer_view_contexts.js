@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* View contexts retain scoped identities and read replaced workspace data only when called. */
 const assert = require("assert/strict");
@@ -35,10 +36,8 @@ const scopes = {
 };
 const core = parse(fs.readFileSync(path.join(directory, "app_core.js"), "utf8"));
 const calls = new Map();
-for (const statement of core.body) {
-  const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-  for (const d of declaration?.declarations || []) if (scopes[d.init?.callee?.name]) calls.set(d.init.callee.name, d.init);
-}
+// Construction order across app_core.js and the service-area modules it composes.
+for (const d of writerDeclarations()) if (scopes[d.init?.callee?.name]) calls.set(d.init.callee.name, d.init);
 assert.deepEqual([...calls.keys()], Object.keys(scopes), "context composition order remains explicit");
 for (const [factory, names] of Object.entries(scopes)) {
   const call = calls.get(factory);
