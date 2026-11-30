@@ -18,6 +18,7 @@
     "app/modules/citation_policy.js",
     "app/modules/workspace_state.js",
     "app/modules/editor_state.js",
-    "app/modules/startup_state.js"
+    "app/modules/startup_state.js",
+    "app/modules/draft_save_controls.js"
   ]
 }

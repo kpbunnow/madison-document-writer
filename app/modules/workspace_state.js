@@ -3,6 +3,8 @@
    Accessors resolve the current backing value on every read/write; construction reads nothing. */
 import { WriterState } from "./state.js";
 
+/** Accessors over the shared store; frozen so no new keys appear, while each setter still writes the store.
+ * @type {Pick<import("./state.js").WriterStore, "CASES" | "DOCS" | "REINSP" | "EVENTS" | "PENDING" | "DIRTY" | "CASEDIR" | "DIRNAME" | "NEEDGRANT" | "LASTINDEX" | "LASTWRITE" | "WORKFLOW_PREFS" | "SAVE_CHECKPOINTS" | "PREFLIGHT_CONFLICT" | "PREFLIGHT_NOTICE" | "PREFLIGHT_SEQ" | "seq" | "IDBCONN" | "TIMELINE_CASE" | "TIMELINE_FILTER" | "ARTIFACT_IDENTITY" | "ARTIFACT_LOCATIONS" | "ARTIFACT_SEQ" | "ARTIFACT_VERIFY" | "OUTBOX_FILES">} */
 export const workspaceState = Object.freeze({
   get CASES() {
     return WriterState.CASES;

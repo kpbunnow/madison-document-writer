@@ -2,6 +2,8 @@
 /* Editor view pointer, work buffer and local interaction state. Core retains initialization order. */
 import { WriterState } from "./state.js";
 
+/** Accessors over the shared store; frozen so no new keys appear, while each setter still writes the store.
+ * @type {Pick<import("./state.js").WriterStore, "state" | "WORK" | "LOCAL_SAVE" | "draftTimer" | "RECORD_ATTEMPTS" | "AMENDMENT_BUSY" | "FILING_ACTIVE" | "undoFn" | "WORK_PATCH" | "LOCAL_CHANGED" | "LOCAL_SAVE_CHAIN" | "dragging" | "groupOld" | "RESOLUTION_BUSY" | "SAFETY_HEALTH" | "SAFETY_LOCK">} */
 export const editorState = Object.freeze({
   get state() {
     return WriterState.state;

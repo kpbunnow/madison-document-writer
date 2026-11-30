@@ -2,6 +2,8 @@
 /* Startup coordination only. Core retains lock, promise and channel initialization order. */
 import { WriterState } from "./state.js";
 
+/** Accessors over the shared store; frozen so no new keys appear, while each setter still writes the store.
+ * @type {Pick<import("./state.js").WriterStore, "STARTUP_STATUS" | "STARTUP_ERROR" | "WRITER_READY" | "WRITER_ACCESS" | "WRITER_CHANNEL" | "releaseWriterReady" | "releaseWorkspaceLock" | "WORKSPACE_RESTORED" | "HELPER" | "HANDOFF_SEQ" | "RETURN_ACK" | "REPORT_RETURN">} */
 export const startupState = Object.freeze({
   get STARTUP_STATUS() {
     return WriterState.STARTUP_STATUS;
