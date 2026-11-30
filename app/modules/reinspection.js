@@ -250,10 +250,12 @@ function worksheetOpenVerdict({ r, open, srcLabel, done, referred }) {
   return html`<div class="banner info"><div><strong>${open} item${worksheetPlural(open, "", "s")} carr${worksheetPlural(open, "ies", "y")} forward${done ? ", " + done + " corrected" : ""}.</strong> ${raw(worksheetFollowupExplanation({ referred, r }))} Item numbers stay as they are on the ${srcLabel.toLowerCase()}.</div></div>`;
 }
 
-function worksheetVerdictHTML({ closed, r, open, left, srcLabel, badDue, done, referred }) {
+function worksheetVerdictHTML({ closed, r, open, left, src, srcLabel, badDue, done, referred }) {
   if (closed) return worksheetClosedVerdict(r, open);
   if (left)
     return html`<div class="banner info"><div><strong>${left} item${worksheetPlural(left, "", "s")} still to result.</strong> Every item on the ${srcLabel.toLowerCase()} needs an outcome before you create a draft.${raw(editor.state.riWalk ? "" : BATCH_BUTTONS)}</div></div>`;
+  if (!open && src.items.some((it) => !it.withdrawn && citationOnlyItem(it)))
+    return html`<div class="banner ok"><div><strong>All items requiring follow-up were corrected.</strong> Write the compliance letter to close the remaining case work. Items closed by the initial citation are not marked corrected.</div></div>`;
   if (!open)
     return html`<div class="banner ok"><div><strong>Everything on this ${srcLabel.toLowerCase()} was corrected.</strong> Write the compliance letter to tell the owner the case is closed. It records the visit and carries the date each item was met.</div></div>`;
   if (badDue.length && ["extension", "bestInterestExtension", "citation"].includes(r.followupIntent))
@@ -1218,7 +1220,7 @@ function reinspectionScreenReinspect(services) {
     editableWalkItem: (...args) => reinspectionEditableWalkItem(services, ...args),
     walkItemReady: (...args) => reinspectionWalkItemReady(services, ...args),
   });
-  const verdict = worksheetVerdictHTML({ closed, r, open, left, srcLabel, badDue, done, referred });
+  const verdict = worksheetVerdictHTML({ closed, r, open, left, src, srcLabel, badDue, done, referred });
 
   return services.ui.shell(
     k.address,

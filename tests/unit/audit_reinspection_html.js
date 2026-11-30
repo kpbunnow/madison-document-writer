@@ -252,6 +252,47 @@ const assert = require("node:assert/strict"),
       extra: false,
       intent: "extension",
     };
+  // Citation-only closure never claims the item was physically corrected, even under a row filter.
+  let citationVerdicts = 0;
+  for (const citationOnly of [false, true]) {
+    for (const outcome of ["corrected", "", "none"]) {
+      for (const filter of ["", "corrected"]) {
+        flags = {
+          ...defaults,
+          filter,
+          intent: "compliance",
+          items: [
+            { ...baseItem, oc: "corrected" },
+            { ...baseItem, oc: outcome },
+          ],
+        };
+        reset();
+        if (citationOnly) {
+          Object.assign(s.DOCS[0].items[0], { dueExempt: "initial-citation-only", due: "", done: false });
+          s.REINSP[0].results.i0 = { oc: "none", carried: true, on: "", due: "", note: "", cite: false };
+        }
+        const before = JSON.stringify(s);
+        template.innerHTML = api.screenReinspect();
+        const text = template.content.textContent;
+        if (outcome === "corrected") {
+          assert.equal(text.includes("Everything on this official notice was corrected."), !citationOnly);
+          assert.equal(text.includes("All items requiring follow-up were corrected."), citationOnly);
+          if (citationOnly) assert.match(text, /Items closed by the initial citation are not marked corrected/);
+        } else {
+          assert.doesNotMatch(text, /Everything on this.*was corrected|All items requiring follow-up were corrected/);
+          assert.match(text, outcome ? /1 item carries forward/ : /1 item still to result/);
+        }
+        if (citationOnly && !filter) {
+          const row = template.content.querySelector('[data-ri-item="i0"]');
+          assert.match(row.textContent, /Closed by initial citation; no follow-up required/);
+          assert.equal(row.querySelector("[data-ridue], [data-setoc]:not([disabled])"), null);
+        }
+        assert.equal(JSON.stringify(s), before, "screen wording never changes issued facts or recorded outcomes");
+        citationVerdicts++;
+      }
+    }
+  }
+  console.log("PASS " + citationVerdicts + " actual worksheet verdicts: citation-only, ordinary, outstanding, unanswered and filtered");
   for (const filter of ["", "open", "corrected", "todo"])
     for (const oc of ["", "none", "corrected", "progress", "noaccess", "withdrawn"]) compare({ ...defaults, filter, items: [{ ...baseItem, oc }] });
   compare({ ...defaults, missing: true });
