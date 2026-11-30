@@ -22,7 +22,7 @@ export type VisitRecord = {
   date?: string;
   time?: string;
   inspectorId?: string;
-  results?: Record<string, VisitResult>;
+  results: Record<string, VisitResult>;
   [key: string]: unknown;
 };
 
