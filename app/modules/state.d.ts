@@ -32,7 +32,7 @@ export type PendingSave = { cid: string; name: string; body: string; at?: string
 /** The editor's current view: which screen, document, visit, modal and picker are showing. */
 export type EditorView = {
   screen: string;
-  docId: string | null;
+  docId: string | null | undefined;
   reinspId: string | null;
   modal: string | null;
   acc: unknown;

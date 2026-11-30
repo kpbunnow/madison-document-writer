@@ -23,6 +23,7 @@
     "app/modules/pending_case_saves.js",
     "app/modules/case_save_workflow.js",
     "app/modules/inspection_facts.js",
-    "app/modules/publication_preparation.js"
+    "app/modules/publication_preparation.js",
+    "app/modules/publication_workflow.js"
   ]
 }
