@@ -145,6 +145,14 @@ def _validate_followup_visit(*, visits, source, documents, snap, items, rid, sup
             raise ValueError("The document and recorded inspection outcomes disagree")
 
 
+def _validate_reinspection_notice_outcomes(items, source):
+    # A Reinspection Notice is a status update: it never assigns, moves or removes a due date.
+    if all(i.get("done") or i.get("withdrawn") or citation_only_item(i) for i in items):
+        raise ValueError("A Reinspection Notice needs at least one outstanding item")
+    if any(not i.get("withdrawn") and (i.get("due") or "") != (p.get("due") or "") for i, p in zip(items, source["items"])):
+        raise ValueError("A Reinspection Notice keeps every due date as assigned")
+
+
 def _validate_followup_outcomes(*, kind, items, source):
     if kind == "compliance" and any((not i.get("done") and (not i.get("withdrawn")) and not citation_only_item(i) for i in items)):
         raise ValueError("A compliance letter cannot close unresolved items")
@@ -152,11 +160,7 @@ def _validate_followup_outcomes(*, kind, items, source):
         if previous.get("withdrawn") and (not item.get("withdrawn")) or (previous.get("done") and (not item.get("done"))):
             raise ValueError("Prior compliance and withdrawals must remain in later documents")
     if kind == "reinspectionNotice":
-        # A Reinspection Notice is a status update: it never assigns, moves or removes a due date.
-        if all(i.get("done") or i.get("withdrawn") or citation_only_item(i) for i in items):
-            raise ValueError("A Reinspection Notice needs at least one outstanding item")
-        if any(not i.get("withdrawn") and (i.get("due") or "") != (p.get("due") or "") for i, p in zip(items, source["items"])):
-            raise ValueError("A Reinspection Notice keeps every due date as assigned")
+        _validate_reinspection_notice_outcomes(items, source)
 
 
 def _validate_new_citation_numbers(*, items, documents, snap, fold=False):
