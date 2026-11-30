@@ -1,10 +1,18 @@
 # Writer service areas
 
-`app/modules/app_core.js` is the Writer's composition root. Its service owners are grouped into eight labelled sections (`/* ===== Service area: … ===== */`) in their original construction order, and the small base helpers that every area uses live in `app/modules/app_base.js`. The areas are moving out of `app_core.js` into one service-area module each (`*_area.js`); the table below shows which have moved.
+`app/modules/app_core.js` is the Writer's composition root. Its service owners are grouped into eight labelled sections (`/* ===== Service area: … ===== */`) in their original construction order, and the small base helpers that every area uses live in `app/modules/app_base.js`. Seven areas live in one service-area module each (`*_area.js`). `app_core.js` composes them, and keeps only the eighth section, Core wiring and startup, which is the root's own startup sequence.
 
 ## From one root to area modules
 
-Maintainability item 2 measured the owners' lazy dependencies before choosing a layout. Every area reaches into four to seven others, in both directions, and many references point at owners that are constructed later. On the owner's decision of 2026-11-13 the areas first stayed in one root, grouped and measured. On 2026-11-30 the owner reversed that decision and approved the full split by area, delivered in several pull requests of one or two areas each, each through its own Full gate.
+Maintainability item 2 measured the owners' lazy dependencies before choosing a layout. Every area reaches into four to seven others, in both directions, and many references point at owners that are constructed later. On the owner's decision of 2026-11-13 the areas first stayed in one root, grouped and measured. On 2026-11-30 the owner reversed that decision and approved the full split by area, delivered in several pull requests of one or two areas each, each through its own Full gate. The seven owner areas moved in four such pull requests.
+
+Core wiring and startup stays in `app_core.js`. It is not a group of service owners. It is the startup sequence itself:
+- `WriterState` initialization.
+- The 58 feature-event registrations, each at its recorded startup checkpoint (`tests/fixtures/feature_event_order.json`).
+- The test seams.
+- `bootStorage` and the first render.
+
+Its two owners, `A11Y` and `writerStartup`, are constructed at fixed points inside that sequence. Moving the section into a factory would only rename the root and put those checkpoints at risk.
 
 An area module exports one factory, `createXArea(core)`, that constructs the area's owners in their original order and returns the functions `app_core.js` exports. `app_core.js` calls it inside the area's section, at the area's original place in construction order, and re-exports the returned functions under their existing names.
 
@@ -28,7 +36,7 @@ Cross-area dependencies count the distinct services one area takes from another 
 | Storage and recovery | `storage_area.js` | 10 | `workspaceDatabase`, `draftPersistence`, `sharedCaseStorage`, `pendingCaseSaves`, … | 19 | 45 |
 | Documents and history | `documents_area.js` | 21 | `recoveryUI`, `catalogForms`, `recordHistory`, `inspectionHistory`, … | 53 | 71 |
 | Event owners | `events_area.js` | 16 | `utilityEvents`, `recoveryEvents`, `catalogEvents`, `safetyEvents`, … | 143 | 2 |
-| Core wiring and startup | `app_core.js` | 2 | `A11Y`, `writerStartup` | 12 | 44 |
+| Core wiring and startup | `app_core.js` (root) | 2 | `A11Y`, `writerStartup` | 12 | 44 |
 | base (`app_base.js`) | — | — | `uid`, `MINDUE`, `FS_OK`, `IDB_OK`, `CASEDIR_EXPECT`, `storageMode`, `COMMITTED` | 0 | 0 |
 
 The Core wiring and startup section also holds the listener registrations, test seams and startup that run after every owner exists.
