@@ -53,19 +53,7 @@ def build(test=False):
 build()
 subprocess.run(["node", "node_modules/eslint/bin/eslint.js", "app/assets/shared.js", "app/modules"], cwd=ROOT, check=True)
 subprocess.run(
-    [
-        "node",
-        "node_modules/typescript/bin/tsc",
-        "--allowJs",
-        "--checkJs",
-        "--strict",
-        "--noEmit",
-        "--target",
-        "ES2022",
-        "--lib",
-        "ES2022,DOM",
-        *json.loads((ROOT / "tools/checked-js.json").read_text(encoding="utf-8"))["entries"],
-    ],
+    ["node", "tools/checked_tsc.cjs", *json.loads((ROOT / "tools/checked-js.json").read_text(encoding="utf-8"))["entries"]],
     cwd=ROOT,
     check=True,
 )

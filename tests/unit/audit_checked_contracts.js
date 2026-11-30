@@ -8,26 +8,8 @@ const assert = require("node:assert/strict"),
   { spawnSync } = require("node:child_process");
 const ROOT = path.resolve(__dirname, "../..");
 const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js.json"), "utf8"));
-const tsc = (files) =>
-  spawnSync(
-    process.execPath,
-    [
-      path.join(ROOT, "node_modules/typescript/bin/tsc"),
-      "--allowJs",
-      "--checkJs",
-      "--strict",
-      "--noEmit",
-      "--target",
-      "ES2022",
-      "--lib",
-      "ES2022,DOM",
-      ...files,
-    ],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-    },
-  );
+const { checkedTsc } = require(path.join(ROOT, "tools/checked_tsc.cjs"));
+const tsc = (files) => checkedTsc(files);
 
 const clean = tsc(entries);
 assert.equal(clean.status, 0, "checked entries compile:\n" + clean.stdout);

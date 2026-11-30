@@ -47,23 +47,7 @@ function logicLines(text) {
 }
 
 function checkedFiles() {
-  const run = spawnSync(
-    process.execPath,
-    [
-      "node_modules/typescript/bin/tsc",
-      "--allowJs",
-      "--checkJs",
-      "--strict",
-      "--noEmit",
-      "--target",
-      "ES2022",
-      "--lib",
-      "ES2022,DOM",
-      "--listFilesOnly",
-      ...CHECKED_ENTRIES,
-    ],
-    { cwd: ROOT, encoding: "utf8" },
-  );
+  const run = require("./checked_tsc.cjs").checkedTsc(CHECKED_ENTRIES, ["--listFilesOnly"]);
   if (run.status) throw new Error("tsc --listFilesOnly failed: " + (run.stderr || run.stdout));
   return run.stdout
     .split("\n")

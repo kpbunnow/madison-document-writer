@@ -10,9 +10,13 @@ const SUMMARY_VERSION = 6;
 /* Notices/follow-ups may be scheduled five City calendar days ahead.
    Citations may not be future-mailed; their issue date equals mailing date.
    build.py exports this single policy to the helper's calendar_policy.json. */
+/** @type {number} */
 const MAILED_MAX_DAYS_AHEAD = 5;
+/** @type {number} */
 const CITATION_MAX_DAYS_AHEAD = 0;
+/** @param {unknown} value */
 const validCaseNumber = (value) => typeof value === "string" && /^[A-Za-z0-9-]{3,80}$/.test(value);
+/** @param {unknown} value @returns {string} */
 const caseNumberKey = (value) =>
   typeof value === "string" && value.trim() && value.trim().length <= 80 && !/[\x00-\x1f\x7f]/.test(value)
     ? value
@@ -21,11 +25,13 @@ const caseNumberKey = (value) =>
         .trim()
         .toLowerCase()
     : "";
+/** @param {string} type @param {string} [day] */
 function mailingMaxDay(type, day = recordDay(new Date())) {
   const d = new Date(day + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + (type === "citation" ? CITATION_MAX_DAYS_AHEAD : MAILED_MAX_DAYS_AHEAD));
   return d.toISOString().slice(0, 10);
 }
+/** @param {string} type */
 function mailingDateMessage(type) {
   const days = type === "citation" ? CITATION_MAX_DAYS_AHEAD : MAILED_MAX_DAYS_AHEAD;
   return (
@@ -40,6 +46,7 @@ const SUMMARY_DIR = "Reporting Index";
 
 /* A parcel as the city's parcel layer keys it: exactly 12 digits, no dashes.
    Anything else is not a parcel number and returns ''. */
+/** @param {unknown} p */
 function normParcel(p) {
   const d = String(p == null ? "" : p).replace(/[\s-]/g, "");
   return /^\d{12}$/.test(d) ? d : "";
@@ -48,17 +55,20 @@ function normParcel(p) {
 /* Audit instants stay UTC; record-effective days follow the City's civil day,
    including daylight saving time. Never truncate a UTC timestamp for a day. */
 const recordDayFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
+/** @param {string|number|Date|null|undefined} value */
 function recordDay(value) {
   if (!value) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return String(value);
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   const parts = recordDayFormatter.formatToParts(date);
+  /** @param {string} key */
   const get = (key) => (parts.find((p) => p.type === key) || {}).value || "";
   return get("year") + "-" + get("month") + "-" + get("day");
 }
 
 /* RFC 4180 with spreadsheet formula neutralization for textual values. */
+/** @param {unknown[][]} rows */
 function csvText(rows) {
   return (
     "\uFEFF" +
@@ -76,6 +86,7 @@ function csvText(rows) {
     "\r\n"
   );
 }
+/** @param {string} name @param {string} text @param {string} type */
 function downloadText(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type })),
     link = document.createElement("a");
