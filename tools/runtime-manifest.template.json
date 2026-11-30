@@ -28,6 +28,7 @@
     "shared_citation_history.py",
     "store_files.py",
     "case_shape.py",
+    "catalog_publication.py",
     "cash_validation.py",
     "issuance_validation.py",
     "case_projection.py",
@@ -172,6 +173,7 @@
     "shared_citation_history.py": "helper/shared_citation_history.py",
     "store_files.py": "helper/store_files.py",
     "case_shape.py": "helper/case_shape.py",
+    "catalog_publication.py": "helper/catalog_publication.py",
     "citation_disposition.py": "helper/citation_disposition.py",
     "json_numbers.py": "helper/json_numbers.py"
   }

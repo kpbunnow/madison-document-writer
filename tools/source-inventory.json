@@ -476,6 +476,7 @@
     "helper/case_shape.py",
     "helper/case_store.py",
     "helper/cash_validation.py",
+    "helper/catalog_publication.py",
     "helper/citation_disposition.py",
     "helper/citation_pricing.py",
     "helper/city-timezone.tzif",
