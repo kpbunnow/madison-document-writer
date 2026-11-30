@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Import can be composed without Writer startup; stale/failed shared reads never authorize acceptance. */
 const assert = require("assert/strict"),
@@ -24,7 +25,7 @@ walk(parse("accela_import"), (node) => {
 assert.equal(required.size, 21, "import keeps only its UI/peer adapters");
 for (const name of ["parseTime", "parseDate", "validISO", "inspAt", "sameInspection", "inspectionIdentity", "inspectionUsed"])
   assert.equal(required.has(name), false, "shared facts must not be wired back through core");
-const declarations = parse("app_core").body.flatMap((node) => (node.declaration || node).declarations || []),
+const declarations = writerDeclarations(),
   construction = declarations.find((d) => d.id.name === "accelaImport");
 assert.equal(construction.init.callee.name, "createAccelaImport");
 assert.ok(declarations.findIndex((d) => d.id.name === "addressParser") < declarations.indexOf(construction));

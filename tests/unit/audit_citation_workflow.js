@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Citation and item-selection owners preserve charge phases, retained prices and private wording. */
 const assert = require("assert/strict"),
@@ -14,7 +15,7 @@ function walk(n, visit) {
   visit(n);
   Object.values(n).forEach((c) => walk(c, visit));
 }
-const decl = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const decl = writerDeclarations();
 const interfaces = {
   citation_workflow: [
     "administration",

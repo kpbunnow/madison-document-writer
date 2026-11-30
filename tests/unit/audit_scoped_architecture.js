@@ -34,7 +34,11 @@ for (const name of boundaries) {
   }
 }
 assert.equal(fields.size, 70, "review any change to the existing root-state surface");
-const census = compositionCensus(fs.readFileSync(path.join(directory, "app_core.js"), "utf8"));
+// Writer composition is app_core.js plus the service-area modules it composes.
+const compositionFiles = ["app_core.js", ...fs.readdirSync(directory).filter((name) => /^[a-z_]+_area\.js$/.test(name))];
+const census = compositionFiles
+  .map((name) => compositionCensus(fs.readFileSync(path.join(directory, name), "utf8")))
+  .reduce((total, counts) => Object.fromEntries(Object.entries(total).map(([key, value]) => [key, value + counts[key]])));
 assert.ok(census.forwarders <= 19, "new transparent forwarding boilerplate must use declared composition");
 assert.ok(census.getters <= 8, "retain only the reviewed custom getter compositions");
 assert.deepEqual(

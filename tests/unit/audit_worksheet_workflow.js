@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent worksheet validation and reversible working-paper transitions. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ walk(parse("worksheet_workflow"), (n) => {
   }
 });
 assert.deepEqual([...used].sort(), ["sourceDocFor", "today", "dueCheck", "saveDrafts", "render", "toast", "clearWalk"].sort());
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   entry = entries.find((n) => n.id.name === "worksheetWorkflow");
 assert.equal(entry.init.callee.name, "createWorksheetWorkflow");
 assert.deepEqual(new Set(serviceComposition(entry.init.arguments[0]).properties.map((p) => p.key.name)), used);

@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent whole-workspace backup coordination, with real record validation/projection. */
 const assert = require("assert/strict"),
@@ -37,7 +38,7 @@ assert.deepEqual(
     "today",
   ].sort(),
 );
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   entry = entries.find((n) => n.id.name === "workspaceBackup");
 assert.equal(entry.init.callee.name, "createWorkspaceBackup");
 assert.deepEqual(new Set(serviceComposition(entry.init.arguments[0]).properties.map((p) => p.key.name)), used);

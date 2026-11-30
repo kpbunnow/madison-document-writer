@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Inert source snapshots and notification/placeholder owners, without Writer startup. */
 const assert = require("assert/strict"),
@@ -19,7 +20,7 @@ const defs = {
   documentFeedback: ["document_feedback", "createDocumentFeedback", ["A11Y", "isLocked", "document", "Event"]],
   documentSources: ["document_sources", "createDocumentSources", ["snow", "initialOrderCitation", "docBody", "docBlocks"]],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let previous = entries.findIndex((n) => n.id.name === "documentDelivery");
 for (const [name, [file, ctor, fields]] of Object.entries(defs)) {
   const used = new Set();

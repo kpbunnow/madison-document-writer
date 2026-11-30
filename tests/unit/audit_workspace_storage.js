@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Device database access and draft persistence remain independently loadable and ordered. */
 const assert = require("assert/strict"),
@@ -14,7 +15,7 @@ function walk(n, visit) {
   visit(n);
   Object.values(n).forEach((c) => walk(c, visit));
 }
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const declarations = writerDeclarations();
 const interfaces = {
   workspace_database: ["IDB_OK", "indexedDB"],
   draft_persistence: [

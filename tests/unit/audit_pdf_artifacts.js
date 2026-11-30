@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Retained PDF operations preserve synchronous popups, stale-response and identity boundaries. */
 const assert = require("assert/strict"),
@@ -23,7 +24,7 @@ walk(parse("pdf_artifacts"), (node) => {
   }
 });
 assert.deepEqual([...required].sort(), ["A11Y", "helperJSON", "navigation", "render", "toast"]);
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   construction = declarations.find((n) => n.id.name === "pdfArtifacts");
 assert.equal(construction.init.callee.name, "createPdfArtifacts");
 assert.ok(declarations.indexOf(construction) > declarations.findIndex((n) => n.id.name === "caseActivity"));

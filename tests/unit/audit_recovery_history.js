@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Recovery controls/presentation, catalog forms and read-only document history without Writer startup. */
 const assert = require("assert/strict"),
@@ -36,7 +37,7 @@ const expected = {
   catalogForms: ["catalog_forms", "createCatalogForms", ["localStorage"]],
   recordHistory: ["record_history", "createRecordHistory", ["fmtDate"]],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let previous = entries.findIndex((n) => n.id.name === "worksheetWorkflow");
 for (const [name, [file, ctor, fields]] of Object.entries(expected)) {
   const used = new Set();

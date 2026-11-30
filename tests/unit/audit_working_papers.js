@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Isolated citation drafts, visit recording and lossless working-control capture. */
 const assert = require("assert/strict"),
@@ -36,7 +37,7 @@ const defs = {
   ],
   visitRecording: ["visit_recording", "createVisitRecording", ["appendEvent", "saveDrafts", "toast", "fmtDate", "render"]],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let previous = entries.findIndex((n) => n.id.name === "recordActions");
 for (const [name, [file, ctor, fields]] of Object.entries(defs)) {
   const used = new Set();

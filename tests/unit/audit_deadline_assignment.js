@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Deadline planning and assignment preserve selection, draft and all-or-nothing boundaries. */
 const assert = require("assert/strict"),
@@ -23,7 +24,7 @@ walk(parse("deadline_assignment"), (n) => {
   }
 });
 assert.deepEqual([...required].sort(), ["A11Y", "MINDUE", "fmtDate", "isLocked", "navigation", "snow", "structEditable"]);
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((n) => n.id.name === "deadlineAssignment");
 assert.equal(entry.init.callee.name, "createDeadlineAssignment");
 assert.ok(declarations.indexOf(entry) > declarations.findIndex((n) => n.id.name === "writerHandoff"));

@@ -29,7 +29,7 @@ function ownerOf(node) {
   return null;
 }
 
-// Lazy dependencies: `() => name` resolvers and `get name() { return name; }` forwarders.
+// Lazy dependencies: `() => name` resolvers, `get name() { return name; }` getters and `(...args) => name(...args)` forwarders.
 function lazyReferences(node, out = []) {
   if (!node || typeof node !== "object") return out;
   if (Array.isArray(node)) {
@@ -37,6 +37,16 @@ function lazyReferences(node, out = []) {
     return out;
   }
   if (node.type === "ArrowFunctionExpression" && node.params.length === 0 && node.body.type === "Identifier") out.push(node.body.name);
+  if (
+    node.type === "ArrowFunctionExpression" &&
+    node.params.length === 1 &&
+    node.params[0].type === "RestElement" &&
+    node.body.type === "CallExpression" &&
+    node.body.callee.type === "Identifier" &&
+    node.body.arguments.length === 1 &&
+    node.body.arguments[0].type === "SpreadElement"
+  )
+    out.push(node.body.callee.name);
   if (node.type === "Property" && node.kind === "get" && node.value.body.body.length === 1) {
     const statement = node.value.body.body[0];
     if (statement.type === "ReturnStatement" && statement.argument?.type === "Identifier") out.push(statement.argument.name);
@@ -73,10 +83,11 @@ function serviceAreas(source = fs.readFileSync(CORE, "utf8")) {
     for (const name of lazyReferences(node)) {
       const target = baseNames.has(name) ? "base" : nameArea[name];
       if (!target || target === area) continue; // module imports and same-area references are not coupling
-      const key = area + " -> " + target;
-      coupling[key] = (coupling[key] || 0) + 1;
+      (coupling[area + " -> " + target] ||= new Set()).add(name);
     }
-  return { headers: headers.map((h) => h.area), owners: owners.map(({ owner, area }) => ({ owner, area })), coupling };
+  // Coupling is the number of distinct services one area reaches in another: an area module receives each once.
+  const counts = Object.fromEntries(Object.entries(coupling).map(([pair, names]) => [pair, names.size]));
+  return { headers: headers.map((h) => h.area), owners: owners.map(({ owner, area }) => ({ owner, area })), coupling: counts };
 }
 
 module.exports = { serviceAreas };

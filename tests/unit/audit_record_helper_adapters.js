@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Actual authenticated JSON adapter, summary projection adapter and direct record operations. */
 const assert = require("assert/strict"),
@@ -15,7 +16,7 @@ function walk(n, f) {
   f(n);
   Object.values(n).forEach((x) => walk(x, f));
 }
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 for (const [name, file, ctor] of [
   ["helperRequests", "helper_requests", "createHelperRequests"],
   ["caseSummaryAdapter", "case_summary_adapter", "createCaseSummaryAdapter"],

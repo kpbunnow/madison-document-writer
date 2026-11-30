@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Workspace tasks are read-only presentation of live records and existing policy/artifact facts. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ walk(parse("workspace_tasks"), (n) => {
   }
 });
 assert.deepEqual([...required].sort(), ["depositComplete", "fmtDate", "hasSetupWork"]);
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const declarations = writerDeclarations(),
   entry = declarations.find((n) => n.id.name === "workspaceTaskPresentation");
 assert.equal(entry.init.callee.name, "createWorkspaceTasks");
 assert.ok(declarations.indexOf(entry) > declarations.findIndex((n) => n.id.name === "deadlineAssignment"));

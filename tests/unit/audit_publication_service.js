@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Publication preparation and continuation load without recovery UI or Writer startup. */
 const assert = require("assert/strict"),
@@ -14,7 +15,7 @@ function walk(n, visit) {
   visit(n);
   Object.values(n).forEach((c) => walk(c, visit));
 }
-const declarations = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const declarations = writerDeclarations();
 const interfaces = {
   publication_preparation: [
     "snow",

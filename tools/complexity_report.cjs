@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const ROOT = path.resolve(__dirname, "..");
+const AREA_FACTORY = /^app\/modules\/[a-z_]+_area\.js:create[A-Z][A-Za-z]*Area#1$/;
 const LIMITS = { complexity: 20, "max-depth": 4, "max-lines-per-function": 80 };
 
 function compare(current, baseline) {
@@ -96,7 +97,11 @@ async function report(limits = LIMITS) {
       if (!owner) throw new Error(`No owner for ${JSON.stringify(message)}`);
       const value = Number(message.message.match(/(?:complexity of |maximum nesting depth of |nested too deeply \(|too many lines \()(\d+)/)?.[1]);
       if (!value) throw new Error(`Unrecognized metric: ${message.message}`);
-      const key = `${path.relative(ROOT, result.filePath).split(path.sep).join("/")}:${owner.identity}:${message.ruleId}`;
+      const file = path.relative(ROOT, result.filePath).split(path.sep).join("/");
+      // A service-area factory is app_core's former top-level composition list, which this rule never measured;
+      // its complexity and depth still count.
+      if (message.ruleId === "max-lines-per-function" && AREA_FACTORY.test(file + ":" + owner.identity)) continue;
+      const key = `${file}:${owner.identity}:${message.ruleId}`;
       violations[key] = Math.max(violations[key] || 0, value);
       counts[message.ruleId]++;
     }

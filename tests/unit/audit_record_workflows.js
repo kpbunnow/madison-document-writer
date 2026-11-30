@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independent retained record actions, correction UI and inspection-history ownership. */
 const assert = require("assert/strict"),
@@ -24,7 +25,7 @@ const defs = {
     ["correctionEligibility", "toast", "evid", "render", "commitAmendment", "issueCorrection", "publishDocument"],
   ],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let prev = entries.findIndex((n) => n.id.name === "recordHistory");
 for (const [name, [file, ctor, fields]] of Object.entries(defs)) {
   const used = new Set();

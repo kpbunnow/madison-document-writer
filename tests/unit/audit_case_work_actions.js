@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Workspace removals and reinspection entry load without startup or storage. */
 const assert = require("assert/strict"),
@@ -22,7 +23,7 @@ const defs = {
     ["snow", "recordIntegrity", "clearWalk", "restoreWalkFor", "uid", "saveDrafts", "render", "sourceDocFor", "unissuedVisitFor", "today", "toast"],
   ],
 };
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []);
+const entries = writerDeclarations();
 let prev = entries.findIndex((n) => n.id.name === "draftSaveControls");
 for (const [name, [file, ctor, fields]] of Object.entries(defs)) {
   const used = new Set();

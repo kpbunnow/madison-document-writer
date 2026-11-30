@@ -1,3 +1,4 @@
+const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Automatic recovery snapshots and serialized latest-state writes, without Writer startup. */
 const assert = require("assert/strict"),
@@ -36,7 +37,7 @@ assert.deepEqual(
     "clearTimeout",
   ].sort(),
 );
-const entries = parse("app_core").body.flatMap((n) => (n.declaration || n).declarations || []),
+const entries = writerDeclarations(),
   entry = entries.find((n) => n.id.name === "automaticRecovery");
 assert.equal(entry.init.callee.name, "createAutomaticRecovery");
 assert.deepEqual(new Set(serviceComposition(entry.init.arguments[0]).properties.map((p) => p.key.name)), used);
