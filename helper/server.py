@@ -31,6 +31,11 @@ GET  /reporting/areas      alder district and ZIP outlines, where available
 from runtime_paths import UPDATE_BLOCKED, deployed_build, resource as _resource
 
 import http.server, socketserver, json, os, sys, subprocess, tempfile, shutil, threading, time  # noqa: F401 - tests and retained references use this name on server
+
+# When the helper runs as a script this module is __main__. The owners it composes (reporting_index, pdf_filing,
+# draft_backups, catalog_reviews, handler_reads, handler_posts) reach it with `import server`; registering this
+# running module under that name makes them read its live state and session secrets instead of importing a copy.
+sys.modules.setdefault("server", sys.modules[__name__])
 from pathlib import Path
 from json_numbers import finite_json
 
