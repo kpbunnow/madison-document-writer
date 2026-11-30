@@ -179,19 +179,27 @@ function priorRecordMatch(k, ordinanceEntry, respondent) {
   return { siteSeason, differentOwner };
 }
 
+// The item's citation and violation date when it counts toward this charge's prior offenses; null otherwise.
+function countedPriorCitation(services, key, { case: k, document: d }, i, { ordinanceEntry, violationDate }, seen) {
+  if (!i.cite || i.withdrawn) return null;
+  const c = ownValue(d.cits, i.id),
+    f = c && services.lookupForf([c.ord], key(i), c.scheduleEntryId, c.pricedOn || c.issued);
+  const date = c?.violDate || d.inspDate || k.date;
+  if (f?.id !== ordinanceEntry.id || !withinWindow(date, violationDate, f.window) || seen.has(c.num)) return null;
+  return { c, date };
+}
+
 function appendPriorCitations(services, key, record, query, out, seen) {
-  const { ordinanceEntry, respondent, violationDate } = query;
+  const { ordinanceEntry, respondent } = query;
   const k = record.case,
     d = record.document;
   const match = priorRecordMatch(k, ordinanceEntry, respondent);
   if (!match) return;
   const { siteSeason, differentOwner } = match;
   for (const i of d.items || []) {
-    if (!i.cite || i.withdrawn) continue;
-    const c = ownValue(d.cits, i.id),
-      f = c && services.lookupForf([c.ord], key(i), c.scheduleEntryId, c.pricedOn || c.issued);
-    const date = c?.violDate || d.inspDate || k.date;
-    if (f?.id !== ordinanceEntry.id || !withinWindow(date, violationDate, f.window) || seen.has(c.num)) continue;
+    const counted = countedPriorCitation(services, key, record, i, query, seen);
+    if (!counted) continue;
+    const { c, date } = counted;
     seen.add(c.num);
     out.push({
       number: c.num,
