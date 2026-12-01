@@ -26,5 +26,9 @@ if (require.main === module) {
   const run = checkedTsc(process.argv.slice(2));
   process.stdout.write(run.stdout || "");
   process.stderr.write(run.stderr || "");
-  process.exitCode = run.status;
+  if (run.status == null) {
+    const reason = run.error?.message || run.signal || "no exit status";
+    process.stderr.write("TypeScript did not complete: " + reason + "\n");
+  }
+  process.exitCode = run.status ?? 1;
 }

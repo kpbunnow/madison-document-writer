@@ -931,6 +931,7 @@
     "tests/unit/audit_check_focus_rules.js",
     "tests/unit/audit_check_target_rules.js",
     "tests/unit/audit_checked_contracts.js",
+    "tests/unit/audit_checked_tsc.js",
     "tests/unit/audit_citation_base_rules.py",
     "tests/unit/audit_citation_charges.js",
     "tests/unit/audit_citation_charges_parity.js",
