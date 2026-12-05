@@ -12,11 +12,11 @@
   "devDependencies": {
     "axe-core": "4.14.1",
     "esbuild": "0.28.2",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "fast-check": "4.11.0",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "jsdom": "31.0.1",
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "typescript": "7.0.2",
     "prettier": "3.10.1",
     "rrweb-cssom": "0.8.0"
