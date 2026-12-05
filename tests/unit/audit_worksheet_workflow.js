@@ -51,7 +51,7 @@ const copy = (v) => JSON.parse(JSON.stringify(v));
       {
         name: "data",
         setup(b) {
-          b.onLoad({ filter: /case_projection\.js$/ }, (args) => ({
+          b.onLoad({ filter: /case_projection_violations\.js$/ }, (args) => ({
             contents: fs
               .readFileSync(args.path, "utf8")
               .replace(

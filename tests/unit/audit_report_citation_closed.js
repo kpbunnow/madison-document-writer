@@ -1,13 +1,15 @@
 /* A violation closed by its citation (an initial citation-only item) and a snow case's item are not open (code review
    2026-11-27): the workbook's per-case Open violations and the property card now agree with Open violations by area.
    The retained owner is compiled beside the current one to show the earlier behavior. */
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
   acorn = require("acorn"),
   esbuild = require("esbuild");
 (async () => {
-  const source = fs.readFileSync("app/modules/reports_screens.js", "utf8"),
+  const source = unsplit(fs.readFileSync("app/modules/reports_screens.js", "utf8")),
     node = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" }).body.find((n) => n.declaration?.id?.name === "createReportsScreens");
   async function compile(contents) {
     const b = await esbuild.build({

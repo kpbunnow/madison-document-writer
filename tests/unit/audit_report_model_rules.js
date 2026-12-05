@@ -1,11 +1,13 @@
 /* Public Reports owner comparison pins model links, stale exclusions and lookup/service timing. */
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
   acorn = require("acorn"),
   esbuild = require("esbuild");
 (async () => {
-  const source = fs.readFileSync("app/modules/reports_services.js", "utf8"),
+  const source = unsplit(fs.readFileSync("app/modules/reports_services.js", "utf8")),
     factory = acorn
       .parse(source, { ecmaVersion: 2022, sourceType: "module" })
       .body.find((n) => n.declaration?.id?.name === "createReportsServices").declaration,

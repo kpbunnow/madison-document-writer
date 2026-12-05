@@ -5,10 +5,12 @@ const assert = require("assert/strict"),
   fs = require("fs"),
   path = require("path"),
   acorn = require("acorn"),
-  esbuild = require("esbuild");
+  esbuild = require("esbuild"),
+  { unsplit } = require("../fixtures/split_owners.cjs");
 const root = path.resolve(__dirname, "../.."),
   dir = path.join(root, "app/modules"),
-  parse = (n) => acorn.parse(fs.readFileSync(path.join(dir, n + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+  // A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+  parse = (n) => acorn.parse(unsplit(fs.readFileSync(path.join(dir, n + ".js"), "utf8")), { ecmaVersion: 2022, sourceType: "module" });
 function walk(n, f) {
   if (!n || typeof n !== "object") return;
   if (Array.isArray(n)) return n.forEach((c) => walk(c, f));

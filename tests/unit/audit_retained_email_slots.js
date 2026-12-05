@@ -1,4 +1,6 @@
 /* Accepted retained records can contain empty email slots; reads keep their indices and original facts. */
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   { JSDOM } = require("jsdom"),
@@ -10,7 +12,7 @@ const assert = require("node:assert/strict"),
     export {createRecipientWorkflow} from './recipient_workflow.js';
     export {initAddressParser} from './address_parser.js';
     export {createWorkingPapers} from './working_papers.js';`);
-  const privateOwner = (name, symbols) => compile(fs.readFileSync("app/modules/" + name + ".js", "utf8") + "\nexport {" + symbols + "};");
+  const privateOwner = (name, symbols) => compile(unsplit(fs.readFileSync("app/modules/" + name + ".js", "utf8")) + "\nexport {" + symbols + "};");
   const render = await privateOwner("document_render", "noticeMailRows"),
     correction = await privateOwner("correction_workflow", "recipientRows"),
     activity = await privateOwner("case_activity", "reminderDraftHTML"),
