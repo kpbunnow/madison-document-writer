@@ -5,6 +5,7 @@ import { clone, byTime, assignOwnData } from "./record_values.js";
 import { eventsFor } from "./writer_queries.js";
 import { clearProhibitedCitations } from "./document_rules.js";
 import { nowISO } from "./calendar.js";
+import { draftBundleFault } from "./draft_bundle_checks.js";
 
 // Local drafts coordinate snapshots, ordered writes and restoration; low-level database and UI access are supplied.
 function restoreDraftContext(b) {
@@ -62,13 +63,15 @@ export function createDraftPersistence(services) {
 
   async function restoreDrafts() {
     const b = await services.idbGet("drafts", services.IDB_OK);
-    if (Array.isArray(b?.cases) && b.cases.some((k) => !k || typeof k.id !== "string" || !k.id.trim()))
-      throw new Error("Saved workspace contains an invalid case identifier. Stored data has been kept for recovery.");
+    // Every part restoring applies is checked first; a damaged bundle replaces nothing and stays stored for recovery.
+    const fault = draftBundleFault(b);
+    if (fault) throw new Error("Saved workspace contains " + fault + ". Stored data has been kept for recovery.");
     restoreDraftContext(b);
     if (!b || !Array.isArray(b.cases)) return;
-    if (typeof b.seq === "number") workspace.seq = Math.max(workspace.seq, b.seq);
+    if (Number.isFinite(b.seq)) workspace.seq = Math.max(workspace.seq, b.seq);
     (b.cases || []).forEach((k) => {
-      if (!workspace.CASES.some((c) => c.id === k.id || c.number === k.number)) workspace.CASES.push(k);
+      // A legacy case saved without a number matches by identity only, so two such cases are both restored.
+      if (!workspace.CASES.some((c) => c.id === k.id || (k.number != null && c.number === k.number))) workspace.CASES.push(k);
     });
     // the history a draft depends on, restored before the draft is shown
     const evs = b.events || {};
