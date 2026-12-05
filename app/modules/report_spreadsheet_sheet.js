@@ -15,19 +15,24 @@ function spreadsheetShownValue(v) {
   return v == null ? "" : typeof v === "object" ? (v.d ? "00/00/0000" : v.m != null ? "$" + v.m.toFixed(2) : String(v.f)) : String(v);
 }
 
+/** A date ({d}), money ({m}) or one-decimal figure ({f}) cell; anything else is blank. */
+function spreadsheetObjectCell(services, r, v) {
+  if (v.d) return services.facts.validISO(v.d) ? `<c r="${r}" s="1"><v>${services.exports.excelDate(v.d)}</v></c>` : "";
+  if (v.m != null) return isFinite(v.m) ? `<c r="${r}" s="3"><v>${v.m}</v></c>` : "";
+  if (v.f != null) return isFinite(v.f) ? `<c r="${r}" s="4"><v>${Math.round(v.f * 10) / 10}</v></c>` : "";
+  return "";
+}
+
+const boldRow = (opt, ri) => (opt.header && ri === 0) || (opt.boldRows && opt.boldRows.indexOf(ri) >= 0);
+
 function spreadsheetCellXML(services, widths, opt, ri, ci, v) {
   const r = spreadsheetColumnName(ci) + (ri + 1);
   const shown = spreadsheetShownValue(v);
   widths[ci] = Math.max(widths[ci] || 8, Math.min(60, shown.length + 2));
   if (v == null || v === "") return "";
   if (typeof v === "number") return isFinite(v) ? `<c r="${r}"><v>${v}</v></c>` : "";
-  if (typeof v === "object") {
-    if (v.d) return services.facts.validISO(v.d) ? `<c r="${r}" s="1"><v>${services.exports.excelDate(v.d)}</v></c>` : "";
-    if (v.m != null) return isFinite(v.m) ? `<c r="${r}" s="3"><v>${v.m}</v></c>` : "";
-    if (v.f != null) return isFinite(v.f) ? `<c r="${r}" s="4"><v>${Math.round(v.f * 10) / 10}</v></c>` : "";
-    return "";
-  }
-  const bold = (opt.header && ri === 0) || (opt.boldRows && opt.boldRows.indexOf(ri) >= 0);
+  if (typeof v === "object") return spreadsheetObjectCell(services, r, v);
+  const bold = boldRow(opt, ri);
   return `<c r="${r}" t="inlineStr"${bold ? ' s="2"' : ""}><is><t xml:space="preserve">${services.exports.xesc(v)}</t></is></c>`;
 }
 

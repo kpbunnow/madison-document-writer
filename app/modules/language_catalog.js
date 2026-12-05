@@ -379,6 +379,26 @@ function languageCatalogLocalCaseWork(services, cid) {
   );
 }
 
+/* Why a shared case cannot be compared with the local one, or "" when it is an intact copy of the same case. */
+function sharedIdentityFault(services, local, shared) {
+  const fault =
+    services.recordIntegrity.status(shared.case).valid === false ? "This record was changed outside the program. Read-only." : caseFileFault(shared);
+  if (fault || caseNumberKey(shared.case.number) !== caseNumberKey(local.number) || shared.case.id !== local.id)
+    return fault || "The shared record has a different case identity";
+  return "";
+}
+
+/* Events missing from or changed in the shared copy since the checkpoint, and those it added. */
+function sharedEventDifferences(events, shared, checkpoint) {
+  const known = new Map(events.map((e) => [e.id, e])),
+    remote = new Map(shared.events.map((e) => [e.id, e]));
+  const baseline = new Set(checkpoint?.events || []);
+  const removed = [...known].filter(([id]) => !remote.has(id) && (!checkpoint || baseline.has(id)));
+  const altered = [...known].filter(([id, e]) => remote.has(id) && stableJSON(e) !== stableJSON(remote.get(id)));
+  const added = [...remote].filter(([id]) => !known.has(id));
+  return { known, baseline, removed, altered, added };
+}
+
 function languageCatalogCompareSharedCase(
   services,
   local,
@@ -387,16 +407,9 @@ function languageCatalogCompareSharedCase(
   checkpoint,
   unfinished = languageCatalogLocalCaseWork(services, local.id),
 ) {
-  const fault =
-    services.recordIntegrity.status(shared.case).valid === false ? "This record was changed outside the program. Read-only." : caseFileFault(shared);
-  if (fault || caseNumberKey(shared.case.number) !== caseNumberKey(local.number) || shared.case.id !== local.id)
-    return { kind: "invalid", detail: fault || "The shared record has a different case identity", fields: [] };
-  const known = new Map(events.map((e) => [e.id, e])),
-    remote = new Map(shared.events.map((e) => [e.id, e]));
-  const baseline = new Set(checkpoint?.events || []);
-  const removed = [...known].filter(([id]) => !remote.has(id) && (!checkpoint || baseline.has(id)));
-  const altered = [...known].filter(([id, e]) => remote.has(id) && stableJSON(e) !== stableJSON(remote.get(id)));
-  const added = [...remote].filter(([id]) => !known.has(id));
+  const invalid = sharedIdentityFault(services, local, shared);
+  if (invalid) return { kind: "invalid", detail: invalid, fields: [] };
+  const { known, baseline, removed, altered, added } = sharedEventDifferences(events, shared, checkpoint);
   if (removed.length || altered.length)
     return { kind: "history-conflict", detail: `${removed.length} locally known event(s) missing; ${altered.length} event(s) changed`, fields: [] };
   const fields = [],
@@ -519,27 +532,33 @@ function languageCatalogKeepChangedLocal(services) {
   c.continuation();
 }
 
+/* Replacing local work needs a recovery identity, no unconfirmed saves, and a valid shared file for the same case. */
+function requireReplaceableCase(services, c, k, key) {
+  if (!services.RECOVERY_WORKSPACE || !key) throw new Error("Recovery identity unavailable");
+  if (
+    workspace.PENDING.some((p) => p.cid === k.id) ||
+    workspace.DOCS.some((d) => d.caseId === k.id && d.pendingAmendment) ||
+    Object.values(editor.RECORD_ATTEMPTS).some((x) => x.cid === k.id)
+  )
+    throw new Error("Confirm pending save identities before replacing this case.");
+  if (caseFileFault(c.file) || c.file.case.id !== k.id) throw new Error("Shared case is invalid or has a different identity.");
+}
+
+const sameSharedFile = (fresh, file) => stableJSON(fresh.case) === stableJSON(file.case) && stableJSON(fresh.events) === stableJSON(file.events);
+
 async function languageCatalogOpenChangedShared(services) {
   const c = workspace.PREFLIGHT_CONFLICT,
     k = c && kase(c.cid);
   if (!k?.id || !c.file) return;
   try {
     const key = services.recoveryCaseKey(k.id);
-    if (!services.RECOVERY_WORKSPACE || !key) throw new Error("Recovery identity unavailable");
-    if (
-      workspace.PENDING.some((p) => p.cid === k.id) ||
-      workspace.DOCS.some((d) => d.caseId === k.id && d.pendingAmendment) ||
-      Object.values(editor.RECORD_ATTEMPTS).some((x) => x.cid === k.id)
-    )
-      throw new Error("Confirm pending save identities before replacing this case.");
-    if (caseFileFault(c.file) || c.file.case.id !== k.id) throw new Error("Shared case is invalid or has a different identity.");
+    requireReplaceableCase(services, c, k, key);
     const backup = services.recoverySnapshot(k.id, key);
     backup.preReplacement = true;
     await services.helperJSON("/draft-backups/write", { workspace: services.RECOVERY_WORKSPACE, case: key, backup });
     if (!confirm("Recovery copy saved. Replace local work for " + k.number + " with the current shared record?")) return;
     const fresh = await languageCatalogReadSharedCase(services, k);
-    if (stableJSON(fresh.case) !== stableJSON(c.file.case) || stableJSON(fresh.events) !== stableJSON(c.file.events))
-      throw new Error("Shared case changed again. Review it before replacing local work.");
+    if (!sameSharedFile(fresh, c.file)) throw new Error("Shared case changed again. Review it before replacing local work.");
     if (workspace.PREFLIGHT_CONFLICT !== c) return;
     await installChangedShared(services, k, fresh);
   } catch (e) {
@@ -720,8 +739,7 @@ async function languageCatalogApplyConflict(services) {
     editor.RESOLUTION_BUSY = true;
     document.querySelectorAll("#overlay button,#overlay input,#overlay select,#overlay textarea").forEach((el) => (el.disabled = true));
     const fresh = await languageCatalogReadSharedCase(services, kase(c.cid));
-    if (stableJSON(fresh.case) !== stableJSON(c.file.case) || stableJSON(fresh.events) !== stableJSON(c.file.events))
-      throw new Error("Shared case changed again; review it again before merging");
+    if (!sameSharedFile(fresh, c.file)) throw new Error("Shared case changed again; review it again before merging");
     const key = services.recoveryCaseKey(c.cid);
     if (!services.RECOVERY_WORKSPACE || !key) throw new Error("Recovery identity unavailable");
     const backup = services.recoverySnapshot(c.cid, key);
@@ -757,6 +775,28 @@ function languageCatalogSafetyCaseStatus(services, k) {
   return [result.status, result.label, result.action];
 }
 
+/* The focused control's identity, read before the panel is replaced. */
+function savedWorkFocus() {
+  const active = document.activeElement,
+    button = active?.closest("button"),
+    data = button ? { ...button.dataset } : null,
+    id = active?.id,
+    summary = active?.matches("summary") ? active.parentElement.dataset.savedDetail : "";
+  return { active, data, id, summary };
+}
+
+// Keep focus and disclosures during the late health response.
+function replaceSavedWorkPanel(services, cid, health) {
+  const dialog = document.getElementById("utility-dialog"),
+    panel = dialog.querySelector("[data-saved-work-panel]");
+  const open = [...panel.querySelectorAll("details[open][data-saved-detail]")].map((el) => el.dataset.savedDetail);
+  const { active, data, id, summary } = savedWorkFocus();
+  panel.outerHTML = savedWorkHTML(services.app_savedworkContext(), cid, health);
+  for (const key of open) dialog.querySelector('[data-saved-detail="' + key + '"]')?.setAttribute("open", "");
+  const target = savedWorkFocusTarget(dialog, summary, id, data);
+  if (active && !active.isConnected) (target || dialog.querySelector("[data-utility-close]"))?.focus({ preventScroll: true });
+}
+
 async function languageCatalogShowSafety(services, cid = "") {
   const context = services.navigation.utilityContext();
   let health;
@@ -774,19 +814,7 @@ async function languageCatalogShowSafety(services, cid = "") {
   }
   if (!services.navigation.utilityCurrent(context) || !document.querySelector("[data-saved-work-panel]")) return false;
   editor.SAFETY_HEALTH = health;
-  // Keep focus and disclosures during the late health response.
-  const dialog = document.getElementById("utility-dialog"),
-    panel = dialog.querySelector("[data-saved-work-panel]");
-  const open = [...panel.querySelectorAll("details[open][data-saved-detail]")].map((el) => el.dataset.savedDetail);
-  const active = document.activeElement,
-    button = active?.closest("button"),
-    data = button ? { ...button.dataset } : null,
-    id = active?.id,
-    summary = active?.matches("summary") ? active.parentElement.dataset.savedDetail : "";
-  panel.outerHTML = savedWorkHTML(services.app_savedworkContext(), cid, health);
-  for (const key of open) dialog.querySelector('[data-saved-detail="' + key + '"]')?.setAttribute("open", "");
-  const target = savedWorkFocusTarget(dialog, summary, id, data);
-  if (active && !active.isConnected) (target || dialog.querySelector("[data-utility-close]"))?.focus({ preventScroll: true });
+  replaceSavedWorkPanel(services, cid, health);
 }
 
 async function languageCatalogShowHealth(services, probe = false) {

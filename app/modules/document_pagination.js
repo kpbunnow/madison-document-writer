@@ -81,6 +81,26 @@ function overflowHistoryNotes(current, p, over, notesOf) {
   return restNotes;
 }
 
+const historyExhausted = (history, notesOf) => (!history || !history.children.length) && !notesOf().length;
+
+/* Later observations move to the continuation until the page fits or one observation remains. */
+function moveOverflowObservations(history, p, over, rest) {
+  while (history && over(p) && history.children.length > 1) {
+    rest.unshift(history.lastElementChild);
+    history.lastElementChild.remove();
+  }
+}
+
+// One observation can itself exceed a page. Split its note while
+// retaining the observation's date/outcome on each continuation.
+function splitOverlongObservation(history, p, over, rest) {
+  const observation = history?.firstElementChild,
+    note = observation?.lastElementChild;
+  if (over(p) && note?.tagName === "EM" && note.textContent.startsWith("Note: ")) {
+    splitHistoryObservation({ p, over, note, observation, rest });
+  }
+}
+
 function paginateRowHistory({ r, p, over, newPage }) {
   let current = r,
     previous = null;
@@ -92,23 +112,14 @@ function paginateRowHistory({ r, p, over, newPage }) {
     previous = progress;
     const history = current.querySelector(".visit-list"),
       notesOf = () => [...current.querySelectorAll(".corr [data-history-note]")];
-    if ((!history || !history.children.length) && !notesOf().length) break;
+    if (historyExhausted(history, notesOf)) break;
     const continuation = current.cloneNode(true),
       rest = [];
     // R62: authoring-16 notes sit under the violation; later notes continue on the next page, and one note
     // that does not fit is split at a word boundary, every character printed once.
     const restNotes = overflowHistoryNotes(current, p, over, notesOf);
-    while (history && over(p) && history.children.length > 1) {
-      rest.unshift(history.lastElementChild);
-      history.lastElementChild.remove();
-    }
-    // One observation can itself exceed a page. Split its note while
-    // retaining the observation's date/outcome on each continuation.
-    const observation = history?.firstElementChild,
-      note = observation?.lastElementChild;
-    if (over(p) && note?.tagName === "EM" && note.textContent.startsWith("Note: ")) {
-      splitHistoryObservation({ p, over, note, observation, rest });
-    }
+    moveOverflowObservations(history, p, over, rest);
+    splitOverlongObservation(history, p, over, rest);
     if (!rest.length && !restNotes.length) break;
     prepareHistoryContinuation({ continuation, r, restNotes, rest });
     p = newPage(true);

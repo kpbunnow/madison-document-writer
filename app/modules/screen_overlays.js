@@ -270,26 +270,42 @@ function finalBannerHTML(bad, notes) {
   return '<div class="banner ok"><div>Every check passed.</div></div>';
 }
 
+const documentTypeLabel = (d) => (DOC_TYPES.find((t) => t.id === d.type) || {}).label || "document";
+
+function correctionReviewHTML(services, d) {
+  return d.correction
+    ? html`<p><strong>Reason:</strong> ${raw(esc(d.correction.reason))}</p>${raw(services.correctionDiffHTML(d))}<p class="hint">Changed case details will also update future documents and current reports. No new visit or enforcement action is counted. The previous version remains in history.</p><label class="correction-option"><input type="checkbox" id="correction-reviewed" ${raw(d.correction.reviewed ? "checked" : "")}> I reviewed the changes, dates and affected recipients.</label>`
+    : "";
+}
+
+const caseFileStem = (d) => (kase(d.caseId).address || "PROPERTY") + " - " + (kase(d.caseId).number || "CASE");
+
+const finalGoState = (bad) =>
+  bad.length
+    ? 'disabled title="Clear the outstanding checks first"'
+    : editor.AMENDMENT_BUSY || editor.state.publicationBusy
+      ? 'disabled title="The save is in progress"'
+      : "";
+
+const finalGoLabel = (services, d) =>
+  d.correction ? "Save &amp; issue correction" : services.initialCitations.enabled(d) ? "Issue citation" : "Issue document";
+
 function finalDocumentModal({ services }) {
   const d = doc(editor.state.docId),
     ch = services.checks(d),
     bad = services.blockers(d);
   const notes = ch.filter((c) => !c.ok && c.soft);
-  const ty = (DOC_TYPES.find((t) => t.id === d.type) || {}).label || "document";
+  const ty = documentTypeLabel(d);
   return html`<div class="modal"><div class="modal-box" role="dialog" aria-modal="true">
     <div class="modal-h"><h2>${raw(d.correction ? "Review correction" : "Finalize this " + esc(ty.toLowerCase()))}</h2></div><div class="modal-b">
-      ${raw(
-        d.correction
-          ? html`<p><strong>Reason:</strong> ${raw(esc(d.correction.reason))}</p>${raw(services.correctionDiffHTML(d))}<p class="hint">Changed case details will also update future documents and current reports. No new visit or enforcement action is counted. The previous version remains in history.</p><label class="correction-option"><input type="checkbox" id="correction-reviewed" ${raw(d.correction.reviewed ? "checked" : "")}> I reviewed the changes, dates and affected recipients.</label>`
-          : "",
-      )}
+      ${raw(correctionReviewHTML(services, d))}
       ${raw(finalBannerHTML(bad, notes))}
       ${raw(ch.map((c, ix) => (!c.ok ? services.checkRowHTML(c, ix) : "")).join(""))}
       <label class="f" style="margin-top:16px"><span>Mailed date</span><input type="date" id="fin-mailed" value="${raw(esc(d.mailed || recordDay(services.today)))}" max="${String(mailingMaxDay(services.initialCitations.enabled(d) ? "citation" : d.type))}" ${raw(d.correction ? "disabled" : "")}></label>
       ${raw(finalRecipientsHTML({ d }))}
-      <p class="hint">Finalizing locks the item text, wording and numbering. Two things come out of it: the printable copy for the owner, and the case file you reopen on your next visit, saved as <span class="mono">${raw(esc((kase(d.caseId).address || "PROPERTY") + " - " + (kase(d.caseId).number || "CASE")))}.json</span>.</p></div>
+      <p class="hint">Finalizing locks the item text, wording and numbering. Two things come out of it: the printable copy for the owner, and the case file you reopen on your next visit, saved as <span class="mono">${raw(esc(caseFileStem(d)))}.json</span>.</p></div>
     <div class="modal-f"><button class="btn" data-close="modal">${raw(bad.length ? "Back to the document" : "Cancel")}</button><button class="btn" id="btn-savework">Save draft &amp; return to Workspace</button>
-      <button class="btn btn-primary" id="fin-go" ${raw(bad.length ? 'disabled title="Clear the outstanding checks first"' : editor.AMENDMENT_BUSY || editor.state.publicationBusy ? 'disabled title="The save is in progress"' : "")}>${raw(d.correction ? "Save &amp; issue correction" : services.initialCitations.enabled(d) ? "Issue citation" : "Issue document")}</button></div></div></div>`;
+      <button class="btn btn-primary" id="fin-go" ${raw(finalGoState(bad))}>${raw(finalGoLabel(services, d))}</button></div></div></div>`;
 }
 
 export function createScreenOverlays(services) {

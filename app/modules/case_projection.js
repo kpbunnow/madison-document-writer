@@ -170,15 +170,23 @@ function documentFacts(st) {
   return { docs, live, notice, noticeActive, restrictions, lastItems, lastDoc, comp, everReferred };
 }
 
+const allWithdrawn = (lastItems) => !!(lastItems && lastItems.items.length && lastItems.items.every((i) => i.withdrawn));
+const releasedRestriction = (lastDoc, lastItems) => lastDoc.type === "noOccupancy" && lastDoc.special?.mode === "release" && !lastItems;
+
+/* The status of an issued case once snow citations and occupancy restrictions are ruled out. */
+function issuedStatus({ lastItems, lastDoc, comp, everReferred }) {
+  if (allWithdrawn(lastItems)) return "Withdrawn";
+  if (comp || citationOnlyClosed(lastItems)) return "Closed";
+  if (everReferred) return "Referred";
+  if (releasedRestriction(lastDoc, lastItems)) return "Restriction released";
+  return STATUS_OF[(lastItems || lastDoc).type] || (lastItems || lastDoc).type;
+}
+
 function caseStatus(k, { restrictions, lastItems, lastDoc, comp, everReferred }) {
   if (isSnowCase(k) && lastDoc) return "Cited – snow";
   if (restrictions.length) return "Occupancy restricted";
   if (!lastDoc) return "Not issued";
-  if (lastItems && lastItems.items.length && lastItems.items.every((i) => i.withdrawn)) return "Withdrawn";
-  if (comp || citationOnlyClosed(lastItems)) return "Closed";
-  if (everReferred) return "Referred";
-  if (lastDoc.type === "noOccupancy" && lastDoc.special?.mode === "release" && !lastItems) return "Restriction released";
-  return STATUS_OF[(lastItems || lastDoc).type] || (lastItems || lastDoc).type;
+  return issuedStatus({ lastItems, lastDoc, comp, everReferred });
 }
 
 /* a reissue re-records its visit; the visit it replaced no longer counts */
@@ -336,27 +344,39 @@ function visitHistory(docs, visits, no, LIBRARY) {
   return entries;
 }
 
+/* The continuing item's completion overrides the visit outcome when the last items still carry this violation. */
+function projectedCompletion(ctx, lastItems, visits, x, no, outcome) {
+  const { done, doneOn } = outcome;
+  if (!x) return { done, doneOn };
+  // The context belongs to one summary; preserve the first computation's place in validation order.
+  if (!Object.hasOwn(ctx, "continuingItems")) ctx.continuingItems = continuingItemsForVisits(lastItems, visits);
+  const projected = ctx.continuingItems.find((i) => String(i.no) === no) || x;
+  return { done: !!projected.done, doneOn: projected.done ? projected.doneOn || doneOn : "" };
+}
+
+function violationHistory(docs, visits, no, LIBRARY) {
+  const history = documentHistory(docs, no, LIBRARY);
+  history.push(...visitHistory(docs, visits, no, LIBRARY));
+  return history.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+}
+
+const citationClosure = (current, docs, no) =>
+  citationOnlyItem(current) && citationDispositionDay(docs, no, true) ? { citationClosedOn: citationDispositionDay(docs, no, true) } : {};
+
+const dueOf = (x, it) => (x ? x.due || "" : it.due || "");
+
 function violationRow(ctx, it) {
   const { docs, visits, noOf, lastItems, citations, LIBRARY } = ctx;
   const no = String(it.no || "");
   const outcome = visitOutcome(visits, noOf, no);
-  let { done, doneOn } = outcome;
   const x = lastItems && lastItems.items.find((i) => String(i.no || "") === no);
-  if (x) {
-    // The context belongs to one summary; preserve the first computation's place in validation order.
-    if (!Object.hasOwn(ctx, "continuingItems")) ctx.continuingItems = continuingItemsForVisits(lastItems, visits);
-    const projected = ctx.continuingItems.find((i) => String(i.no) === no) || x;
-    done = !!projected.done;
-    doneOn = projected.done ? projected.doneOn || doneOn : "";
-  }
-  const history = documentHistory(docs, no, LIBRARY);
-  history.push(...visitHistory(docs, visits, no, LIBRARY));
-  history.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const { done, doneOn } = projectedCompletion(ctx, lastItems, visits, x, no, outcome);
+  const history = violationHistory(docs, visits, no, LIBRARY);
   const current = x || it,
     ty = violationType(current, LIBRARY);
   return {
     dueExempt: current.dueExempt || "",
-    ...(citationOnlyItem(current) && citationDispositionDay(docs, no, true) ? { citationClosedOn: citationDispositionDay(docs, no, true) } : {}),
+    ...citationClosure(current, docs, no),
     no: no,
     title: current.title || "",
     sections: (current.sections || []).slice(),
@@ -366,7 +386,7 @@ function violationRow(ctx, it) {
     withdrawalReason: current.withdrawalReason || "",
     typeHow: ty.how,
     history: history,
-    due: x ? x.due || "" : it.due || "",
+    due: dueOf(x, it),
     done: done,
     doneOn: doneOn,
     lastOutcome: outcome.last,

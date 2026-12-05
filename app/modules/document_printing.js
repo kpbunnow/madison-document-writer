@@ -57,40 +57,46 @@ function writeDesk(services, fd, d) {
 
 // Refuse an incomplete new packet instead of filing a successful-looking
 // PDF with missing copies. Historical retained PDFs are never rewritten.
+/* Packets drafted or authored from version 15, or frozen with the three-copy instructions set, are checked. */
+const checkedPacket = (d) =>
+  d.type === "citation" &&
+  (d.draft || d.authoringVersion >= 15 || (d.frozen?.courtCopies?.length === 3 && d.frozen.courtCopies[2]?.instructions === true));
+
+const completeCopies = (copies, count) =>
+  count === 4 ||
+  (count === 3 &&
+    copies.every(
+      (copy, index) => copy.comment === (index !== 2) && copy.record === (index === 1 ? "AGENCY RECORD" : "") && copy.instructions === (index === 2),
+    ));
+
+/* Each rendered face must carry its copy label and the number of the charge it prints. */
+const facesMismatch = (d, faces, cited, labels, count) =>
+  faces.length !== cited.length * count ||
+  faces.some(
+    (face, index) =>
+      face.querySelector(".cit-foot span:last-child")?.textContent !== labels[index % count] ||
+      face.querySelector(".cit-no")?.textContent.trim() !== String(d.cits?.[cited[Math.floor(index / count)]?.id]?.num || "").trim(),
+  );
+
+function incompletePacketMessage(d, copies, count) {
+  return (
+    (count === 3 && copies[2]?.instructions === true
+      ? "The citation packet is incomplete. Court, Agency and Defendant copies are required for every charge. Nothing was filed; "
+      : "The citation packet is incomplete. Court, Agency, Inspector and Defendant copies are required for every charge. Nothing was filed; ") +
+    (d.draft ? "your draft is retained." : "the issued record is unchanged and its PDF still needs filing.")
+  );
+}
+
 function checkCitationPacket(d, stage) {
-  if (
-    d.type !== "citation" ||
-    !(d.draft || d.authoringVersion >= 15 || (d.frozen?.courtCopies?.length === 3 && d.frozen.courtCopies[2]?.instructions === true))
-  )
-    return;
+  if (!checkedPacket(d)) return;
   const faces = [...stage.querySelectorAll(".cit")],
     cited = d.items.filter((it) => it.cite && !it.withdrawn),
     // The rendered faces use the document's frozen copies; compare with those, not today's labels.
     copies = citationCopiesFor(d),
     labels = copies.map((copy) => copy.label),
     count = labels.length,
-    complete =
-      count === 4 ||
-      (count === 3 &&
-        copies.every(
-          (copy, index) =>
-            copy.comment === (index !== 2) && copy.record === (index === 1 ? "AGENCY RECORD" : "") && copy.instructions === (index === 2),
-        ));
-  if (
-    !complete ||
-    faces.length !== cited.length * count ||
-    faces.some(
-      (face, index) =>
-        face.querySelector(".cit-foot span:last-child")?.textContent !== labels[index % count] ||
-        face.querySelector(".cit-no")?.textContent.trim() !== String(d.cits?.[cited[Math.floor(index / count)]?.id]?.num || "").trim(),
-    )
-  )
-    throw new Error(
-      (count === 3 && copies[2]?.instructions === true
-        ? "The citation packet is incomplete. Court, Agency and Defendant copies are required for every charge. Nothing was filed; "
-        : "The citation packet is incomplete. Court, Agency, Inspector and Defendant copies are required for every charge. Nothing was filed; ") +
-        (d.draft ? "your draft is retained." : "the issued record is unchanged and its PDF still needs filing."),
-    );
+    complete = completeCopies(copies, count);
+  if (!complete || facesMismatch(d, faces, cited, labels, count)) throw new Error(incompletePacketMessage(d, copies, count));
 }
 
 // Measure the same locked print styles and value spans that will be filed.

@@ -34,25 +34,21 @@ export function recoverySharedConflict(value) {
   return ["invalid", "history-conflict", "conflict", "shared-history"].includes(value?.kind);
 }
 
+const recoveryEnvelopeValid = (b, row) =>
+  !!b && b.format === "madison-draft-recovery" && b.version === 1 && b.workspace === row.workspace && b.case === row.case;
+
+const recoveryBundleValid = (bundle) =>
+  !!bundle &&
+  Array.isArray(bundle.cases) &&
+  Array.isArray(bundle.docs) &&
+  Array.isArray(bundle.reinsp) &&
+  !!bundle.events &&
+  !!bundle.work &&
+  typeof bundle.work.recordForms === "object" &&
+  !!bundle.work.recordForms;
+
 function requireRecoveryShape(b, row) {
-  if (
-    !b ||
-    b.format !== "madison-draft-recovery" ||
-    b.version !== 1 ||
-    b.workspace !== row.workspace ||
-    b.case !== row.case ||
-    !b.bundle ||
-    !Array.isArray(b.bundle.cases) ||
-    !Array.isArray(b.bundle.docs) ||
-    !Array.isArray(b.bundle.reinsp) ||
-    !b.bundle.events ||
-    !b.bundle.work ||
-    typeof b.bundle.work.recordForms !== "object" ||
-    !b.bundle.work.recordForms ||
-    !Array.isArray(b.pending) ||
-    b.bundle.cases.length > 1 ||
-    badIds(b.bundle)
-  )
+  if (!recoveryEnvelopeValid(b, row) || !recoveryBundleValid(b.bundle) || !Array.isArray(b.pending) || b.bundle.cases.length > 1 || badIds(b.bundle))
     throw new Error("Invalid or unsupported recovery backup");
   requireRecoveryIntegrity(b.bundle.integrityRecords, b.bundle.cases[0]);
 }
