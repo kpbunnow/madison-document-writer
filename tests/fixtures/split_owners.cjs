@@ -10,6 +10,7 @@ const SPLITS = {
   accela_import: ["accela_import_comparison", "accela_import_accept", "accela_import_plan", "accela_import_panels", "accela_import_lookup"],
   case_projection: ["case_projection_replay", "case_projection_dates", "case_projection_rows", "case_projection_violations"],
   case_recovery: ["case_recovery_checks", "case_recovery_import", "case_recovery_restore"],
+  language_catalog: ["language_catalog_compare", "language_catalog_review", "language_catalog_status", "language_catalog_shared_change"],
   reinspection: ["reinspection_followup", "reinspection_worksheet_html", "reinspection_walk", "reinspection_check_targets"],
 };
 const parse = (source) => acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
