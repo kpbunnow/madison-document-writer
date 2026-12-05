@@ -111,7 +111,8 @@ def _snapshot_scalars(snapshot):
     if not all(_optional(snapshot.get(k), str) for k in SNAPSHOT_TEXT) or not _version(snapshot):
         return False
     group = snapshot.get("issuanceGroup")
-    if group is not None and not (isinstance(group, dict) and all(_optional(v, str) for v in group.values())):
+    # A group that is not an object is refused by the issuance rules with their own message.
+    if isinstance(group, dict) and not all(_optional(v, str) for v in group.values()):
         return False
     items = snapshot.get("items") or []
     cits = snapshot.get("cits") or {}
