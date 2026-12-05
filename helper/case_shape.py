@@ -58,6 +58,8 @@ def validate_case(record, legacy=False):
         _require_valid_event(event, seen)
         if not legacy:
             _require_snapshot_shape(event)
+    if not legacy and _unusable_identifier(record):
+        raise ValueError(IDENTIFIER_ERROR)
 
 
 SNAPSHOT_SHAPE_ERROR = "A document in this case has a damaged structure; reopen the case and try again"
@@ -66,16 +68,108 @@ SNAPSHOT_SHAPE_ERROR = "A document in this case has a damaged structure; reopen 
 def _require_snapshot_shape(event):
     """Refuse incoming document snapshots whose parts are not the shapes every validator reads.
 
-    The browser always writes these parts as objects and lists. A request with another shape would otherwise fail
-    deep inside a validator with a generic "could not confirm" error instead of a clear refusal. Stored records are
-    read with legacy=True and are not refused here."""
+    The browser always writes these parts as objects, lists and text. A request with another shape would otherwise
+    fail deep inside a validator with a generic "could not confirm" error instead of a clear refusal, or be stored
+    as a file the browser's own case-file check (caseFileFault) then refuses to open. Stored records are read with
+    legacy=True and are not refused here."""
     payload = event.get("payload", {})
     if "reinspection" in payload and not isinstance(payload["reinspection"], dict):
         raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    if "expectedHead" in payload and not _list_of_text(payload["expectedHead"]):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
     snapshot = payload.get("snapshot", {})
     items, cits, frozen = snapshot.get("items"), snapshot.get("cits"), snapshot.get("frozen")
-    if not (_list_of_objects(items) and _map_of_objects(cits) and _frozen_shape(frozen)):
+    if "cits" in snapshot and cits is None:
         raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    if not (_list_of_objects(items) and _map_of_objects(cits) and _frozen_shape(frozen) and _snapshot_scalars(snapshot)):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+    if event["type"].endswith(".issued") and "snapshot" in payload and not _issued_snapshot(snapshot):
+        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+
+
+def _optional(value, kind):
+    return value is None or (isinstance(value, kind) and not isinstance(value, bool))
+
+
+def _list_of_text(value):
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+SNAPSHOT_TEXT = ("id", "caseId", "type", "inspDate", "inspTime")
+ITEM_TEXT = ("id", "srcItemId", "due")
+CITATION_TEXT = ("num", "ord", "issued", "pricedOn", "scheduleEntryId")
+
+
+def _version(snapshot):
+    """A present authoring version is a whole number; validators compare it with `<` and default only a missing one."""
+    value = snapshot.get("authoringVersion")
+    return "authoringVersion" not in snapshot or (isinstance(value, int) and not isinstance(value, bool))
+
+
+def _snapshot_scalars(snapshot):
+    """The scalar fields validators compare, hash or use as keys have the types the browser writes."""
+    if not all(_optional(snapshot.get(k), str) for k in SNAPSHOT_TEXT) or not _version(snapshot):
+        return False
+    group = snapshot.get("issuanceGroup")
+    if group is not None and not (isinstance(group, dict) and all(_optional(v, str) for v in group.values())):
+        return False
+    items = snapshot.get("items") or []
+    cits = snapshot.get("cits") or {}
+    return all(_optional(i.get(k), str) for i in items for k in ITEM_TEXT) and all(
+        isinstance(c[k], str) for c in cits.values() for k in CITATION_TEXT if k in c
+    )
+
+
+def _issued_snapshot(snapshot):
+    """An issued snapshot passes the browser's own check: identity, an item list of identified items with text
+    ordinance lists, and a list-shaped frozen mailing address."""
+    if not snapshot.get("id") or not snapshot.get("caseId") or not isinstance(snapshot.get("items"), list):
+        return False
+    if any(not i.get("id") or not _list_of_text(i.get("sections")) for i in snapshot["items"]):
+        return False
+    frozen = snapshot.get("frozen")
+    if frozen is None and "frozen" in snapshot:
+        return False
+    case = frozen.get("case") if isinstance(frozen, dict) else None
+    return not (isinstance(case, dict) and "ownerAddr" in case and not isinstance(case["ownerAddr"], list))
+
+
+IDENTIFIER_ERROR = "This case carries an identifier the program cannot use; reopen the case and try again"
+# The browser's ID_FIELDS and ID_OK (app/modules/case_file_rules.js): identifiers become HTML attributes and selectors.
+ID_FIELDS = frozenset(
+    (
+        "id",
+        "docId",
+        "caseId",
+        "reinspId",
+        "sourceDocId",
+        "fromDocId",
+        "fromReinspId",
+        "srcItemId",
+        "inspectorId",
+        "replaces",
+        "eventId",
+        "itemId",
+        "targetId",
+        "rootId",
+        "baseEventId",
+    )
+)
+ID_OK = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def _unusable_identifier(value, depth=0):
+    """Mirror of the browser's badIds: a non-empty identifier field that is not a plain identifier, to the same depth."""
+    if not isinstance(value, (dict, list)) or depth > 12:
+        return False
+    entries = value.items() if isinstance(value, dict) else ((None, v) for v in value)
+    for key, v in entries:
+        if isinstance(v, str):
+            if key in ID_FIELDS and v != "" and not ID_OK.fullmatch(v):
+                return True
+        elif _unusable_identifier(v, depth + 1):
+            return True
+    return False
 
 
 def _list_of_objects(items):

@@ -209,7 +209,7 @@ def _has_priced_citation(record, historical_ids=frozenset()):
     Wrong-shaped records answer no here; validation refuses them next."""
     events = record.get("events") if isinstance(record, dict) else None
     for event in events if isinstance(events, list) else []:
-        if isinstance(event, dict) and event.get("id") in historical_ids:
+        if isinstance(event, dict) and isinstance(event.get("id"), str) and event["id"] in historical_ids:
             continue
         payload = event.get("payload") if isinstance(event, dict) else None
         snapshot = payload.get("snapshot") if isinstance(payload, dict) else None
