@@ -199,16 +199,21 @@ def _validate_cash_citation(*, amount, c, mode, check_date_window, snap, issued,
     )
 
 
+def _outstanding_by_due(items):
+    by_date = {}
+    for item in items:
+        if not item.get("done") and not item.get("withdrawn") and calendar_date(item.get("due")):
+            by_date.setdefault(item["due"], []).append(item)
+    return by_date
+
+
 def _validate_due_spacing(*, snap, items, original):
     """Distinct outstanding due dates on a new notice, extension or citation are at least seven days apart. A correction
     may keep a pair of dates it already had; any date it changes must respect the spacing."""
     if snap.get("type") not in ("notice", "extension", "citation") or _is_snow(snap):
         return
     kept = {i.get("id"): i.get("due") for i in (original or {}).get("items", [])}
-    by_date = {}
-    for item in items:
-        if not item.get("done") and not item.get("withdrawn") and calendar_date(item.get("due")):
-            by_date.setdefault(item["due"], []).append(item)
+    by_date = _outstanding_by_due(items)
     dates = sorted(by_date)
     for earlier, later in zip(dates, dates[1:]):
         if (datetime.date.fromisoformat(later) - datetime.date.fromisoformat(earlier)).days >= 7:

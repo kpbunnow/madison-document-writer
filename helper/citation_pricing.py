@@ -230,6 +230,22 @@ def _prior_site_owner(entry, case, respondent):
     return site_season, different_owner
 
 
+def _prior_charge_date(entry, item, cit, snap, case, violation_date, seen):
+    """The observed date of a not-yet-counted prior charge under the same schedule entry and window, or None."""
+    resolved = resolve(cit.get("ord"), item_key(item), cit.get("scheduleEntryId", ""), at=cit.get("pricedOn") or cit.get("issued"))
+    observed = cit.get("violDate") or snap.get("inspDate") or case.get("date")
+    if not resolved or resolved["id"] != entry["id"] or not within_window(observed, violation_date, entry["window"]) or cit.get("num") in seen:
+        return None
+    return observed
+
+
+def _site_season_identity(snap, case, different_owner):
+    return {
+        "differentOwner": different_owner,
+        "inspectionId": str(snap.get("inspDate") or case.get("date")) + "T" + str(snap.get("inspTime") or case.get("time", "")),
+    }
+
+
 def _append_prior_record(entry, respondent, violation_date, record, out, seen):
     case, snap = record["case"], record["document"]
     eligibility = _prior_site_owner(entry, case, respondent)
@@ -240,9 +256,8 @@ def _append_prior_record(entry, respondent, violation_date, record, out, seen):
         if not item.get("cite") or item.get("withdrawn"):
             continue
         cit = snap.get("cits", {}).get(item["id"], {})
-        resolved = resolve(cit.get("ord"), item_key(item), cit.get("scheduleEntryId", ""), at=cit.get("pricedOn") or cit.get("issued"))
-        observed = cit.get("violDate") or snap.get("inspDate") or case.get("date")
-        if not resolved or resolved["id"] != entry["id"] or not within_window(observed, violation_date, entry["window"]) or cit.get("num") in seen:
+        observed = _prior_charge_date(entry, item, cit, snap, case, violation_date, seen)
+        if observed is None:
             continue
         seen.add(cit.get("num"))
         out.append(
@@ -250,14 +265,7 @@ def _append_prior_record(entry, respondent, violation_date, record, out, seen):
                 "number": cit.get("num"),
                 "date": observed,
                 "caseNumber": case.get("number"),
-                **(
-                    {
-                        "differentOwner": different_owner,
-                        "inspectionId": str(snap.get("inspDate") or case.get("date")) + "T" + str(snap.get("inspTime") or case.get("time", "")),
-                    }
-                    if site_season
-                    else {}
-                ),
+                **(_site_season_identity(snap, case, different_owner) if site_season else {}),
             }
         )
 
