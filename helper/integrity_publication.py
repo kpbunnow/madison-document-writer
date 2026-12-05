@@ -43,6 +43,11 @@ def intent_path(folder, number):
     return Path(folder) / "_integrity" / "transactions" / (hash_bytes(case_number_key(number).casefold().encode()) + ".json")
 
 
+def _baseline_hash(raw):
+    """Empty, or 64 lowercase hexadecimal characters."""
+    return isinstance(raw, str) and not (raw and (len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw)))
+
+
 def read_intent(path):
     try:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -56,10 +61,8 @@ def read_intent(path):
     number = case_number_key(value["record"]["case"]["number"])
     if Path(path).name != intent_path(Path(path).parent.parent.parent, number).name or case_file_key(value["fileName"]) != number:
         raise ValueError("Pending integrity transaction identity changed")
-    for key in ("previousRevision", "previousRecordHash"):
-        raw = value.get(key)
-        if not isinstance(raw, str) or raw and (len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw)):
-            raise ValueError("Pending integrity transaction baseline is invalid")
+    if not all(_baseline_hash(value.get(key)) for key in ("previousRevision", "previousRecordHash")):
+        raise ValueError("Pending integrity transaction baseline is invalid")
     if hash_bytes(canonical(value["record"])) != value["recordHash"] or not verify_record(value["record"])["valid"]:
         raise ValueError("Pending integrity transaction is damaged; contact an administrator")
     return value

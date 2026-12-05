@@ -34,6 +34,49 @@ def normalized(row):
     return tuple(re.sub(r"\s+", " ", cell).strip() for cell in row)
 
 
+def _enactment(ordinance, raw_ordinance, effective_dates):
+    """The stated effective date and enactment ordinance; a stated date must be valid and name its enactment."""
+    authority = effective_dates.get(ordinance) or effective_dates.get(raw_ordinance) or {}
+    effective = authority.get("effectiveDate")
+    enactment = authority.get("ordinance", "")
+    if effective:
+        date.fromisoformat(effective)
+        if not enactment.strip():
+            raise ValueError("Each effective date requires its enactment ordinance number")
+    return effective, enactment
+
+
+def _proposal(description, raw_ordinance, raw, effective_dates, codification, path):
+    ordinance = citation_pricing.canonical_ordinance(raw_ordinance)
+    effective, enactment = _enactment(ordinance, raw_ordinance, effective_dates)
+    matches = [e for e in citation_pricing.policy()["entries"] if e["ordinance"] == ordinance]
+    amounts = [int(Decimal(a.replace(",", "")) * 100) for a in re.findall(r"\$\s*([\d,]+(?:\.\d{1,2})?)", raw)]
+    return {
+        "id": matches[0]["id"] if len(matches) == 1 else None,
+        "ordinance": ordinance or raw_ordinance,
+        "description": description,
+        "version": {
+            "from": effective,
+            "to": None,
+            "rawText": raw,
+            "tiers": [{"ordinal": n + 1, "amountCents": amount} for n, amount in enumerate(amounts)],
+            "window": None,
+            "countBasis": None,
+            "status": "manual-only",
+            "review": None,
+            "source": {"rowText": raw, "ordinance": enactment, "codification": codification, "export": Path(path).name},
+        },
+        "requires": [
+            "Review identity and charge",
+            "Confirm effective date and enactment",
+            "Close previous range",
+            "Review raw tiers, window and count basis",
+            "Named reviewer and review date",
+            "Readable YAML tests",
+        ],
+    }
+
+
 def propose_export(path, effective_dates, codification):
     if not str(codification).strip():
         raise ValueError("Record the actual codification version")
@@ -41,46 +84,11 @@ def propose_export(path, effective_dates, codification):
     before = {normalized(row) for row in baseline[1:]}
     after = table_rows(path)
     new = {normalized(row) for row in after[1:]}
-    proposals = []
-    for description, raw_ordinance, raw in after[1:]:
-        if normalized([description, raw_ordinance, raw]) in before:
-            continue
-        ordinance = citation_pricing.canonical_ordinance(raw_ordinance)
-        authority = effective_dates.get(ordinance) or effective_dates.get(raw_ordinance) or {}
-        effective = authority.get("effectiveDate")
-        enactment = authority.get("ordinance", "")
-        if effective:
-            date.fromisoformat(effective)
-            if not enactment.strip():
-                raise ValueError("Each effective date requires its enactment ordinance number")
-        matches = [e for e in citation_pricing.policy()["entries"] if e["ordinance"] == ordinance]
-        amounts = [int(Decimal(a.replace(",", "")) * 100) for a in re.findall(r"\$\s*([\d,]+(?:\.\d{1,2})?)", raw)]
-        proposals.append(
-            {
-                "id": matches[0]["id"] if len(matches) == 1 else None,
-                "ordinance": ordinance or raw_ordinance,
-                "description": description,
-                "version": {
-                    "from": effective,
-                    "to": None,
-                    "rawText": raw,
-                    "tiers": [{"ordinal": n + 1, "amountCents": amount} for n, amount in enumerate(amounts)],
-                    "window": None,
-                    "countBasis": None,
-                    "status": "manual-only",
-                    "review": None,
-                    "source": {"rowText": raw, "ordinance": enactment, "codification": codification, "export": Path(path).name},
-                },
-                "requires": [
-                    "Review identity and charge",
-                    "Confirm effective date and enactment",
-                    "Close previous range",
-                    "Review raw tiers, window and count basis",
-                    "Named reviewer and review date",
-                    "Readable YAML tests",
-                ],
-            }
-        )
+    proposals = [
+        _proposal(description, raw_ordinance, raw, effective_dates, codification, path)
+        for description, raw_ordinance, raw in after[1:]
+        if normalized([description, raw_ordinance, raw]) not in before
+    ]
     return {
         "status": "proposal-only",
         "comparisonBaseline": "R30 retained Municode export",

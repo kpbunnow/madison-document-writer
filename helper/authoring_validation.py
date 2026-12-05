@@ -98,21 +98,32 @@ def _validate_citation_identity(*, item, snap, numbers):
     return c
 
 
-def _validate_citation_calendar(*, issued, court, observed, snap, initial, check_date_window, at, c, visit_time):
-    if (
+def _citation_dates_consistent(*, issued, court, observed, snap, initial, check_date_window, at):
+    """Valid dates, issued on the action or mailing day, in violation-issue-court order and not issued in the future."""
+    return not (
         not all((calendar_date(x) for x in (issued, court, observed)))
         or issued != (snap.get("revision", {}).get("actionDate") or snap.get("mailed"))
         or (not initial <= observed <= issued < court)
         or (check_date_window and issued > city_day(at).isoformat())
+    )
+
+
+def _stale_weeds_charge(snap, c):
+    return (
+        snap.get("authoringVersion", 0) >= 6
+        and citation_pricing.canonical_ordinance(c["ord"]) == "27.05(2)(s)"
+        and re.search("noxious\\s+weeds", c["desc"], re.I)
+    )
+
+
+def _validate_citation_calendar(*, issued, court, observed, snap, initial, check_date_window, at, c, visit_time):
+    if not _citation_dates_consistent(
+        issued=issued, court=court, observed=observed, snap=snap, initial=initial, check_date_window=check_date_window, at=at
     ):
         raise ValueError("Citation violation, issue, mailing and court dates are inconsistent")
     if any((not re.fullmatch("(?:[01]\\d|2[0-3]):[0-5]\\d", str(t or "")) for t in (c.get("courtTime"), c.get("violTime") or visit_time))):
         raise ValueError("A citation needs valid court and violation times")
-    if (
-        snap.get("authoringVersion", 0) >= 6
-        and citation_pricing.canonical_ordinance(c["ord"]) == "27.05(2)(s)"
-        and re.search("noxious\\s+weeds", c["desc"], re.I)
-    ):
+    if _stale_weeds_charge(snap, c):
         raise ValueError("The stale weeds description cannot be charged under Removal of Debris, 27.05(2)(s)")
 
 
@@ -188,16 +199,21 @@ def _validate_cash_citation(*, amount, c, mode, check_date_window, snap, issued,
     )
 
 
+def _outstanding_by_due(items):
+    by_date = {}
+    for item in items:
+        if not item.get("done") and not item.get("withdrawn") and calendar_date(item.get("due")):
+            by_date.setdefault(item["due"], []).append(item)
+    return by_date
+
+
 def _validate_due_spacing(*, snap, items, original):
     """Distinct outstanding due dates on a new notice, extension or citation are at least seven days apart. A correction
     may keep a pair of dates it already had; any date it changes must respect the spacing."""
     if snap.get("type") not in ("notice", "extension", "citation") or _is_snow(snap):
         return
     kept = {i.get("id"): i.get("due") for i in (original or {}).get("items", [])}
-    by_date = {}
-    for item in items:
-        if not item.get("done") and not item.get("withdrawn") and calendar_date(item.get("due")):
-            by_date.setdefault(item["due"], []).append(item)
+    by_date = _outstanding_by_due(items)
     dates = sorted(by_date)
     for earlier, later in zip(dates, dates[1:]):
         if (datetime.date.fromisoformat(later) - datetime.date.fromisoformat(earlier)).days >= 7:
@@ -260,6 +276,20 @@ def _clean_owner_address(lines, *, preserve_numbered_units=True):
     return kept
 
 
+def _nonblank(lines):
+    return [line for line in lines if line]
+
+
+def _allowed_owner_lines(case, raw):
+    owner = str(case.get("owner") or "").strip(JS_SPACE)
+    expected = _nonblank([owner, *_clean_owner_address(raw)])
+    original = _nonblank(str(x or "").strip(JS_SPACE) for x in [owner, *raw])
+    # Already issued snapshots retain the previous derived lines, even where it mistook a numbered floor/unit for
+    # a street. Accept only that exact legacy projection or the corrected projection, never arbitrary omissions.
+    legacy = _nonblank([owner, *_clean_owner_address(raw, preserve_numbered_units=False)])
+    return [lines for lines in (expected, legacy) if lines and lines != original]
+
+
 def _validate_owner_mailing_lines(snap):
     """Optional frozen owner lines with a repeated report line removed. Old snapshots and unchanged owners omit it."""
     frozen = snap.get("frozen", {})
@@ -269,14 +299,7 @@ def _validate_owner_mailing_lines(snap):
     raw = case.get("ownerAddr")
     if not isinstance(raw, list):
         raise ValueError("Frozen owner mailing lines require the property owner's mailing address lines")
-    owner = str(case.get("owner") or "").strip(JS_SPACE)
-    expected = [line for line in [owner, *_clean_owner_address(raw)] if line]
-    original = [line for line in (str(x or "").strip(JS_SPACE) for x in [owner, *raw]) if line]
-    # Already issued snapshots retain the previous derived lines, even where it mistook a numbered floor/unit for
-    # a street. Accept only that exact legacy projection or the corrected projection, never arbitrary omissions.
-    legacy = [line for line in [owner, *_clean_owner_address(raw, preserve_numbered_units=False)] if line]
-    allowed = [lines for lines in (expected, legacy) if lines and lines != original]
-    if frozen["ownerMailingLines"] not in allowed:
+    if frozen["ownerMailingLines"] not in _allowed_owner_lines(case, raw):
         raise ValueError("Frozen owner mailing lines must match the property owner's mailing address")
 
 

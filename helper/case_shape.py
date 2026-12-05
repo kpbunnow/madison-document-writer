@@ -29,19 +29,29 @@ def read_plain_bytes(*args, **kwargs):
     return _store().read_plain_bytes(*args, **kwargs)
 
 
+def _case_file_format(record, legacy):
+    return (
+        isinstance(record, dict) and record.get("format") == "madison-case-file" and record.get("schema") in ((2, 3, 4, 5) if legacy else (3, 4, 5))
+    )
+
+
+def _case_identity(case):
+    return isinstance(case, dict) and not any(not isinstance(case.get(k), str) or not case[k].strip() for k in ("number", "id"))
+
+
+def _event_and_inspector_lists(record, inspectors):
+    return isinstance(record.get("events"), list) and isinstance(inspectors, list) and not any(not isinstance(x, dict) for x in inspectors)
+
+
 def validate_case(record, legacy=False):
-    if (
-        not isinstance(record, dict)
-        or record.get("format") != "madison-case-file"
-        or record.get("schema") not in ((2, 3, 4, 5) if legacy else (3, 4, 5))
-    ):
+    if not _case_file_format(record, legacy):
         raise ValueError("Expected a schema-3 or schema-4 Madison case file; update all program files together")
     case = record.get("case")
-    if not isinstance(case, dict) or any(not isinstance(case.get(k), str) or not case[k].strip() for k in ("number", "id")):
+    if not _case_identity(case):
         raise ValueError("Case number and identity are required")
     case_number_key(case["number"])
     inspectors = record.get("inspectors", [])
-    if not isinstance(record.get("events"), list) or not isinstance(inspectors, list) or any(not isinstance(x, dict) for x in inspectors):
+    if not _event_and_inspector_lists(record, inspectors):
         raise ValueError("Invalid event or inspector list")
     seen = set()
     for event in record["events"]:

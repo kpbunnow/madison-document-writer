@@ -18,20 +18,25 @@ def _initial_issuance(document, group):
     )
 
 
+def _live_citation(document):
+    return document.get("type") == "citation" and not document.get("draft") and not document.get("void") and not document.get("superseded")
+
+
+def _only_cited_carry(live):
+    """Some items remain, and every one is a cited citation-only item with no deadline."""
+    return bool(live) and all(citation_only_item(item) and item.get("cite") and not item.get("due") for item in live)
+
+
 def citation_only_closed(document):
     if not isinstance(document, dict):
         return False
     group = document.get("issuanceGroup") or {}
     live = [item for item in document.get("items", []) if not item.get("done") and not item.get("withdrawn")]
     return bool(
-        document.get("type") == "citation"
-        and not document.get("draft")
-        and not document.get("void")
-        and not document.get("superseded")
+        _live_citation(document)
         and _initial_issuance(document, group)
         and document.get("fromDocId") == group.get("noticeId")
-        and live
-        and all(citation_only_item(item) and item.get("cite") and not item.get("due") for item in live)
+        and _only_cited_carry(live)
     )
 
 

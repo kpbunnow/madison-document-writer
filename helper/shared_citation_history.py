@@ -61,6 +61,23 @@ def _reserved_citation_numbers(snap):
     return [c.get("num") for c in citations.values() if isinstance(c, dict) and c.get("num")]
 
 
+def _new_citation_snapshots(record, historical_ids):
+    """Citation snapshots this save issues: issued events not already in the shared history."""
+    for event in record.get("events", []):
+        if event.get("id") in historical_ids or not str(event.get("type", "")).endswith(".issued"):
+            continue
+        snap = (event.get("payload") or {}).get("snapshot") or {}
+        if snap.get("type") == "citation":
+            yield snap
+
+
+def _cited_numbers(snap):
+    for item in snap.get("items", []):
+        number = (snap.get("cits", {}).get(item.get("id")) or {}).get("num") if item.get("cite") and not item.get("withdrawn") else None
+        if number:
+            yield number
+
+
 def _refuse_reused_citation_numbers(record, historical_ids, cross_case_history):
     """A new citation's number may not already be in force on another shared case.
 
@@ -71,15 +88,9 @@ def _refuse_reused_citation_numbers(record, historical_ids, cross_case_history):
     for entry in cross_case_history:
         for number in _reserved_citation_numbers(entry["document"]):
             used.setdefault(citation_number_key(number), (entry.get("case") or {}).get("number", ""))
-    for event in record.get("events", []):
-        if event.get("id") in historical_ids or not str(event.get("type", "")).endswith(".issued"):
-            continue
-        snap = (event.get("payload") or {}).get("snapshot") or {}
-        if snap.get("type") != "citation":
-            continue
-        for item in snap.get("items", []):
-            number = (snap.get("cits", {}).get(item.get("id")) or {}).get("num") if item.get("cite") and not item.get("withdrawn") else None
-            if number and citation_number_key(number) in used:
+    for snap in _new_citation_snapshots(record, historical_ids):
+        for number in _cited_numbers(snap):
+            if citation_number_key(number) in used:
                 raise ValueError(
                     "Citation number %s is already in use on case %s. Enter the next unused citation number."
                     % (number, used[citation_number_key(number)])

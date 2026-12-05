@@ -124,9 +124,8 @@ def _validate_legislation_examples(p, folder):
         pricing.policy = previous
 
 
-def compile_policy(root):
-    validate_retained_sources(root)
-    folder = Path(root) / "policy"
+def _checked_sources(folder):
+    """The metadata, surcharges, schedule entries and ladders, with versions and the retained ledger checked."""
     p = read(folder / "metadata.json")
     parameters = read(folder / "surcharges.json")
     if p.get("pricingDateBasis") not in ("issue", "violation"):
@@ -142,6 +141,25 @@ def compile_policy(root):
     for relative, old in read(folder / "version-ledger.json").items():
         if not unchanged(old, read(folder / relative)):
             raise ValueError("An old policy version was edited or deleted: " + relative)
+    return p, parameters, entries, ladders
+
+
+def _fees(parameters):
+    return {
+        "penaltyPercent": parameters["penalty"][-1]["percent"],
+        "jailMinimumCents": parameters["jail"][-1]["floorCents"],
+        "jailPercent": parameters["jail"][-1]["percent"],
+        "crimeLabCents": parameters["crimeLab"][-1]["cents"],
+        "courtRates": [{"effectiveDate": v["from"] or "0001-01-01", "cents": v["cents"]} for v in parameters["court"]],
+        "ccMinCents": 1500,
+        "ccMaxCents": max(4800, *[v["cents"] for v in parameters["court"]]),
+    }
+
+
+def compile_policy(root):
+    validate_retained_sources(root)
+    folder = Path(root) / "policy"
+    p, parameters, entries, ladders = _checked_sources(folder)
     # The directive authorizes deriving rules from every retained source version.
     # Its date is authorization, not a newly invented legal effective date.
     for entry in entries:
@@ -152,15 +170,7 @@ def compile_policy(root):
     _annotate_building_size_bands(entries)
     p.update(parameters=parameters, entries=[{**e["versions"][-1], **e} for e in entries], fallback=[{**e["versions"][-1], **e} for e in ladders])
     _apply_snow_policy(p)
-    p["fees"] = {
-        "penaltyPercent": parameters["penalty"][-1]["percent"],
-        "jailMinimumCents": parameters["jail"][-1]["floorCents"],
-        "jailPercent": parameters["jail"][-1]["percent"],
-        "crimeLabCents": parameters["crimeLab"][-1]["cents"],
-        "courtRates": [{"effectiveDate": v["from"] or "0001-01-01", "cents": v["cents"]} for v in parameters["court"]],
-        "ccMinCents": 1500,
-        "ccMaxCents": max(4800, *[v["cents"] for v in parameters["court"]]),
-    }
+    p["fees"] = _fees(parameters)
     p["versionHash"] = hashlib.sha256(json.dumps(p, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     _validate_legislation_examples(p, folder)
     return p

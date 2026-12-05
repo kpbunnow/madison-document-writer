@@ -94,20 +94,26 @@ def _validate_history_special(*, snap, kind, payload, event, check_window, histo
         validate_best_interest_correction(snap, documents.get(payload.get("replaces"), (None,))[0])
 
 
+def _validate_snow_record(snap, record, snow_rules):
+    """A snow item, snow document or snow case must be snow throughout, with cover wording from its frozen letter."""
+    snow_item = any((citation_pricing.item_key(item) == snow_rules.ITEM_KEY for item in snap.get("items", [])))
+    if not (snow_item or snow_rules.is_snow(snap) or record["case"].get("caseType") == snow_rules.TYPE):
+        return
+    if (
+        snap.get("caseType") != snow_rules.TYPE
+        or snap.get("frozen", {}).get("case", {}).get("caseType") != snow_rules.TYPE
+        or record["case"].get("caseType") != snow_rules.TYPE
+    ):
+        raise ValueError(snow_rules.MIXED_MESSAGE)
+    snow_rules.validate_snapshot(snap, require_letter=True)
+    if snap.get("frozen", {}).get("body") != snow_rules.cover_html(snap, snap["frozen"]["snowLetter"]):
+        raise ValueError("Snow cover wording and amounts must match its frozen seasonal content")
+
+
 def _validate_history_snow_and_overrides(*, snap, record, kind, override_folder):
     import snow_rules
 
-    snow_item = any((citation_pricing.item_key(item) == snow_rules.ITEM_KEY for item in snap.get("items", [])))
-    if snow_item or snow_rules.is_snow(snap) or record["case"].get("caseType") == snow_rules.TYPE:
-        if (
-            snap.get("caseType") != snow_rules.TYPE
-            or snap.get("frozen", {}).get("case", {}).get("caseType") != snow_rules.TYPE
-            or record["case"].get("caseType") != snow_rules.TYPE
-        ):
-            raise ValueError(snow_rules.MIXED_MESSAGE)
-        snow_rules.validate_snapshot(snap, require_letter=True)
-        if snap.get("frozen", {}).get("body") != snow_rules.cover_html(snap, snap["frozen"]["snowLetter"]):
-            raise ValueError("Snow cover wording and amounts must match its frozen seasonal content")
+    _validate_snow_record(snap, record, snow_rules)
     if snow_rules.is_snow(snap) and kind != "correction.issued":
         current_letter = snow_rules.read_letter(override_folder)
         snow_rules.validate_letter(current_letter)
@@ -207,40 +213,50 @@ def _validate_history_visit(*, payload, record, documents, superseded, voided, v
     visits.append(dict(payload.get("reinspection", {}), _eventId=event["id"]))
 
 
+def _validate_withdrawal(*, target, payload, documents, voided, superseded, visits, event):
+    """A withdrawal names the current head document, nothing later depends on it, and it has a reason and inspector."""
+    if target not in documents or target in voided or target in superseded:
+        raise ValueError("Only a current issued document can be withdrawn")
+    active_versions = [d for d in documents if d not in superseded]
+    if active_versions[-1] != target or any((r.get("sourceDocId") == target for r in visits)):
+        raise ValueError("Later work depends on this document; add a record note instead")
+    if len(str(payload.get("reason", "")).strip()) < 10 or not event.get("by"):
+        raise ValueError("Withdrawal needs a reason and identified inspector")
+
+
 def _validate_history_void(*, payload, documents, voided, superseded, visits, event):
     target = payload.get("docId")
     if "expectedHead" in payload:
-        if target not in documents or target in voided or target in superseded:
-            raise ValueError("Only a current issued document can be withdrawn")
-        active_versions = [d for d in documents if d not in superseded]
-        if active_versions[-1] != target or any((r.get("sourceDocId") == target for r in visits)):
-            raise ValueError("Later work depends on this document; add a record note instead")
-        if len(str(payload.get("reason", "")).strip()) < 10 or not event.get("by"):
-            raise ValueError("Withdrawal needs a reason and identified inspector")
+        _validate_withdrawal(target=target, payload=payload, documents=documents, voided=voided, superseded=superseded, visits=visits, event=event)
     if documents.get(target, ({},))[0].get("type") in SPECIAL_TYPES and len(str(payload.get("externalReference", "")).strip()) < 10:
         raise ValueError("Withdrawal of a scoped order requires reviewed division instructions / reference")
     voided.add(target)
+
+
+def _service_evidence(payload, pair, event):
+    """An actual service or publication, dated between mailing and recording, with a specific reference."""
+    return not (
+        payload.get("method") not in ("service", "publication")
+        or not calendar_date(payload.get("date"))
+        or (not pair[0]["mailed"] <= payload["date"] <= city_day(event["at"]).isoformat())
+        or (len(str(payload.get("reference", "")).strip()) < 10)
+    )
+
+
+def _earlier_service(payload, events, event):
+    return any(
+        e["id"] == payload["replacesService"] and e["type"] == "document.served" and (e["payload"].get("docId") == payload["docId"])
+        for e in events[: events.index(event)]
+    )
 
 
 def _validate_history_service(*, documents, payload, superseded, voided, event, events):
     pair = documents.get(payload.get("docId"))
     if not pair or pair[0].get("type") != "nonSummaryAbatement" or payload.get("docId") in superseded | voided or (not event.get("by")):
         raise ValueError("Service evidence needs an effective non-summary order and identified recorder")
-    if (
-        payload.get("method") not in ("service", "publication")
-        or not calendar_date(payload.get("date"))
-        or (not pair[0]["mailed"] <= payload["date"] <= city_day(event["at"]).isoformat())
-        or (len(str(payload.get("reference", "")).strip()) < 10)
-    ):
+    if not _service_evidence(payload, pair, event):
         raise ValueError("Record actual service/publication date and supporting evidence; planned service is not completed")
-    if payload.get("replacesService") and (
-        not any(
-            (
-                e["id"] == payload["replacesService"] and e["type"] == "document.served" and (e["payload"].get("docId") == payload["docId"])
-                for e in events[: events.index(event)]
-            )
-        )
-    ):
+    if payload.get("replacesService") and not _earlier_service(payload, events, event):
         raise ValueError("A service correction must identify its earlier evidence record")
     if payload.get("courtRestriction") and len(str(payload.get("courtReference", "")).strip()) < 10:
         raise ValueError("Record the court restriction reference separately")

@@ -61,8 +61,9 @@ def validate_letter(letter, review_required=False):
     return letter
 
 
-def _validate_snow_item(snap, items):
-    if (
+def _single_snow_charge(snap, items):
+    """A citation with exactly one cited, open 10.28 snow item."""
+    return not (
         snap.get("type") != "citation"
         or len(items) != 1
         or pricing.item_key(items[0]) != ITEM_KEY
@@ -70,25 +71,29 @@ def _validate_snow_item(snap, items):
         or not items[0].get("cite")
         or items[0].get("withdrawn")
         or items[0].get("done")
-    ):
-        raise ValueError(MIXED_MESSAGE)
-    if (
-        "due" not in items[0]
-        or items[0]["due"] is not None
-        or items[0].get("dueExempt") != TYPE
+    )
+
+
+def _standalone_exempt_item(snap, item):
+    """The item has an explicit null, snow-exempt due date, and the citation links no notice or reinspection."""
+    return not (
+        "due" not in item
+        or item["due"] is not None
+        or item.get("dueExempt") != TYPE
         or snap.get("fromReinspId")
         or snap.get("fromDocId")
         or snap.get("issuanceGroup")
-    ):
+    )
+
+
+def _validate_snow_item(snap, items):
+    if not _single_snow_charge(snap, items):
+        raise ValueError(MIXED_MESSAGE)
+    if not _standalone_exempt_item(snap, items[0]):
         raise ValueError("Snow citations have one exempt item, no notice and no reinspection")
 
 
-def _validate_snow_observations(facts, snap):
-    try:
-        fall = date.fromisoformat(facts["snowfallDate"])
-        inspected = date.fromisoformat(snap["inspDate"])
-    except KeyError, TypeError, ValueError:
-        raise ValueError("Enter the snowfall date and inspection date") from None
+def _validate_snow_facts(facts):
     value = facts.get("inches")
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
         raise ValueError("Snowfall inches must be a decimal greater than zero")
@@ -98,6 +103,15 @@ def _validate_snow_observations(facts, snap):
         raise ValueError("Confirm the violation was photographed before citation")
     if "cornerNotCleared" in facts and not isinstance(facts["cornerNotCleared"], bool):
         raise ValueError("The corner-lot confirmation must be yes or no")
+
+
+def _validate_snow_observations(facts, snap):
+    try:
+        fall = date.fromisoformat(facts["snowfallDate"])
+        inspected = date.fromisoformat(snap["inspDate"])
+    except KeyError, TypeError, ValueError:
+        raise ValueError("Enter the snowfall date and inspection date") from None
+    _validate_snow_facts(facts)
     clock = str(snap.get("inspTime", ""))
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", clock):
         raise ValueError("Enter the snow inspection time")
