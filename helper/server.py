@@ -415,6 +415,21 @@ SHARED_ROUTES = {
 }
 
 
+def local_page_refusal(headers):
+    """Why a request is not from this machine's own page, or None. The read and write guards both apply this one rule
+    first: a loopback Host, no foreign Origin and no cross-site fetch."""
+    host = (headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        return "this endpoint answers only to the local page"
+    origin = headers.get("Origin")
+    if origin and origin not in ("http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT):
+        return "the request came from another site"
+    site = headers.get("Sec-Fetch-Site")
+    if site and site not in ("same-origin", "none"):
+        return "the request came from another site"
+    return None
+
+
 class Handler(PostRoutes, ReadRoutes, http.server.SimpleHTTPRequestHandler):
     timeout = 60  # a half-sent request must not hold a thread forever
 
@@ -462,15 +477,9 @@ class Handler(PostRoutes, ReadRoutes, http.server.SimpleHTTPRequestHandler):
     def _guard_read(self):
         """The read endpoints return the case record, so they too answer only
         to this machine's own page."""
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-        if host not in ("127.0.0.1", "localhost", "::1"):
-            return "this endpoint answers only to the local page"
-        origin = self.headers.get("Origin")
-        if origin and origin not in ("http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT):
-            return "the request came from another site"
-        site = self.headers.get("Sec-Fetch-Site")
-        if site and site not in ("same-origin", "none"):
-            return "the request came from another site"
+        refused = local_page_refusal(self.headers)
+        if refused:
+            return refused
         route = urlsplit(self.path).path
         if route == "/session/bootstrap" and self.command == "POST":
             if not (self._has_token() or self._has_secret("X-DocWriter-Bootstrap", SESSION_BOOTSTRAP)):
@@ -637,16 +646,9 @@ class Handler(PostRoutes, ReadRoutes, http.server.SimpleHTTPRequestHandler):
         general callers. Requiring JSON also means any cross-origin attempt
         has to ask permission first, which nothing here ever answers.
         """
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
-        if host not in ("127.0.0.1", "localhost", "::1"):
-            return "this endpoint answers only to the local page"
-        allowed = ("http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT)
-        origin = self.headers.get("Origin")
-        if origin and origin not in allowed:
-            return "the request came from another site"
-        site = self.headers.get("Sec-Fetch-Site")
-        if site and site not in ("same-origin", "none"):
-            return "the request came from another site"
+        refused = local_page_refusal(self.headers)
+        if refused:
+            return refused
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if ctype != "application/json":
             return "expected application/json"
