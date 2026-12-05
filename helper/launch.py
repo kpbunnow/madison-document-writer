@@ -188,10 +188,10 @@ def reuse_running_helper(local, share):
     except Exception:
         raise RuntimeError(desktop_launch.PORT_IN_USE)
     current = status.get("version") == VERSION
-    if current and not desktop_launch.confirmed_helper():
-        # Something claims this release but cannot prove it holds this user's session: neither reuse it nor send it
-        # the session token to ask it to stop.
-        raise RuntimeError(desktop_launch.UNCONFIRMED_HELPER)
+    if not desktop_launch.confirmed_helper():
+        # A public version claim grants no trust, even for an older release. Helpers without proof must be
+        # stopped manually; never send this user's token to ask an unconfirmed process to stop.
+        raise RuntimeError(desktop_launch.UNCONFIRMED_HELPER if current else desktop_launch.OLDER_HELPER)
     if current and not needs_replacement(share, local):
         say("Document Writer is already running. Opening the workspace.")
         if not desktop_launch.open_app_window():

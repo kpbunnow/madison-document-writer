@@ -380,7 +380,7 @@ def confirmed_helper(timeout=3):
     except Exception as error:  # No session file, nothing listening, or not a Document Writer answer.
         LOGGER.warning("The helper on the port could not be confirmed (%s).", type(error).__name__)
         return False
-    return isinstance(proof, str) and hmac.compare_digest(proof, helper_session.status_proof(token, challenge))
+    return isinstance(proof, str) and proof.isascii() and hmac.compare_digest(proof, helper_session.status_proof(token, challenge))
 
 
 def helper_version(timeout=2):
@@ -403,6 +403,9 @@ def stop_running_helper(timeout=5):
 
     The helper refuses while it is saving, filing or holding a shared lock, exactly as for Exit Document Writer."""
     try:
+        if not confirmed_helper(timeout):
+            LOGGER.warning("An unconfirmed program was not sent a shutdown request.")
+            return ["it did not prove it is this user's helper; stop it manually"]
         token = helper_session.launch_token()
         connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=timeout)
         try:
