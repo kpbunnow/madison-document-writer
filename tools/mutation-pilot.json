@@ -1,5 +1,5 @@
 {
-  "description": "Targeted mutation pilot (plan Phase 1): hand-seeded regressions in critical refusals, source/head comparisons, date/pricing decisions and recovery guards. Each mutant names the existing suites expected to detect it. Not a global mutation score.",
+  "description": "Targeted mutation pilot (plan Phase 1): hand-seeded regressions in critical refusals, source/head comparisons, date/pricing decisions and recovery guards. Each mutant names the existing suites expected to detect it. Not a global mutation score. The December 5 risk-weighted review added the authorization, helper-proof, shared-save, publication, legal-hold, PDF-filing and restore mutants (RISK-COVERAGE-2026-12-05.md).",
   "mutants": [
     {
       "id": "integrity-genesis-hash",
@@ -78,7 +78,7 @@
       "id": "store-owner-mailing-lines",
       "category": "issued-fact refusal",
       "file": "helper/authoring_validation.py",
-      "find": "    if frozen[\"ownerMailingLines\"] not in allowed:\n        raise ValueError(\"Frozen owner mailing lines must match",
+      "find": "    if frozen[\"ownerMailingLines\"] not in _allowed_owner_lines(case, raw):\n        raise ValueError(\"Frozen owner mailing lines must match",
       "replace": "    if False:\n        raise ValueError(\"Frozen owner mailing lines must match",
       "suites": [
         "audit_authoring.py"
@@ -326,9 +326,9 @@
     {
       "id": "policy-recovery-version",
       "category": "Phase 5 cross-runtime policy parity",
-      "file": "app/modules/case_recovery.js",
-      "find": "    b.version !== 1 ||",
-      "replace": "    b.version !== 2 ||",
+      "file": "app/modules/case_recovery_checks.js",
+      "find": "b.version === 1 && b.workspace",
+      "replace": "b.version === 2 && b.workspace",
       "suites": [
         "audit_policy_mirrors.py"
       ]
@@ -436,7 +436,7 @@
     {
       "id": "editor-fixed-case-number",
       "category": "issued case identity",
-      "file": "app/modules/editor_events.js",
+      "file": "app/modules/editor_events_input.js",
       "find": "if (f === \"number\" && eventsFor(d.caseId).length) {",
       "replace": "if (false) {",
       "suites": [
@@ -466,7 +466,7 @@
     {
       "id": "editor-gesture-current-document",
       "category": "live replacement safety",
-      "file": "app/modules/editor_events.js",
+      "file": "app/modules/editor_events_register.js",
       "find": "d !== drag.document",
       "replace": "false",
       "suites": [
@@ -476,7 +476,7 @@
     {
       "id": "editor-gesture-current-dom",
       "category": "repaint cancellation",
-      "file": "app/modules/editor_events.js",
+      "file": "app/modules/editor_events_register.js",
       "find": "!body.isConnected",
       "replace": "false",
       "suites": [
@@ -491,6 +491,420 @@
       "replace": "\"status\": \"approved\"",
       "suites": [
         "audit_policy_proposal_safety.py"
+      ]
+    },
+    {
+      "id": "auth-host-allowlist",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        if host not in (\"127.0.0.1\", \"localhost\", \"::1\"):\n            return \"this endpoint answers only to the local page\"\n        origin = self.headers.get(\"Origin\")",
+      "replace": "        if False:\n            return \"this endpoint answers only to the local page\"\n        origin = self.headers.get(\"Origin\")",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_helper.py",
+        "audit_desktop_exit.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-origin",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        if origin and origin not in (",
+      "replace": "        if False and origin and origin not in (",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_helper.py",
+        "audit_desktop_exit.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-fetch-site",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        if site and site not in (\"same-origin\", \"none\"):\n            return \"the request came from another site\"\n        route = urlsplit(self.path).path",
+      "replace": "        if False:\n            return \"the request came from another site\"\n        route = urlsplit(self.path).path",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_desktop_exit.py",
+        "audit_server_reporting.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-bootstrap-secret",
+      "category": "private-session bootstrap",
+      "file": "helper/server.py",
+      "find": "            if not (self._has_token() or self._has_secret(\"X-DocWriter-Bootstrap\", SESSION_BOOTSTRAP)):",
+      "replace": "            if False:",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_desktop_exit.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-token-prefix",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "            return hmac.compare_digest(value.encode(\"ascii\"), expected.encode(\"ascii\"))",
+      "replace": "            return expected.encode(\"ascii\").startswith(value.encode(\"ascii\"))",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_helper.py",
+        "audit_desktop_exit.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-route-token",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "            if not self._has_token():\n                return \"Forbidden\"",
+      "replace": "            if False:\n                return \"Forbidden\"",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_helper.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-write-json-only",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        if ctype != \"application/json\":\n            return \"expected application/json\"",
+      "replace": "        if False:\n            return \"expected application/json\"",
+      "suites": [
+        "audit_helper.py",
+        "audit_r50_session.py",
+        "audit_helper_route_refusals.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "auth-write-host",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        if host not in (\"127.0.0.1\", \"localhost\", \"::1\"):\n            return \"this endpoint answers only to the local page\"\n        allowed =",
+      "replace": "        if False:\n            return \"this endpoint answers only to the local page\"\n        allowed =",
+      "suites": [
+        "audit_helper.py",
+        "audit_r50_session.py",
+        "audit_helper_route_refusals.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-compare",
+      "category": "helper proof",
+      "file": "helper/desktop_launch.py",
+      "find": "    return isinstance(proof, str) and proof.isascii() and hmac.compare_digest(proof, helper_session.status_proof(token, challenge))",
+      "replace": "    return isinstance(proof, str)",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-reuse",
+      "category": "helper proof",
+      "file": "helper/launch.py",
+      "find": "    if not desktop_launch.confirmed_helper():",
+      "replace": "    if False:",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-shutdown",
+      "category": "helper proof",
+      "file": "helper/desktop_launch.py",
+      "find": "        if not confirmed_helper(timeout):",
+      "replace": "        if False:",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-open-window",
+      "category": "helper proof",
+      "file": "helper/desktop_launch.py",
+      "find": "    if confirm and not confirmed_helper():",
+      "replace": "    if False:",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-challenge-shape",
+      "category": "helper proof",
+      "file": "helper/handler_reads.py",
+      "find": "            if helper_session.CHALLENGE.fullmatch(challenge):",
+      "replace": "            if challenge:",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_r50_session.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "proof-domain",
+      "category": "helper proof",
+      "file": "helper/helper_session.py",
+      "find": "b\"dw-status:\" + challenge.encode(\"ascii\")",
+      "replace": "challenge.encode(\"ascii\")",
+      "suites": [
+        "audit_desktop_launch.py",
+        "audit_checked_python.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "integrity-receipt-label",
+      "category": "integrity refusal label",
+      "file": "helper/case_integrity.py",
+      "find": "    if RECEIPT_DAMAGED_PATTERN.fullmatch(str(error)):",
+      "replace": "    if False:",
+      "suites": [
+        "audit_storage_fault_messages.py",
+        "audit_r40_storage.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "save-retry-conflict",
+      "category": "exact retry identity",
+      "file": "helper/case_store.py",
+      "find": "    if submitted is None or encoded(prior) != encoded(remap(submitted, incoming[\"case\"][\"id\"], current[\"case\"][\"id\"])):",
+      "replace": "    if submitted is None:",
+      "suites": [
+        "audit_case_save_phases.py",
+        "audit_r22_helper.py",
+        "audit_r28_helper.py",
+        "audit_shared_records_route_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "lock-release-owner",
+      "category": "shared lock ownership",
+      "file": "helper/store_files.py",
+      "find": "            if metadata.get(\"owner\") == owner:",
+      "replace": "            if True:",
+      "suites": [
+        "audit_storage_fault_messages.py",
+        "audit_case_save_phases.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "lock-release-malformed",
+      "category": "shared lock ownership",
+      "file": "helper/store_files.py",
+      "find": "            if not isinstance(metadata, dict):\n                raise ValueError(\"Lock metadata is not a record\")",
+      "replace": "            if False:\n                raise ValueError(\"Lock metadata is not a record\")",
+      "suites": [
+        "audit_storage_fault_messages.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "lock-gate-recheck",
+      "category": "shared lock ownership",
+      "file": "helper/store_files.py",
+      "find": "            if key != \"lock-recovery\" and gate.exists() or key.startswith(\"case:\") and administration.exists():\n                remove_owned()",
+      "replace": "            if False:\n                remove_owned()",
+      "suites": [
+        "audit_pinned_controls.py",
+        "audit_case_save_phases.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "publish-notice-group",
+      "category": "atomic issuance refusal",
+      "file": "helper/issuance_validation.py",
+      "find": "        if notice.get(\"type\") != \"notice.issued\" or notice.get(\"payload\", {}).get(\"snapshot\", {}).get(\"issuanceGroup\") != group:",
+      "replace": "        if notice.get(\"type\") != \"notice.issued\":",
+      "suites": [
+        "audit_r28_helper.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "publish-selection",
+      "category": "atomic issuance refusal",
+      "file": "helper/issuance_validation.py",
+      "find": "        or _selection_bad(cited, selected)\n",
+      "replace": "        or False\n",
+      "suites": [
+        "audit_r28_helper.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "hold-mandatory-deposit",
+      "category": "legal hold refusal",
+      "file": "helper/pricing_validation.py",
+      "find": "        if not cit.get(\"mandatoryAppearance\") or cit.get(\"amount\") not in (\"\", None):",
+      "replace": "        if not cit.get(\"mandatoryAppearance\"):",
+      "suites": [
+        "audit_citation_pricing_rules.py",
+        "audit_authoring_rules.py",
+        "audit_mcr_helper_validation.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "hold-mandatory-authoring",
+      "category": "legal hold refusal",
+      "file": "helper/authoring_validation.py",
+      "find": "    if not entry or (entry.get(\"rule\") or {}).get(\"kind\") != \"mandatory\" or c.get(\"amount\") not in (\"\", None):",
+      "replace": "    if not entry or (entry.get(\"rule\") or {}).get(\"kind\") != \"mandatory\":",
+      "suites": [
+        "audit_authoring_rules.py",
+        "audit_mcr_helper_validation.py",
+        "audit_citation_pricing_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "pdf-different-bytes",
+      "category": "immutable original",
+      "file": "helper/pdf_filing.py",
+      "find": "    if target.read_bytes() != raw:\n        raise ValueError(PDF_CONFLICT)\n    return True",
+      "replace": "    return True",
+      "suites": [
+        "audit_pdf_publication.py",
+        "audit_pdf_post_rules.py",
+        "audit_r40_pdf.py",
+        "audit_artifact_operation_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "pdf-link-refusal",
+      "category": "immutable original",
+      "file": "helper/pdf_filing.py",
+      "find": "    if stat.S_ISLNK(info.st_mode) or getattr(info, \"st_file_attributes\", 0) & 0x400 or not stat.S_ISREG(info.st_mode):",
+      "replace": "    if not stat.S_ISREG(info.st_mode) and not stat.S_ISLNK(info.st_mode):",
+      "suites": [
+        "audit_pdf_publication.py",
+        "audit_pdf_post_rules.py",
+        "audit_r40_pdf.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "pdf-race-conflict",
+      "category": "immutable original",
+      "file": "helper/pdf_filing.py",
+      "find": "                if not archived_pdf_matches(target, raw):\n                    raise ValueError(PDF_CONFLICT) from None",
+      "replace": "                pass",
+      "suites": [
+        "audit_pdf_publication.py",
+        "audit_pdf_post_rules.py",
+        "audit_r40_pdf.py",
+        "audit_artifact_operation_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "pdf-verified-checksum",
+      "category": "immutable original",
+      "file": "helper/pdf_filing.py",
+      "find": "        if not raw.startswith(b\"%PDF-\") or hashlib.sha256(raw).hexdigest() != checksum:",
+      "replace": "        if not raw.startswith(b\"%PDF-\"):",
+      "suites": [
+        "audit_archive.py",
+        "audit_pdf_post_rules.py",
+        "audit_r23_helper.py",
+        "audit_r40_pdf.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "pdf-identity-tag",
+      "category": "immutable original",
+      "file": "helper/pdf_filing.py",
+      "find": "    if not tag or not name.endswith(\" - \" + tag + \".pdf\"):\n        raise ValueError(\"Archived PDF does not match this document identity\")",
+      "replace": "    if not tag:\n        raise ValueError(\"Archived PDF does not match this document identity\")",
+      "suites": [
+        "audit_archive.py",
+        "audit_pdf_post_rules.py",
+        "audit_r23_helper.py",
+        "audit_r40_pdf.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "restore-backup-checksum",
+      "category": "recovery guard",
+      "file": "helper/draft_backups.py",
+      "find": "    if hashlib.sha256(raw).hexdigest()[:12] != name[-17:-5]:",
+      "replace": "    if False:",
+      "suites": [
+        "audit_r21_helper.py",
+        "audit_r22_helper.py",
+        "audit_shared_records_route_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "restore-backup-identity",
+      "category": "recovery guard",
+      "file": "helper/draft_backups.py",
+      "find": "    if payload.get(\"workspace\") != data[\"workspace\"] or payload.get(\"case\") != data[\"case\"]:",
+      "replace": "    if False:",
+      "suites": [
+        "audit_backup_write_rules.py",
+        "audit_r21_helper.py",
+        "audit_r22_helper.py",
+        "audit_shared_records_route_rules.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "restore-admin-valid-record",
+      "category": "recovery guard",
+      "file": "helper/integrity_admin.py",
+      "find": "        if integrity.verify_record(old, root)[\"valid\"]:",
+      "replace": "        if False:",
+      "suites": [
+        "audit_r32_integrity.py",
+        "audit_r40_storage.py",
+        "audit_case_restart.py",
+        "audit_pinned_controls.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "restore-admin-confirmation",
+      "category": "recovery guard",
+      "file": "helper/integrity_admin.py",
+      "find": "    if not confirmed or len(administrator.strip()) < 2 or len(reason.strip()) < 15:",
+      "replace": "    if len(administrator.strip()) < 2 or len(reason.strip()) < 15:",
+      "suites": [
+        "audit_r32_integrity.py",
+        "audit_r40_storage.py",
+        "audit_pinned_controls.py",
+        "audit_critical_decisions.py"
+      ]
+    },
+    {
+      "id": "restore-install-path",
+      "category": "recovery guard",
+      "file": "helper/install_release.py",
+      "find": "        if relative.is_absolute() or \"..\" in relative.parts:",
+      "replace": "        if relative.is_absolute():",
+      "suites": [
+        "audit_r40_install.py",
+        "audit_pinned_controls.py",
+        "audit_critical_decisions.py"
       ]
     }
   ]

@@ -79,7 +79,10 @@
       "tools/release_publication.py",
       "tools/verify_release.py",
       "helper/publication_validation.py",
-      "helper/citation_disposition.py"
+      "helper/citation_disposition.py",
+      "helper/helper_session.py",
+      "helper/desktop_launch.py",
+      "helper/launch.py"
     ]
   },
   "targets": {
