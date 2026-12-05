@@ -1,6 +1,7 @@
 /* Service area: Event owners (moved from app_core.js, in its original order); see SERVICE-AREAS.md.
    Every cross-area dependency is declared once by app_core.js in `core`, grouped by the owning area. The area's own
    exported functions also arrive through `core`, so each call resolves app_core's exported binding as before. */
+import { startupState } from "./startup_state.js";
 import { createUtilityEvents } from "./utility_events.js";
 import { deferredServices } from "./deferred_services.js";
 import { createRecoveryEvents } from "./recovery_events.js";
@@ -20,7 +21,6 @@ import { createCitationEvents } from "./citation_events.js";
 import { createDueDateEvents } from "./due_date_events.js";
 import { activeDueTarget, dueContext, dueSelectedText, orderByDue } from "./deadline_assignment.js";
 import { createOpenCaseList } from "./open_case_list.js";
-import { WriterState } from "./state.js";
 import { createOpenCaseEvents } from "./open_case_events.js";
 import { createImportEvents } from "./import_events.js";
 import { createReinspectionEvents } from "./reinspection_events.js";
@@ -401,7 +401,7 @@ export function createEventsArea(core) {
     }),
   );
   /* The Import inspection screen with the open-case list above the case-number lookup. */
-  const openCasesCard = () => (WriterState.HELPER?.caseLookup ? openCaseList.card() : "");
+  const openCasesCard = () => (startupState.HELPER?.caseLookup ? openCaseList.card() : "");
   const importScreen = () => screenImport(openCaseList.card());
   const openCaseEvents = createOpenCaseEvents(deferredServices({ openCaseList: () => openCaseList }, ["openCaseList"]));
   const importEvents = createImportEvents(

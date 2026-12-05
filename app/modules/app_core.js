@@ -26,6 +26,9 @@ import { createWriterStartup } from "./writer_startup.js";
 import { DEPOSITS } from "./data/deposits.js";
 import { WriterState } from "./state.js";
 import { catalogDeviceState } from "./catalog_state.js";
+import { editorState } from "./editor_state.js";
+import { startupState } from "./startup_state.js";
+import { workspaceState } from "./workspace_state.js";
 // Approved wording lives in app/assets/approved_language.json (acceptance item L5).
 
 import { SUMMARY_VERSION } from "../assets/shared.js";
@@ -1109,7 +1112,7 @@ export const isLocked = (d) =>
   recordIntegrity.blocked(d.caseId) ||
   !!d.pendingAmendment ||
   d.status === "Final" ||
-  WriterState.REINSP.some((r) => !r.draft && r.sourceDocId === d.id) ||
+  workspaceState.REINSP.some((r) => !r.draft && r.sourceDocId === d.id) ||
   docsFor(d.caseId)
     .filter((x) => x.draft)
     .indexOf(d) > 0 ||
@@ -1247,7 +1250,7 @@ WriterState.WORK = { entry: {}, acc: null, recordForms: {} };
 WriterState.LOCAL_SAVE_CHAIN = Promise.resolve();
 
 export const ENTRY_IDS = ["lookup-number"];
-export const recordFormKey = () => WriterState.state.docId + ":" + WriterState.state.modal;
+export const recordFormKey = () => editorState.state.docId + ":" + editorState.state.modal;
 
 // These handlers own working forms even before a case/document identity exists.
 recoveryEvents.registerWorkingInput();
@@ -1347,7 +1350,7 @@ WriterState.STARTUP_ERROR = "";
 WriterState.releaseWriterReady = undefined;
 
 export const WRITER_READY_WAIT = new Promise((resolve) => {
-  WriterState.releaseWriterReady = resolve;
+  startupState.releaseWriterReady = resolve;
 });
 
 workspaceEvents.registerReportReturn();
