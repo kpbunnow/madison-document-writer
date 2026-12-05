@@ -26,6 +26,7 @@ const owners = {
   address_parser: "initAddressParser",
   test_fixtures: "initTestFixtures",
 };
+const { SPLITS: splitModules } = require("../fixtures/split_owners.cjs");
 const parse = (name) => acorn.parse(fs.readFileSync(path.join(directory, name + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
 const core = parse("app_core");
 const composition = new Map();
@@ -37,7 +38,8 @@ for (const d of writerDeclarations()) {
 assert.deepEqual([...composition.keys()], Object.values(owners), "preserve service initialization order");
 for (const [owner, factory] of Object.entries(owners)) {
   const required = new Set();
-  walk.simple(parse(owner), {
+  // An owner split into sibling modules passes its services to them; their uses are the owner's interface too.
+  walk.simple([owner, ...(splitModules[owner] || [])].map(parse), {
     MemberExpression(n) {
       if (n.object.name === "services") {
         assert.equal(n.computed, false, "service dependencies are statically named");

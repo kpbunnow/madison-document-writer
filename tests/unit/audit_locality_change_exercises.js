@@ -121,9 +121,10 @@ async function exerciseA() {
 /* Exercise B — follow-up drafting. Rule change: when items are still outstanding, the compliance-letter refusal
    says what to do with them. Only followupCarryRefusal changes; followupDraftRefusal is tested with a plain view. */
 async function exerciseB() {
-  const file = "app/modules/reinspection.js",
+  // Follow-up drafting moved to reinspection_followup.js, which exports followupDraftRefusal itself.
+  const file = "app/modules/reinspection_followup.js",
     source = fs.readFileSync(file, "utf8"),
-    exportsLine = "export { followupDraftRefusal };";
+    exportsLine = "";
   const changedSource = edited(
     source,
     '{ t: "Items are still outstanding — a compliance letter closes every item" }',

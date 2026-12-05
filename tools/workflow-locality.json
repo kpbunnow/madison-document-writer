@@ -4,7 +4,7 @@
     {
       "id": "document-eligibility",
       "title": "New-document eligibility and issue lifecycle faults",
-      "file": "app/modules/new_documents.js",
+      "file": "app/modules/new_document_eligibility.js",
       "maintenanceTasks": [
         "Add or reword an Accela status rule or eligibility refusal",
         "Add a document type with its own follow-up limits",
@@ -81,7 +81,7 @@
     {
       "id": "followup-drafting",
       "title": "Reinspection follow-up permission, draft construction and worksheet checks",
-      "file": "app/modules/reinspection.js",
+      "file": "app/modules/reinspection_followup.js",
       "maintenanceTasks": [
         "Change a worksheet check or its focus target",
         "Change how carried items, due dates and notes enter a follow-up draft",
@@ -376,7 +376,7 @@
     {
       "id": "import-plan",
       "title": "Accela import plan: candidate, date and readiness selection",
-      "file": "app/modules/accela_import.js",
+      "file": "app/modules/accela_import_plan.js",
       "maintenanceTasks": ["Change which imported inspection is selected", "Change an import readiness refusal"],
       "target": "Recorded for comparison; earlier work already separated these phases. No regression in calculation-phase access.",
       "functions": [

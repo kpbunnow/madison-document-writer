@@ -1,3 +1,4 @@
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Import can be composed without Writer startup; stale/failed shared reads never authorize acceptance. */
@@ -8,7 +9,9 @@ const assert = require("assert/strict"),
   esbuild = require("esbuild");
 const root = path.resolve(__dirname, "../.."),
   directory = path.join(root, "app/modules");
-const parse = (name) => acorn.parse(fs.readFileSync(path.join(directory, name + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+// An owner split into sibling modules is read in its rebuilt single-module form, so its whole interface is counted.
+const parse = (name) =>
+  acorn.parse(unsplit(fs.readFileSync(path.join(directory, name + ".js"), "utf8")), { ecmaVersion: 2022, sourceType: "module" });
 function walk(node, visit) {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) return node.forEach((child) => walk(child, visit));
