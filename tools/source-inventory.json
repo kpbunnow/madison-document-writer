@@ -1019,6 +1019,7 @@
     "tests/unit/audit_correction_service.js",
     "tests/unit/audit_corrections.js",
     "tests/unit/audit_coverage_js.js",
+    "tests/unit/audit_critical_decisions.py",
     "tests/unit/audit_data.js",
     "tests/unit/audit_deadline_assignment.js",
     "tests/unit/audit_deferred_services.js",
