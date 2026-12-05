@@ -220,26 +220,38 @@ def _verified_due(case_dir, number, summary_path, case_paths, context, inputs=No
     if summary_path is None or len(case_paths) != 1 or context is None:
         return "unknown", ""
     try:
-        _, summary = _read_json(summary_path, inputs)
-        case = summary.get("case") if isinstance(summary, dict) else None
-        if (
-            not isinstance(summary, dict)
-            or summary.get("format") != "madison-case-summary"
-            or not isinstance(case, dict)
-            or str(case.get("number", "")).casefold() != number.casefold()
-        ):
-            return "unknown", ""
-        raw, record = _read_json(case_paths[0])
-        if not isinstance(record, dict) or summary.get("sourceRevision") != hashlib.sha256(raw).hexdigest():
-            return "unknown", ""
-        if not case_integrity.verify_record(record, Path(case_dir), context=context)["valid"]:
-            return "unknown", ""
-        if not case_projection.used_by_reports(summary) or case_projection.mismatched_fields(summary, record):
+        summary = _confirmed_summary(case_dir, number, summary_path, case_paths, context, inputs)
+        if summary is None:
             return "unknown", ""
         due = next_due(summary)
     except Exception:  # one unusable case never fails the list; it is reported as unknown
         return "unknown", ""
     return ("due", due) if due else ("none", "")
+
+
+def _names_case(summary, number):
+    case = summary.get("case") if isinstance(summary, dict) else None
+    return (
+        isinstance(summary, dict)
+        and summary.get("format") == "madison-case-summary"
+        and isinstance(case, dict)
+        and str(case.get("number", "")).casefold() == number.casefold()
+    )
+
+
+def _confirmed_summary(case_dir, number, summary_path, case_paths, context, inputs):
+    """The summary when it names the current revision of its verified case file and matches its projection, else None."""
+    _, summary = _read_json(summary_path, inputs)
+    if not _names_case(summary, number):
+        return None
+    raw, record = _read_json(case_paths[0])
+    if not isinstance(record, dict) or summary.get("sourceRevision") != hashlib.sha256(raw).hexdigest():
+        return None
+    if not case_integrity.verify_record(record, Path(case_dir), context=context)["valid"]:
+        return None
+    if not case_projection.used_by_reports(summary) or case_projection.mismatched_fields(summary, record):
+        return None
+    return summary
 
 
 def due_dates(case_dir, numbers):

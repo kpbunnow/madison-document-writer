@@ -172,25 +172,34 @@ def _validate_selected_item_facts(*, s, assert_fact, snap, simple_best, require,
     """Preserve the historical special-format check order."""
     affected = s.get("affected", [])
     assert_fact(isinstance(affected, list) and affected and (len(set(affected)) == len(affected)), "Choose affected outstanding item numbers")
-    selected = [
-        i for i in snap["items"] if str(i.get("no")) in affected and (not i.get("done")) and (not i.get("withdrawn")) and not citation_only_item(i)
-    ]
+    selected = _outstanding_selected(snap, affected)
     assert_fact(len(selected) == len(affected), "Affected items must be outstanding source items")
     assert_fact(s.get("noSafety") is True, "Extensions must exclude reviewed safety and urgent obligations")
     if not simple_best:
         require("safetyBasis")
     originals = s.get("originalDues", {})
     assert_fact(isinstance(originals, dict), "Retain source deadlines")
-    assert_fact(
-        all((i.get("due", "") == originals.get(str(i.get("no")), i.get("due", "")) for i in snap["items"] if str(i.get("no")) not in affected)),
-        "Unselected item deadlines cannot change",
-    )
+    assert_fact(_unselected_unchanged(snap, affected, originals), "Unselected item deadlines cannot change")
     if simple_best:
         require("reason")
     elif kind == "bestInterestExtension":
         _validate_reviewed_best_interest(require=require, assert_fact=assert_fact, s=s, selected=selected, originals=originals, mailed=mailed)
     else:
         _validate_reviewed_vacancy(require=require, assert_fact=assert_fact, s=s, mailed=mailed, snap=snap)
+    _validate_selected_deadlines(assert_fact=assert_fact, s=s, kind=kind, selected=selected, snap=snap, mailed=mailed, originals=originals)
+
+
+def _outstanding_selected(snap, affected):
+    return [
+        i for i in snap["items"] if str(i.get("no")) in affected and (not i.get("done")) and (not i.get("withdrawn")) and not citation_only_item(i)
+    ]
+
+
+def _unselected_unchanged(snap, affected, originals):
+    return all((i.get("due", "") == originals.get(str(i.get("no")), i.get("due", "")) for i in snap["items"] if str(i.get("no")) not in affected))
+
+
+def _validate_selected_deadlines(*, assert_fact, s, kind, selected, snap, mailed, originals):
     if kind == "bestInterestExtension" or s.get("deadlineMode") == "dated":
         _validate_selected_item_dates(assert_fact=assert_fact, selected=selected, snap=snap, mailed=mailed, originals=originals)
     elif s.get("deadlineMode") == "conditional":

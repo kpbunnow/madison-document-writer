@@ -96,47 +96,55 @@ def _special_publication_source(*, snap, documents, superseded, voided, kind, ri
     return source
 
 
-def _special_publication_visit(*, snap, source, visits, live, kind, rid):
-    visit = next((r for r in visits if r.get("id") == rid), None)
-    if (
+def _visit_mismatch(visit, source, snap):
+    return (
         not visit
         or visit.get("sourceDocId") != source["id"]
         or snap.get("inspDate") != visit.get("date")
         or snap.get("inspTime", "") != visit.get("time", "")
-    ):
+    )
+
+
+def _conflicting_action(d, kind):
+    return d.get("type") == kind or kind not in SUPPLEMENTAL_TYPES and d.get("type") not in SUPPLEMENTAL_TYPES
+
+
+def _outcome_mismatch(item, res, visit_date):
+    return bool(item.get("done")) != (res.get("oc") == "corrected") or item.get("done") and item.get("doneOn") != (res.get("on") or visit_date)
+
+
+def _special_publication_visit(*, snap, source, visits, live, kind, rid):
+    visit = next((r for r in visits if r.get("id") == rid), None)
+    if _visit_mismatch(visit, source, snap):
         raise ValueError("The action must match its one verified inspection")
-    existing = [d for d in live if d.get("fromReinspId") == rid]
-    if any(d.get("type") == kind or kind not in SUPPLEMENTAL_TYPES and d.get("type") not in SUPPLEMENTAL_TYPES for d in existing):
+    if any(_conflicting_action(d, kind) for d in live if d.get("fromReinspId") == rid):
         raise ValueError("This inspection already has that action or a conflicting primary follow-up")
     for i in snap["items"]:
-        res = visit.get("results", {}).get(i["srcItemId"], {})
-        if bool(i.get("done")) != (res.get("oc") == "corrected") or i.get("done") and i.get("doneOn") != (res.get("on") or visit["date"]):
+        if _outcome_mismatch(i, visit.get("results", {}).get(i["srcItemId"], {}), visit["date"]):
             raise ValueError("Action outcomes must match the inspection")
+
+
+def _factual_visit_mismatch(snap, source, factual):
+    if factual:
+        return (
+            factual.get("sourceDocId") != source["id"]
+            or snap.get("inspDate") != factual.get("date")
+            or snap.get("inspTime", "") != factual.get("time", "")
+            or snap.get("inspectorId") != factual.get("inspectorId")
+        )
+    return snap.get("factualVisitId") or snap.get("inspDate") != (source.get("inspDate") or source.get("frozen", {}).get("case", {}).get("date"))
+
+
+def _compliance_changed(item, prior):
+    return bool(item.get("done")) != bool(prior.get("done")) or prior.get("done") and item.get("doneOn") != prior.get("doneOn")
 
 
 def _special_publication_administration(*, snap, source, visits):
     factual = next((r for r in visits if r.get("id") == snap.get("factualVisitId")), None)
-    if (
-        not snap.get("administrativeAction")
-        or (
-            factual
-            and (
-                factual.get("sourceDocId") != source["id"]
-                or snap.get("inspDate") != factual.get("date")
-                or snap.get("inspTime", "") != factual.get("time", "")
-                or snap.get("inspectorId") != factual.get("inspectorId")
-            )
-        )
-        or (
-            not factual
-            and (
-                snap.get("factualVisitId") or snap.get("inspDate") != (source.get("inspDate") or source.get("frozen", {}).get("case", {}).get("date"))
-            )
-        )
-    ):
+    if not snap.get("administrativeAction") or _factual_visit_mismatch(snap, source, factual):
         raise ValueError("Administrative letters must cite the actual existing inspection")
     for item, prior in zip(snap["items"], continuing_items(source, visits)):
-        if bool(item.get("done")) != bool(prior.get("done")) or prior.get("done") and item.get("doneOn") != prior.get("doneOn"):
+        if _compliance_changed(item, prior):
             raise ValueError("Administrative actions must preserve recorded compliance")
 
 
@@ -150,27 +158,41 @@ def _special_publication_retained_items(*, snap, source, kind, s):
             raise ValueError("Extension source deadlines must match the issued case")
 
 
-def _special_publication_release(*, record, s, documents, superseded, voided, visits):
-    old = next((d for d in _store().active_restrictions(documents, superseded, voided) if d["id"] == s.get("releases")), None)
-    release_id = s.get("verifiedReleaseVisitId") if s.get("releaseVisitId") == "external" else s.get("releaseVisitId")
-    visit = next((r for r in visits if r.get("id") == release_id), None)
-    if not visit or visit.get("caseId") != record["case"]["id"] or visit.get("date") != s.get("releaseInspection"):
-        raise ValueError("The written release needs its actual verified physical reinspection record")
-    if s.get("releaseVisitId") == "external" and (
+def _external_release_mismatch(s, visit):
+    return (
         visit.get("purpose") != "occupancyRelease"
         or visit.get("sourceDocId") != s.get("releases")
         or visit.get("inspectionReference") != s.get("releaseInspectionRef")
         or visit.get("inspectorId") != s.get("releaseInspectorId")
         or visit.get("time", "") != s.get("releaseInspectionTime", "")
-    ):
-        raise ValueError("The external release must match its verified inspection facts")
-    if (
+    )
+
+
+def _restriction_scope_mismatch(old, s):
+    return (
         not old
         or old["special"]["scope"] != s.get("scope")
         or s.get("scope") == "unit"
         and old["special"].get("unit", "") != s.get("unit", "")
         or s.get("releaseInspection", "") < old["special"].get("effective", "")
-    ):
+    )
+
+
+def _release_visit(record, s, visits, external):
+    release_id = s.get("verifiedReleaseVisitId") if external else s.get("releaseVisitId")
+    visit = next((r for r in visits if r.get("id") == release_id), None)
+    if not visit or visit.get("caseId") != record["case"]["id"] or visit.get("date") != s.get("releaseInspection"):
+        raise ValueError("The written release needs its actual verified physical reinspection record")
+    return visit
+
+
+def _special_publication_release(*, record, s, documents, superseded, voided, visits):
+    old = next((d for d in _store().active_restrictions(documents, superseded, voided) if d["id"] == s.get("releases")), None)
+    external = s.get("releaseVisitId") == "external"
+    visit = _release_visit(record, s, visits, external)
+    if external and _external_release_mismatch(s, visit):
+        raise ValueError("The external release must match its verified inspection facts")
+    if _restriction_scope_mismatch(old, s):
         raise ValueError("Release requires an active restriction of the exact scope and a later verified reinspection")
 
 

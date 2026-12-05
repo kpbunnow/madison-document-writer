@@ -7,6 +7,23 @@ from pathlib import Path
 import re
 
 
+SUBDIVISION = re.compile(r"^\((\d+|[a-z]{1,3})\)(?:\s|$)|^(\d+)\.(?:\s|$)|^([a-z])\.(?:\s|$)")
+
+
+def _subdivision(token):
+    """Level and printed label of a subdivision token: (1) is 0, (a) is 1, 1. is 2 and a. is 3."""
+    value = next(x for x in token.groups() if x is not None)
+    level = 0 if token[1] and value.isdigit() else 1 if token[1] else 2 if token[2] else 3
+    return level, "(" + value + ")" if token[1] else value + "."
+
+
+def _active_keys(section, levels, token):
+    level, label = _subdivision(token)
+    levels = {k: v for k, v in levels.items() if k < level}
+    levels[level] = label
+    return levels, [section] + [section + "".join(levels[k] for k in sorted(levels) if k <= n) for n in sorted(levels)]
+
+
 def chapter_index(path):
     text = path.read_text(encoding="utf-8")
     index = {}
@@ -16,23 +33,15 @@ def chapter_index(path):
     parsed = re.sub(r"^(\([a-z]+\))\s*(?=\d+\.\s)", r"\1\n", text, flags=re.M)
     for line in parsed.splitlines():
         heading = re.match(r"^(\d+\.\d+)\s", line)
+        token = None if heading or not section else SUBDIVISION.match(line)
         if heading:
             section = heading[1]
             levels = {}
             active = [section]
-            index.setdefault(section, [])
-        elif section:
-            token = re.match(r"^\((\d+|[a-z]{1,3})\)(?:\s|$)|^(\d+)\.(?:\s|$)|^([a-z])\.(?:\s|$)", line)
-            if token:
-                value = next(x for x in token.groups() if x is not None)
-                level = 0 if token[1] and value.isdigit() else 1 if token[1] else 2 if token[2] else 3
-                levels = {k: v for k, v in levels.items() if k < level}
-                levels[level] = "(" + value + ")" if token[1] else value + "."
-                active = [section] + [section + "".join(levels[k] for k in sorted(levels) if k <= n) for n in sorted(levels)]
-                for key in active:
-                    index.setdefault(key, [])
+        elif token:
+            levels, active = _active_keys(section, levels, token)
         for key in active:
-            index[key].append(line)
+            index.setdefault(key, []).append(line)
     return {key: "\n".join(lines) for key, lines in index.items()}, hashlib.sha256(text.encode()).hexdigest()
 
 

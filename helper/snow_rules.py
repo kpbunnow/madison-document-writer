@@ -26,29 +26,37 @@ def read_letter(folder=None):
     return json.loads((path if path and path.is_file() else resource("snow_letter.json")).read_text(encoding="utf-8"))
 
 
+def _valid_season(letter):
+    return (
+        isinstance(letter, dict) and letter.get("format") == "madison-snow-letter" and re.fullmatch(r"\d{4}[–-]\d{2}", str(letter.get("season", "")))
+    )
+
+
+def _valid_site_row(row):
+    return isinstance(row, list) and len(row) == 2 and all(isinstance(cell, str) and len(cell) <= 500 for cell in row)
+
+
+def _valid_sites(sites):
+    return isinstance(sites, list) and 1 <= len(sites) <= 30 and all(_valid_site_row(row) for row in sites)
+
+
+def _valid_contact(value):
+    return isinstance(value, str) and value.strip() and len(value) <= 2000
+
+
 def validate_letter(letter, review_required=False):
-    if (
-        not isinstance(letter, dict)
-        or letter.get("format") != "madison-snow-letter"
-        or not re.fullmatch(r"\d{4}[–-]\d{2}", str(letter.get("season", "")))
-    ):
+    if not _valid_season(letter):
         raise ValueError("Enter the snow-letter season and supported format")
     if review_required or letter.get("reviewedOn"):
         try:
             date.fromisoformat(letter["reviewedOn"])
         except ValueError, TypeError, KeyError:
             raise ValueError("Enter the seasonal-content review date") from None
-    if (
-        not isinstance(letter.get("sites"), list)
-        or not 1 <= len(letter["sites"]) <= 30
-        or any(
-            not isinstance(row, list) or len(row) != 2 or any(not isinstance(cell, str) or len(cell) > 500 for cell in row) for row in letter["sites"]
-        )
-    ):
+    if not _valid_sites(letter.get("sites")):
         raise ValueError("Sand sites need a West Side and East Side column")
     if not re.match(r"^https?://[^\s<>]+$", str(letter.get("webAddress", ""))):
         raise ValueError("Snow letter web address must use http or https")
-    if any(not isinstance(letter.get(k), str) or not letter[k].strip() or len(letter[k]) > 2000 for k in ("closing", "westPhone", "eastPhone")):
+    if not all(_valid_contact(letter.get(k)) for k in ("closing", "westPhone", "eastPhone")):
         raise ValueError("Enter the seasonal contact information")
     return letter
 

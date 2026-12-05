@@ -64,16 +64,24 @@ def _require_snapshot_shape(event):
         raise ValueError(SNAPSHOT_SHAPE_ERROR)
     snapshot = payload.get("snapshot", {})
     items, cits, frozen = snapshot.get("items"), snapshot.get("cits"), snapshot.get("frozen")
-    if items is not None and (not isinstance(items, list) or any(not isinstance(i, dict) for i in items)):
+    if not (_list_of_objects(items) and _map_of_objects(cits) and _frozen_shape(frozen)):
         raise ValueError(SNAPSHOT_SHAPE_ERROR)
-    if cits is not None and (not isinstance(cits, dict) or any(not isinstance(c, dict) for c in cits.values())):
-        raise ValueError(SNAPSHOT_SHAPE_ERROR)
-    if frozen is not None and (
-        not isinstance(frozen, dict)
-        or ("case" in frozen and not isinstance(frozen["case"], dict))
-        or (frozen.get("inspector") is not None and not isinstance(frozen["inspector"], dict))
-    ):
-        raise ValueError(SNAPSHOT_SHAPE_ERROR)
+
+
+def _list_of_objects(items):
+    return items is None or (isinstance(items, list) and all(isinstance(i, dict) for i in items))
+
+
+def _map_of_objects(cits):
+    return cits is None or (isinstance(cits, dict) and all(isinstance(c, dict) for c in cits.values()))
+
+
+def _frozen_shape(frozen):
+    return frozen is None or (
+        isinstance(frozen, dict)
+        and not ("case" in frozen and not isinstance(frozen["case"], dict))
+        and not (frozen.get("inspector") is not None and not isinstance(frozen["inspector"], dict))
+    )
 
 
 def _require_valid_event(event, seen):

@@ -95,19 +95,28 @@ def validate_document_import(event, documents, visits):
         raise ValueError(IMPORT_USED)
 
 
-def _validate_release_visit(*, record, visit, documents, superseded, voided, visits, at, check_date_window):
-    source = next((d for d in active_restrictions(documents, superseded, voided) if d["id"] == visit.get("sourceDocId")), None)
-    if (
+def _release_visit_dated(visit, source, at, check_date_window):
+    return (
+        calendar_date(visit.get("date"))
+        and visit["date"] >= source["special"]["effective"]
+        and not (check_date_window and visit["date"] > city_day(at).isoformat())
+    )
+
+
+def _release_visit_invalid(record, visit, source, at, check_date_window):
+    return (
         not source
         or visit.get("caseId") != record["case"]["id"]
-        or not calendar_date(visit.get("date"))
-        or visit["date"] < source["special"]["effective"]
-        or check_date_window
-        and visit["date"] > city_day(at).isoformat()
+        or not _release_visit_dated(visit, source, at, check_date_window)
         or not visit.get("inspectorId")
         or len(str(visit.get("inspectionReference", "")).strip()) < 10
         or visit.get("results") != {}
-    ):
+    )
+
+
+def _validate_release_visit(*, record, visit, documents, superseded, voided, visits, at, check_date_window):
+    source = next((d for d in active_restrictions(documents, superseded, voided) if d["id"] == visit.get("sourceDocId")), None)
+    if _release_visit_invalid(record, visit, source, at, check_date_window):
         raise ValueError("Record the actual verified occupancy-release inspection, not a synthetic violation worksheet")
     if visit.get("scope") != source["special"]["scope"] or visit.get("scope") == "unit" and visit.get("unit") != source["special"].get("unit"):
         raise ValueError("The release inspection must identify the exact restriction scope")
@@ -152,21 +161,24 @@ def _validate_visit_outcomes(*, record, visit, source, visits):
     if set(results) != {i["id"] for i in source["items"]}:
         raise ValueError("An inspection must retain an outcome for every source item")
     for item in continuing_items(source, visits):
-        result = results[item["id"]]
-        if citation_only_item(item) and not item.get("withdrawn"):
-            validate_citation_only_result(result)
-        elif item.get("withdrawn"):
-            if result.get("oc") != "withdrawn" or not result.get("carried"):
-                raise ValueError("A withdrawn item cannot be counted as newly compliant")
-        elif item.get("done"):
-            if result.get("oc") != "corrected" or result.get("on") != item.get("doneOn") or not result.get("carried"):
-                raise ValueError("Prior compliance must carry forward unchanged")
-        elif (
-            result.get("oc") not in ("corrected", "none", "progress", "noaccess")
-            or not calendar_date(result.get("on"))
-            or not initial <= result["on"] <= date
-        ):
-            raise ValueError("An inspection outcome or result date is invalid")
+        _validate_item_outcome(item, results[item["id"]], initial, date)
+
+
+def _validate_item_outcome(item, result, initial, date):
+    if citation_only_item(item) and not item.get("withdrawn"):
+        validate_citation_only_result(result)
+    elif item.get("withdrawn"):
+        if result.get("oc") != "withdrawn" or not result.get("carried"):
+            raise ValueError("A withdrawn item cannot be counted as newly compliant")
+    elif item.get("done"):
+        if result.get("oc") != "corrected" or result.get("on") != item.get("doneOn") or not result.get("carried"):
+            raise ValueError("Prior compliance must carry forward unchanged")
+    elif (
+        result.get("oc") not in ("corrected", "none", "progress", "noaccess")
+        or not calendar_date(result.get("on"))
+        or not initial <= result["on"] <= date
+    ):
+        raise ValueError("An inspection outcome or result date is invalid")
 
 
 def validate_visit(record, visit, documents, superseded, voided, visits, at=None, check_date_window=True):

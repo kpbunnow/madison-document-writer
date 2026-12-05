@@ -40,16 +40,29 @@ def _validate_scoped_correction(*, original, snap):
                 raise ValueError("Use a newly reviewed action to change restriction, release, scope or conditional extension facts")
 
 
-def _validate_correction_items(*, original, snap, same_type, record):
-    allowed_type = (
+def _followup_type_change_allowed(original, snap):
+    return (
         original.get("fromReinspId")
         and original.get("type") != "citation"
         and (original.get("type") not in SPECIAL_TYPES)
         and (snap.get("type") in ("extension", "referral", "referralUpdate", "compliance"))
     )
-    if not (same_type or allowed_type) or [(i.get("id"), i.get("no")) for i in snap["items"]] != [
-        (i.get("id"), i.get("no")) for i in original["items"]
-    ]:
+
+
+def _item_identities(document):
+    return [(i.get("id"), i.get("no")) for i in document["items"]]
+
+
+def _citation_numbers_changed(original, snap):
+    return any(
+        snap.get("cits", {}).get(i["id"], {}).get("num") != original.get("cits", {}).get(i["id"], {}).get("num")
+        for i in original["items"]
+        if i.get("cite")
+    )
+
+
+def _validate_correction_items(*, original, snap, same_type, record):
+    if not (same_type or _followup_type_change_allowed(original, snap)) or _item_identities(snap) != _item_identities(original):
         raise ValueError("A correction cannot change document type, item identity, order or numbering")
     if snap.get("frozen", {}).get("case", {}).get("number") != original.get("frozen", {}).get("case", {}).get("number", record["case"]["number"]):
         raise ValueError("A correction cannot change case number")
@@ -57,15 +70,8 @@ def _validate_correction_items(*, original, snap, same_type, record):
         raise ValueError("A citation-only correction must retain its closure disposition")
     if snap.get("frozen", {}).get("omitRepairDueDate") != original.get("frozen", {}).get("omitRepairDueDate"):
         raise ValueError("A correction must retain its source repair due-date column layout")
-    if original.get("type") == "citation":
-        if any(
-            (
-                snap.get("cits", {}).get(i["id"], {}).get("num") != original.get("cits", {}).get(i["id"], {}).get("num")
-                for i in original["items"]
-                if i.get("cite")
-            )
-        ):
-            raise ValueError("A citation correction must retain its original citation numbers")
+    if original.get("type") == "citation" and _citation_numbers_changed(original, snap):
+        raise ValueError("A citation correction must retain its original citation numbers")
 
 
 def _validate_reinspection_notice_correction(*, original, snap):
@@ -91,28 +97,35 @@ def _validate_correction_review(*, snap, target, original, payload, event):
         raise ValueError("A withdrawn item needs a specific reason")
 
 
-def _apply_visit_correction(*, visits, patch, original, snap):
+def _unchangeable_result(visit, key, result):
+    return (
+        key not in visit.get("results", {})
+        or visit["results"][key].get("carried")
+        or result.get("oc") not in ("none", "corrected", "progress", "noaccess")
+    )
+
+
+def _result_outside_visit(result, visit_date, initial):
+    on = result.get("on") or visit_date
+    return not result.get("carried") and (not calendar_date(on) or not initial <= on <= visit_date)
+
+
+def _linked_visit(visits, patch, original):
     visit = next((r for r in visits if r.get("id") == patch.get("id")), None)
     if not visit or patch.get("id") != original.get("fromReinspId") or patch.get("baseEventId") != visit.get("_eventId"):
         raise ValueError("The visit correction is not linked to the original recorded visit")
-    for key, result in patch.get("results", {}).items():
-        if (
-            key not in visit.get("results", {})
-            or visit["results"][key].get("carried")
-            or result.get("oc") not in ("none", "corrected", "progress", "noaccess")
-        ):
-            raise ValueError("The visit correction cannot change a carried or unrelated observation")
+    return visit
+
+
+def _apply_visit_correction(*, visits, patch, original, snap):
+    visit = _linked_visit(visits, patch, original)
+    if any(_unchangeable_result(visit, key, result) for key, result in patch.get("results", {}).items()):
+        raise ValueError("The visit correction cannot change a carried or unrelated observation")
     amended = copy.deepcopy(visit)
     amended.update({k: patch[k] for k in ("date", "time") if k in patch})
     amended["results"].update(patch.get("results", {}))
     initial = snap.get("frozen", {}).get("case", {}).get("date", "")
-    if not calendar_date(amended.get("date")) or any(
-        (
-            not r.get("carried")
-            and (not calendar_date(r.get("on") or amended["date"]) or not initial <= (r.get("on") or amended["date"]) <= amended["date"])
-            for r in amended["results"].values()
-        )
-    ):
+    if not calendar_date(amended.get("date")) or any(_result_outside_visit(r, amended["date"], initial) for r in amended["results"].values()):
         raise ValueError("The amended result dates must fall within their inspection")
     visit.update(amended)
 

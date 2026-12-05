@@ -97,34 +97,50 @@ def _restore(target, archive, journal):
             shutil.move(str(saved), str(current))
 
 
-def apply(source, target, retire, wanted, stamp=None):
-    expected_retire, expected_wanted = plan(source, target)
-    if sorted(retire) != sorted(expected_retire) or sorted(wanted) != expected_wanted:
-        raise ValueError("The deployment plan changed; review a fresh plan before applying")
-    stamp = stamp or datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+def _fresh_archive(target, retire, stamp):
     archive = target.parent / (target.name + "-retired-" + stamp)
     if archive.exists() or archive.is_symlink():
         raise ValueError("The deployment archive already exists; choose a fresh archive")
     if any(Path(rel).parts[0].casefold() == str(PREVIOUS).casefold() for rel in retire):
         raise ValueError("A retired item conflicts with the reserved archive path")
+    return archive
+
+
+def _install(source, target, archive, retire, wanted, journal):
+    """Move retired files to the archive, then copy wanted files in, recording each step for _restore."""
+    for rel in retire:
+        destination = archive / rel
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(target / rel), str(destination))
+        journal.append(("retired", rel))
+    for rel in wanted:
+        destination = target / rel
+        if destination.exists() or destination.is_symlink():
+            kept = archive / PREVIOUS / rel
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(destination), str(kept))
+            journal.append(("replaced", rel))
+        else:
+            journal.append(("added", rel))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / rel, destination)
+
+
+def _remove_emptied_folders(target, retire):
+    for directory in sorted({p for rel in retire for p in Path(rel).parents if str(p) != "."}, key=lambda p: -len(p.parts)):
+        folder = target / directory
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+
+
+def apply(source, target, retire, wanted, stamp=None):
+    expected_retire, expected_wanted = plan(source, target)
+    if sorted(retire) != sorted(expected_retire) or sorted(wanted) != expected_wanted:
+        raise ValueError("The deployment plan changed; review a fresh plan before applying")
+    archive = _fresh_archive(target, retire, stamp or datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     journal = []
     try:
-        for rel in retire:
-            destination = archive / rel
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(target / rel), str(destination))
-            journal.append(("retired", rel))
-        for rel in wanted:
-            destination = target / rel
-            if destination.exists() or destination.is_symlink():
-                kept = archive / PREVIOUS / rel
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(destination), str(kept))
-                journal.append(("replaced", rel))
-            else:
-                journal.append(("added", rel))
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source / rel, destination)
+        _install(source, target, archive, retire, wanted, journal)
         with tempfile.TemporaryDirectory(prefix="deployment-check-") as tmp:
             (Path(tmp) / "stage").mkdir()
             (Path(tmp) / "local").mkdir()
@@ -132,10 +148,7 @@ def apply(source, target, retire, wanted, stamp=None):
     except BaseException:
         _restore(target, archive, journal)
         raise
-    for directory in sorted({p for rel in retire for p in Path(rel).parents if str(p) != "."}, key=lambda p: -len(p.parts)):
-        folder = target / directory
-        if folder.is_dir() and not any(folder.iterdir()):
-            folder.rmdir()
+    _remove_emptied_folders(target, retire)
     return archive, manifest
 
 
