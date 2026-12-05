@@ -534,7 +534,9 @@ const scopedServices = {
     "./writer_queries.js",
     "./document_rules.js",
     "./calendar.js",
+    "./draft_bundle_checks.js",
   ],
+  "draft_bundle_checks.js": [],
   "correction_preparation.js": [
     "./inspection_facts.js",
     "./calendar.js",

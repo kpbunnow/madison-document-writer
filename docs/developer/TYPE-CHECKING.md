@@ -26,9 +26,10 @@ publication into device state. Unsubmitted forms retain their original opaque va
 Automatic recovery is checked from producer to helper: `recoveryJobs()` returns `RecoveryJob` values whose envelope
 format and version are literal, `recoveryState.RECOVERY_NEXT` holds only those jobs, and `backupUnfinished` sends them
 through the checked helper transport. `audit_checked_recovery_cohort.js` passes the bundled producer's real jobs to the
-helper's own request check (`draft_backups._checked_backup`). Draft persistence, which produces the device bundle, is
-not yet checked: its restore path reads an opaque stored value without a shape check. See
-[the recovery cohort record](TYPED-RECOVERY-COHORT-2026-12-05.md).
+helper's own request check (`draft_backups._checked_backup`). See
+[the recovery cohort record](TYPED-RECOVERY-COHORT-2026-12-05.md). Device draft restore checks the stored bundle's
+shape at runtime (`draft_bundle_checks.js`, a checked entry) before applying any of it; `draft_persistence.js` itself
+remains unchecked ([restore checks](DRAFT-RESTORE-CHECKS-2026-12-05.md)).
 
 ## Python
 

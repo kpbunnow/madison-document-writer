@@ -36,6 +36,7 @@
     "app/modules/catalog_state.js",
     "app/modules/workspace_database.js",
     "app/modules/shared_case_storage.js",
-    "app/modules/automatic_recovery.js"
+    "app/modules/automatic_recovery.js",
+    "app/modules/draft_bundle_checks.js"
   ]
 }

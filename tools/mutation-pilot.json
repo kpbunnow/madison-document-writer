@@ -928,6 +928,61 @@
         "audit_correction_comparison.js",
         "audit_corrections.js"
       ]
+    },
+    {
+      "id": "draft-restore-fault-ignored",
+      "category": "device draft restore",
+      "file": "app/modules/draft_persistence.js",
+      "find": "    if (fault) throw new Error(",
+      "replace": "    if (false && fault) throw new Error(",
+      "suites": [
+        "audit_draft_restore_checks.js",
+        "audit_case_identity_types.js"
+      ]
+    },
+    {
+      "id": "draft-restore-work-unchecked",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "  if (b.work && !workValid(b.work)) return",
+      "replace": "  if (false && b.work && !workValid(b.work)) return",
+      "suites": [
+        "audit_draft_restore_checks.js",
+        "audit_case_identity_types.js"
+      ]
+    },
+    {
+      "id": "draft-restore-docs-unchecked",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "  if (!recordsWithIds(b.docs)) return",
+      "replace": "  if (false) return",
+      "suites": [
+        "audit_draft_restore_checks.js",
+        "audit_case_identity_types.js"
+      ]
+    },
+    {
+      "id": "draft-restore-checked-after-context",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "  if (context || !Array.isArray(b.cases)) return context;",
+      "replace": "  if (context) return context;",
+      "suites": [
+        "audit_draft_restore_checks.js",
+        "audit_case_identity_types.js"
+      ]
+    },
+    {
+      "id": "draft-restore-nonfinite-seq",
+      "category": "device draft restore",
+      "file": "app/modules/draft_persistence.js",
+      "find": "    if (Number.isFinite(b.seq)) workspace.seq",
+      "replace": "    if (typeof b.seq === \"number\") workspace.seq",
+      "suites": [
+        "audit_draft_restore_checks.js",
+        "audit_case_identity_types.js"
+      ]
     }
   ]
 }

@@ -54,13 +54,13 @@ The helper mirrors the extension rules (extension_format) and, on a referred cas
 
 ### Historical formats
 
-| Authoring version | Renderer kept for |
-| --- | --- |
-| 11 and earlier | Narrative Best Interest and Vacancy Extensions and their corrections |
-| 12 | Best Interest and Vacancy on the regular Extension layout; conditional Vacancy labels are presentation only and never replace stored repair dates |
-| 13 | Dated Best Interest and Vacancy (every affected item has a later due date); current for new scoped orders |
-| 14 | Referrals with item-specific history and Days Outstanding |
-| 15 | Referral/compliance history with notes in the history column; Best Interest with Reasons, explicit safety confirmation and no signer |
+| Authoring version | Renderer kept for                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 11 and earlier    | Narrative Best Interest and Vacancy Extensions and their corrections                                                                              |
+| 12                | Best Interest and Vacancy on the regular Extension layout; conditional Vacancy labels are presentation only and never replace stored repair dates |
+| 13                | Dated Best Interest and Vacancy (every affected item has a later due date); current for new scoped orders                                         |
+| 14                | Referrals with item-specific history and Days Outstanding                                                                                         |
+| 15                | Referral/compliance history with notes in the history column; Best Interest with Reasons, explicit safety confirmation and no signer              |
 
 The regular Extension output is unchanged at every authoring version.
 
@@ -168,7 +168,7 @@ Core composes preparation then workflow after publication continuation and befor
 
 workspace_database.createWorkspaceDatabase owns idb/idbGet/idbSet through lazy IDB_OK and indexedDB getters. It preserves the madison-doc-writer database, version 1, kv store, shared WriterState.IDBCONN promise, upgrade/open handlers, connection retirement and required/optional read behavior. Writes resolve on transaction completion and reject into the original false-return path on error/abort; putting a value alone is not completion. Construction performs no database access. Existing error/reset semantics remain; no new connection-race guarantee is asserted.
 
-draft_persistence.createDraftPersistence owns draftBundle/saveDrafts/restoreDrafts through ten lazy integrity, capture/status/backup, capability, database and projection/UI adapters. It retains the original bundle shape, clone-before-queue write snapshot, local save-chain/generation handling, work-patch wait, status/dirty/backup decisions and required restore reads. Work, attempts, checkpoints, case/event identity/order and integrity restore before drafts/project/render in their existing order. This is a live coordination service, not a pure calculation or a new atomic restore transaction.
+draft_persistence.createDraftPersistence owns draftBundle/saveDrafts/restoreDrafts through ten lazy integrity, capture/status/backup, capability, database and projection/UI adapters. It retains the original bundle shape, clone-before-queue write snapshot, local save-chain/generation handling, work-patch wait, status/dirty/backup decisions and required restore reads. Work, attempts, checkpoints, case/event identity/order and integrity restore before drafts/project/render in their existing order. draft_bundle_checks checks every part restoring applies first; a damaged bundle is refused whole, unchanged and kept. This is a live coordination service, not a pure calculation or a new atomic restore transaction.
 
 Core composes the database then draft owner after correction workflow and before document rendering, exporting actual mutable operations. Constructors read no services/state/DOM, perform no I/O and register no listeners. case_files retains bootStorage's lock/readiness and restoration sequence, startup pending-save sequencing, summary generation, scheduleDraftSave debounce and updateSaveStatus presentation; recovery retains its own restore transaction. The original 1,500 ms debounce stays with UI/workspace coordination and dispatches to the current composed save operation. Callers use composed persistence operations without forwarding exports. All six moved bodies and remaining shell/file function bodies are unchanged apart from dependency access. Both owners stay outside the five-module Writer component; Reports stays acyclic.
 
@@ -318,13 +318,11 @@ helper_requests composes helperJSON through one lazy recordIntegrity input and i
 
 writer_queries directly defines sourceDocFor with the original newest-issued/nonempty/live/non-supplemental preference and supplemental fallback; screens/core import its definition. record_event_log directly defines evid/appendEvent with original Date.now/Math.random and nowISO sources, accepted types, latest+1 fallback chronology, explicit date/actor and payload reference semantics, append then dirty order. These are live operations, not new pure/clock-free functions or cryptographic/uniqueness guarantees. All five moved and remaining shell function bodies are unchanged apart from adapter access. Shell retains presentation, printing/status and storage probe; Writer remains three cyclic modules and Reports acyclic.
 
-
 ## Shell presentation, browser printing and storage diagnostics
 
 workspace_shell.createWorkspaceShell owns only the screen frame and its saved-work connection banner through three lazy navigation/integrity/context inputs. browser_printing.createBrowserPrinting owns printableHTML/printNotice through six native/notification inputs; storage_status.createStorageStatus owns storageReport/reindexReport through five capability/location/mode inputs; storage_probe.createStorageProbe owns testWrite through five permission/helper/write/UI inputs. Core composes all four after caseSummaryAdapter and before folderConnections, exports actual operations, and screens consume those operations. Constructors read no services/state/native objects, perform no I/O and register no listeners.
 
 All seven original bodies preserve logic and literal markup apart from dependency access: clone cleanup and print field conversion, approved CSS/envelope geometry, popup/load/timer/download/URL lifetime, escaped live diagnostics, rebuild status order and original probe grant/request/error/render sequence. Existing helper/storage/publication authority remains; no new native print or stronger save guarantee is asserted. The shell leaves the Writer cycle, which now contains only core and screens, capped at two; Reports remains acyclic. Earlier sections describe intermediate ownership.
-
 
 ## Screen dependency direction
 
@@ -348,18 +346,14 @@ Court scheduling imports the pure `citationNumberKey` from `record_values.js` to
 
 Catalog device initialization reads the two existing optional storage keys through `catalog_state.catalogDeviceState` and a supplied read callback. A damaged review history stays unverified as a whole, avoiding a partial approval/retirement baseline; unsent review forms load independently and original browser data is not rewritten. Shared `server.catalog_events` checks the same consumed event field shapes and finite JSON before returning history or allowing an append. This does not authenticate operator review names or replace locked publication checks.
 
-
 ## Recovery continuation guards (whole-program review)
 
 Import recovery preserves later unrelated work through refreshed snapshots. Individual-case and whole-workspace restores cancel if the current workspace/view changes after staging and durably refresh current work before returning, warning explicitly if that refresh fails. They use the existing WORK_PATCH/LOCAL_SAVE_CHAIN snapshot barrier; older saves finish first and newer autosave snapshots wait. Ordinary pending-queue and retained-format behavior remains.
 
 `recordIntegrity.restore(records, stillCurrent)` adds an optional guarded batch mode for those restores: verify retained proofs without changing live maps, then synchronously install only if context and per-case serials still match. The shared recoveryProofGuard captures retained proof bytes and the process-local verification revision before the device write and checks the expected installed set afterward, covering newer checks outside the verifier await too. A newer shared check wins. Callers without the predicate retain their existing sequential restore contract. Invalid retained evidence stays read-only. These guards do not claim atomicity across browser storage and helper files or promise successful recovery from a refused device write. See FULL-PROGRAM-REVIEW.md, FULL-037/FULL-038, for reproductions and limits.
 
-
 Folder-backed Open saved case and Browse enumerate through one private workspace-event continuation. Its latest-request token and originating view/rendered-content checks keep late directory results from replacing later dialogs or navigation. The local native picker stays synchronous; records and folder permissions remain with the existing file owners.
 
-
 Recovery refresh loops check the same retained-proof/revision context as domain data before accepting a device write. A proof change during import recovery or cancelled-case/workspace refresh causes another current snapshot, preserving the latest proof bytes without changing the live verification verdict or claiming successful storage after refusal.
-
 
 Shared-case replacement and generic workspace patches reuse `record_integrity.recoveryProofGuard` alongside a current workspace/view signature at their device-write boundary. Changed work cancels staged application only after a stable current-draft refresh, with explicit keep-open/backup guidance if that refresh fails. Shared replacement holds the existing autosave barrier so older writes precede it and newer snapshots follow release. The verified acknowledgment and live commit share one synchronous continuation. This same-area leaf dependency is explicitly allowlisted; it does not install proofs or expand storage/trust authority. Earlier lookup/confirmation intervals retain their own contracts.

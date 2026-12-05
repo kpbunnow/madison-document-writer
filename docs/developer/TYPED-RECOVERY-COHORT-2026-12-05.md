@@ -74,6 +74,7 @@ accessors, which still read the root store at use time.
   `restoreDrafts` uses the value it reads back from the device database as a `DraftBundle` with no shape check. Typing
   it without a cast needs that runtime check, which changes how a malformed stored draft is restored. That is a recovery
   behavior decision for its own reviewed change, so the cohort types only the fields the producer consumes.
+  [The follow-up](DRAFT-RESTORE-CHECKS-2026-12-05.md) adds that runtime check.
 - The helper side is checked at runtime, not by mypy: `draft_backups.py` is not in the Python cohort.
 - Opaque record content (documents, cases, events) stays open, as before. The helper and the integrity verifier, not
   these declarations, validate it.
