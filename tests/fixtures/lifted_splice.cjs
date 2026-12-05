@@ -1,7 +1,9 @@
 /* Frozen-original comparisons replace one function with its retained original. After a factory's pure functions moved
    to module level (`<prefix><Name>(services, ...)`), the retained original, which calls its siblings as closure
-   functions, runs inside a wrapper that rebuilds those sibling closures from the module-level functions. */
+   functions, runs inside a wrapper that rebuilds those sibling closures from the module-level functions. An owner later
+   split into sibling modules is spliced in its rebuilt single-module form (split_owners.cjs). */
 const acorn = require("acorn");
+const { unsplit } = require("./split_owners.cjs");
 
 /* `const sibling = (...args) => <prefix>Sibling(services, ...args);` for each moved function the reference calls. */
 function bridgesFor(source, prefix, reference, except = "") {
@@ -18,6 +20,8 @@ function bridgesFor(source, prefix, reference, except = "") {
 }
 
 function liftedSplice(source, prefix, name, reference) {
+  // An owner split into sibling modules is first rebuilt as its former single module.
+  source = unsplit(source);
   const ast = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
   const target = prefix + name[0].toUpperCase() + name.slice(1);
   const fn = ast.body.find((n) => n.type === "FunctionDeclaration" && n.id.name === target);

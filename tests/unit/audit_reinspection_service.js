@@ -1,4 +1,5 @@
 const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
+const { unsplit } = require("../fixtures/split_owners.cjs");
 /* Reinspection loads independently and retains live worksheet references, outcome/undo and focus/save order. */
 const assert = require("assert/strict"),
   fs = require("fs"),
@@ -14,7 +15,12 @@ assert.equal(entry.init.callee.name, "createReinspection");
 assert.ok(declarations.indexOf(entry) > declarations.findIndex((d) => d.id.name === "addressParser"));
 assert.ok(declarations.indexOf(entry) < declarations.findIndex((d) => d.id.name === "languageCatalog"));
 assert.equal(entry.init.arguments.length, 1);
-require("../fixtures/scoped_service_contract.cjs").assertScopedServices(parse("reinspection"), entry.init.arguments[0], "reinspection");
+// The owner's services reach its split sibling modules too; read them in its rebuilt single-module form.
+require("../fixtures/scoped_service_contract.cjs").assertScopedServices(
+  acorn.parse(unsplit(fs.readFileSync(path.join(directory, "reinspection.js"), "utf8")), { ecmaVersion: 2022, sourceType: "module" }),
+  entry.init.arguments[0],
+  "reinspection",
+);
 (async () => {
   const built = await esbuild.build({
     stdin: { contents: "export {createReinspection} from './reinspection.js'; export {WriterState} from './state.js';", resolveDir: directory },

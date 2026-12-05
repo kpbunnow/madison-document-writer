@@ -1,3 +1,4 @@
+const { withFormerScope } = require("../fixtures/split_owners.cjs");
 const { withHistoricalBindings } = require("../fixtures/historical_module_scope.cjs");
 /* Import decisions retain selection mutation, exact messages and service-call precedence. */
 const assert = require("node:assert/strict"),
@@ -17,7 +18,9 @@ const assert = require("node:assert/strict"),
   source += '\nexport {WriterState} from "./state.js";export {INSPECTORS} from "./data/inspectors.js";';
   const built = await esbuild.build({
     stdin: {
-      contents: withHistoricalBindings(source, ["WriterState", "inspAt", "isReferredCase", "insp", "REFERRED_ONLY", "parseTime", "recordDay"]),
+      contents: withFormerScope(
+        withHistoricalBindings(source, ["WriterState", "inspAt", "isReferredCase", "insp", "REFERRED_ONLY", "parseTime", "recordDay"]),
+      ),
       resolveDir: dir,
     },
     bundle: true,

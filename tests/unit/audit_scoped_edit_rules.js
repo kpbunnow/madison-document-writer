@@ -1,3 +1,4 @@
+const { withFormerScope } = require("../fixtures/split_owners.cjs");
 /* Compare scoped action dispatch, draft family caches, DOM effects and service order. */
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
@@ -38,7 +39,7 @@ const assert = require("node:assert/strict"),
   }
   const [current, legacy] = await Promise.all([
     compile('export * from "./new_documents.js";'),
-    compile(source.slice(0, fn.start) + reference + source.slice(fn.end)),
+    compile(withFormerScope(source.slice(0, fn.start) + reference + source.slice(fn.end))),
   ]);
   const dom = new JSDOM(
     '<div id="r26-details"><details open></details></div><input data-special="reviewed" type="checkbox" checked><input data-special="noSafety" type="checkbox" checked>',

@@ -171,7 +171,7 @@
     {
       "id": "notice-due-spacing",
       "category": "date decision",
-      "file": "app/modules/new_documents.js",
+      "file": "app/modules/new_document_readiness.js",
       "find": "      selected(d, s)\n        .map((i) => i.due)\n        .filter(Boolean),\n    ),\n  ].sort();\n  add(\n    dates.length <= 3 && dates.every((v, n) => !n || daysBetween(dates[n - 1], v) >= 7),",
       "replace": "      selected(d, s)\n        .map((i) => i.due)\n        .filter(Boolean),\n    ),\n  ].sort();\n  add(\n    dates.length <= 3 && dates.every((v, n) => !n || daysBetween(dates[n - 1], v) >= 6),",
       "suites": [

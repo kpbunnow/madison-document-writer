@@ -2,8 +2,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const acorn = require("acorn");
+const { unsplit } = require("../fixtures/split_owners.cjs");
+// An owner split into sibling modules is read in its rebuilt single-module form, so every former function is found.
 function functions(file) {
-  const source = fs.readFileSync(file, "utf8"),
+  const source = unsplit(fs.readFileSync(file, "utf8")),
     found = new Map();
   function visit(node) {
     if (!node || typeof node !== "object") return;
