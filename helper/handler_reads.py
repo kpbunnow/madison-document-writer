@@ -6,6 +6,7 @@ The methods read server names through server when each request runs (the delegat
 
 from urllib.parse import parse_qs
 from urllib.parse import urlsplit
+import helper_session
 import operations_helper
 import workflow_helper
 
@@ -134,7 +135,12 @@ class ReadRoutes:
 
     def _get_status(self, route):
         if not self._has_token():
-            return self._json(200, {"ok": True, "version": _server().HELPER_VERSION, "ready": True})
+            answer = {"ok": True, "version": _server().HELPER_VERSION, "ready": True}
+            challenge = parse_qs(urlsplit(self.path).query).get("challenge", [""])[0]
+            if helper_session.CHALLENGE.fullmatch(challenge):
+                # Proves possession of this user's session token without revealing it (see desktop_launch).
+                answer["proof"] = helper_session.status_proof(_server().SESSION_TOKEN, challenge)
+            return self._json(200, answer)
         status = {
             "ok": True,
             "version": _server().HELPER_VERSION,

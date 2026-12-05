@@ -51,7 +51,7 @@ GET: `/dw-status`, `/locks/status`, `/cases/search`, `/cases/list`, `/cases/open
 
 POST: `/session/bootstrap`, `/cases/save`, `/cases/summary`, `/cases/probe`, `/outbox/sync`, `/outbox/read`, `/outbox/batch-sync`, `/draft-backups/write`, `/draft-backups/read`, `/catalog/review`, `/artifact/status`, `/artifact/read`, `/save-pdf`, `/email`, `/email/reminder`, `/address/parse`, `/case-lookup`, `/locks/release`, `/setup/probe`, `/reporting/views`, `/reporting/parcels`, `/administration/deposit-override`, `/administration/snow-letter`, `/helper/shutdown`.
 
-The authoritative table is `GET_ROUTES` and `POST_ROUTES` at the end of `helper/server.py`. `/dw-status` without a token returns only the version; with a token it adds folder, outbox, Chrome and Outlook readiness.
+The authoritative table is `GET_ROUTES` and `POST_ROUTES` at the end of `helper/server.py`. `/dw-status` without a token returns only the version (and, given `?challenge=<22-128 URL-safe characters>`, a `proof` HMAC the launcher checks against its session token); with a token it adds folder, outbox, Chrome and Outlook readiness.
 
 Calling these directly is for tests of the helper itself. Preparing or changing a case should go through the screen so the Writer's own validation and freezing rules apply.
 
