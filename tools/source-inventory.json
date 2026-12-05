@@ -1515,6 +1515,8 @@
     "tools/service-areas.json",
     "tools/service_areas.cjs",
     "tools/service_interfaces.cjs",
+    "tools/soak_reports.cjs",
+    "tools/soak_workspace.cjs",
     "tools/source-inventory.json",
     "tools/staff_guides.py",
     "tools/suite_classes.py",

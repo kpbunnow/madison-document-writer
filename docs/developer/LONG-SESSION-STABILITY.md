@@ -39,3 +39,22 @@ Feature registration uses a per-target WeakMap guard; constructor-owned listener
 Active workspace/history and integrity snapshots intentionally retain data needed for editing, recovery and verification; this change does not evict authority or private work to make a memory number smaller. Successful print/download blob URLs deliberately retain their existing finite lifetimes. A large burst can therefore use temporary memory until cleanup; this review does not claim zero memory use or native viewer/plugin stability.
 
 Current release/helper identity, independently versioned stored formats, approved legal/print content, issued history, locks, dependency pins and publication trust remain unchanged. Full exact-head GitHub checks still govern merge. No release is assigned, packaged or deployed.
+
+
+## Timed workspace and Reports diagnostic
+
+`node tools/soak_workspace.cjs --minutes 120 --sizes 5,50,500 --output /workspace/new-soak-folder`
+requires a clean committed checkout and a fresh output directory. It builds production pages itself, captures all
+tracked source hashes, both page hashes and the pinned runtime, then runs the existing edit/preview/review/return/save
+workflow serially for at least forty minutes per size. Only two private drafts are edited; all selected cases remain
+in the workspace and survive device saving. Each phase keeps a Reports page alive alongside Writer, repeatedly
+fails/retries its actual loader, renders every catalog report and exports actual CSV from synthetic read-only data.
+No City or operational case/PDF folder is connected. Existing resource bounds, exact single-edit assertions and
+final save/reload checks remain. Reports has its own post-GC DOM/listener/heap bounds. `--minutes 0 --pace-ms 0`
+is a short harness check (at least 120 cycles per size), not a two-hour result.
+
+The existing gate still runs its original default 120-cycle workflow, with no added soak deadline or skipped
+assertions. Timed diagnostics are separate from merge/release evidence. Progress is written atomically with
+`passed: false`; only a completed workload, passing assertions and unchanged source inputs can mark it passed.
+A failed/interrupted run is not reused or overwritten. Timings reflect this synthetic Linux workload and any
+concurrent development CPU load; they do not establish City/SMB/native throughput or publication acceptance.

@@ -4,7 +4,13 @@ const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path");
 
-module.exports = async function (browser, hostPage, OUT, axeScreen) {
+module.exports = async function (browser, hostPage, OUT, axeScreen, diagnostic = {}) {
+  const caseCount = diagnostic.caseCount ?? 2,
+    durationMs = diagnostic.durationMs ?? 0,
+    paceMs = diagnostic.paceMs ?? 0;
+  assert.ok(Number.isInteger(caseCount) && caseCount >= 2 && caseCount <= 10000);
+  assert.ok(Number.isFinite(durationMs) && durationMs >= 0 && durationMs <= 4 * 60 * 60 * 1000);
+  assert.ok(Number.isFinite(paceMs) && paceMs >= 0 && paceMs <= 60000);
   const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: "America/Chicago" });
   const errors = [],
     samples = [];
@@ -56,7 +62,7 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(new URL("/", hostPage.url()).href);
     await page.waitForFunction(() => typeof WriterState !== "undefined" && WriterState.WRITER_READY === true);
-    await page.evaluate(() => {
+    await page.evaluate((caseCount) => {
       WriterState.CASES = [
         {
           id: "session-case",
@@ -70,7 +76,11 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
           emails: [],
         },
       ];
-      WriterState.CASES = [0, 1].map((n) => ({ ...WriterState.CASES[0], id: "session-case-" + n, number: "QA-SESSION-" + n }));
+      WriterState.CASES = Array.from({ length: caseCount }, (_, n) => ({
+        ...WriterState.CASES[0],
+        id: "session-case-" + n,
+        number: "QA-SESSION-" + n,
+      }));
       WriterState.DOCS = [];
       WriterState.REINSP = [];
       WriterState.EVENTS = {};
@@ -92,7 +102,7 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
       WriterState.state.docId = null;
       WriterState.state.screen = "cases";
       render();
-    });
+    }, caseCount);
     const client = await context.newCDPSession(page);
     await client.send("Performance.enable");
     async function sample(cycles) {
@@ -115,13 +125,19 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
       assert.equal(value.dialogs, 0, "review dialogs close completely");
       assert.equal(value.urls, 0, "inline preview must not allocate retained blobs");
       assert.equal(value.drafts, 2);
-      assert.equal(value.cases, 2);
+      assert.equal(value.cases, caseCount);
       assert.equal(value.pending, 0);
+      diagnostic.onSample?.(value);
+      await diagnostic.checkpoint?.(cycles);
       return value;
     }
     const cycles = Number(process.env.DW_SESSION_CYCLES || 120);
     assert.ok(Number.isInteger(cycles) && cycles >= 120 && cycles <= 2000);
-    for (let i = 0; i < cycles; i++) {
+    const started = performance.now();
+    let completedCycles = 0;
+    const iterationMs = [];
+    for (let i = 0; i < cycles || performance.now() - started < durationMs; i++) {
+      const iterationStarted = performance.now();
       await page.evaluate(async (i) => {
         const id = "session-doc-" + (i % 2),
           button = document.querySelector('[data-open="' + id + '"]');
@@ -149,8 +165,13 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
         document.querySelector('[data-nav="cases"]').click();
       }, i);
       await page.waitForFunction(() => WriterState.state.screen === "cases");
-      if ((i + 1) % 20 === 0) await sample(i + 1);
+      completedCycles = i + 1;
+      iterationMs.push(performance.now() - iterationStarted);
+      if (completedCycles % 20 === 0) await sample(completedCycles);
+      if (paceMs) await new Promise((resolve) => setTimeout(resolve, paceMs));
     }
+    if (completedCycles % 20) await sample(completedCycles);
+    assert.ok(performance.now() - started >= durationMs, "the full diagnostic duration elapsed");
     const first = samples[0],
       last = samples.at(-1);
     assert.ok(last.nodes <= first.nodes + 100, "DOM nodes must plateau after warmup");
@@ -168,10 +189,21 @@ module.exports = async function (browser, hostPage, OUT, axeScreen) {
     await page.waitForFunction(() => typeof WriterState !== "undefined" && WriterState.WRITER_READY === true);
     assert.equal(await page.evaluate(() => WriterState.DOCS.length), 2);
     const texts = await page.evaluate(() => WriterState.DOCS.map((d) => d.items[0].text).sort());
-    assert.deepEqual(texts, ["Synthetic session edit " + (cycles - 2), "Synthetic session edit " + (cycles - 1)].sort());
+    assert.deepEqual(texts, ["Synthetic session edit " + (completedCycles - 2), "Synthetic session edit " + (completedCycles - 1)].sort());
     await axeScreen(page, "long-session-restored-workspace");
     assert.deepEqual(errors, []);
-    const results = { passed: true, cycles, samples, editsExactlyOnce: true, previewFramesRemoved: true, persistedEditsRestored: true, errors };
+    const results = {
+      passed: true,
+      cycles: completedCycles,
+      caseCount,
+      durationMs: performance.now() - started,
+      iterationMs,
+      samples,
+      editsExactlyOnce: true,
+      previewFramesRemoved: true,
+      persistedEditsRestored: true,
+      errors,
+    };
     fs.writeFileSync(path.join(OUT, "long-session-results.json"), JSON.stringify(results, null, 2));
     return results;
   } finally {
