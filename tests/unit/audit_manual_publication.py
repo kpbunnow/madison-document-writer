@@ -101,6 +101,16 @@ class ManualPublication(unittest.TestCase):
         word = zipfile.ZipFile(self.staff / "Program_Instruction_Manual.docx").read("word/document.xml").decode()
         self.assertIn("The HTML manual plays this video with captions", word)
 
+    def test_contents_does_not_repeat_the_ordered_lists_chapter_numbers(self):
+        html = (self.staff / "PROGRAM-MANUAL.html").read_text(encoding="utf-8")
+        contents = re.search(r'<nav id="manual-contents"[^>]*><h2>Contents</h2><ol>(.*?)</ol></nav>', html, re.S)
+        self.assertIsNotNone(contents)
+        links = re.findall(r'<li><a href="#chapter-(\d+)">(.*?)</a></li>', contents[1])
+        chapters = re.findall(r"^## (\d+) (.+)$", (self.staff / "PROGRAM-MANUAL.md").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(links, [(number, escape(title)) for number, title in chapters])
+        self.assertEqual([int(number) for number, _ in links], list(range(1, 23)))
+        self.assertIn('<h2 id="chapter-1">1 Start here and daily routine</h2>', html, "chapter headings keep their own numbers")
+
     def test_portrait_figures_fit_a_printed_page_without_stretching(self):
         media = manual.load_media(self.staff)
         for name, item in media.items():
