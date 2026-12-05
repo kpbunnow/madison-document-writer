@@ -13,7 +13,7 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
 (async () => {
   assert.ok(entries.includes("app/modules/draft_bundle_checks.js"), "the draft bundle checks are strictly checked");
   const api = await compile(
-      'export {createDraftPersistence} from "./draft_persistence.js";export {draftBundleFault} from "./draft_bundle_checks.js";',
+      'export {createDraftPersistence} from "./draft_persistence.js";export {draftBundleFault} from "./draft_bundle_checks.js";export {initRecordIntegrity} from "./record_integrity.js";',
     ),
     s = api.WriterState,
     copy = (value) => JSON.parse(JSON.stringify(value)),
@@ -46,7 +46,7 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
   function owner(stored, effects = {}) {
     return api.createDraftPersistence({
       idbGet: async () => stored,
-      recordIntegrity: { restore: async () => effects.restore?.(), snapshot: () => [] },
+      recordIntegrity: { restore: async () => effects.restore?.(), snapshot: () => [], validateRestore: api.initRecordIntegrity({}).validateRestore },
       project: () => effects.project?.(),
       render: () => effects.render?.(),
       toast: (text) => effects.toast?.(text),
@@ -65,7 +65,15 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
       { checkpoints: [] },
     ],
     "a damaged case history": [{ events: { c1: {} } }, { events: "text" }, { events: [[]] }],
-    "a damaged document draft": [{ docs: {} }, { docs: [null] }, { docs: [{ caseId: "c1" }] }, { docs: [{ id: 3 }] }, { docs: [{ id: " " }] }],
+    "a damaged document draft": [
+      { docs: {} },
+      { docs: [null] },
+      { docs: [{ caseId: "c1" }] },
+      { docs: [{ id: 3 }] },
+      { docs: [{ id: " " }] },
+      { docs: [{ id: "d1", draft: true, importRule: { cite: false }, items: [null] }] },
+    ],
+    "damaged integrity records": [{ integrityRecords: {} }, { integrityRecords: "text" }, { integrityRecords: [null] }],
     "a damaged reinspection draft": [{ reinsp: [null] }, { reinsp: "text" }],
     "an invalid case identifier": [{ cases: [null] }, { cases: [{ id: "" }] }],
   };
@@ -77,7 +85,7 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
         before = copy(s),
         originalCases = s.CASES,
         fail = () => assert.fail("a refused restore applies nothing");
-      assert.equal(api.draftBundleFault(stored), fault);
+      if (fault !== "damaged integrity records") assert.equal(api.draftBundleFault(stored), fault);
       await assert.rejects(
         owner(stored, { restore: fail, project: fail, render: fail, toast: fail }).restoreDrafts(),
         (error) => error.message === "Saved workspace contains " + fault + ". Stored data has been kept for recovery.",

@@ -66,6 +66,7 @@ export function createDraftPersistence(services) {
     // Every part restoring applies is checked first; a damaged bundle replaces nothing and stays stored for recovery.
     const fault = draftBundleFault(b);
     if (fault) throw new Error("Saved workspace contains " + fault + ". Stored data has been kept for recovery.");
+    if (Array.isArray(b?.cases)) services.recordIntegrity.validateRestore?.(b.integrityRecords);
     restoreDraftContext(b);
     if (!b || !Array.isArray(b.cases)) return;
     if (Number.isFinite(b.seq)) workspace.seq = Math.max(workspace.seq, b.seq);

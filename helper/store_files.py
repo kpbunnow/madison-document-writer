@@ -71,8 +71,10 @@ def _remove_owned(path, owner, identity=None):
     try:
         if identity is not None and (path.stat().st_dev, path.stat().st_ino) == identity:
             path.unlink()
-        elif identity is None and json.loads(path.read_text(encoding="utf-8")).get("owner") == owner:
-            path.unlink()
+        elif identity is None:
+            metadata = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(metadata, dict) and metadata.get("owner") == owner:
+                path.unlink()
     except OSError, ValueError:
         pass
 

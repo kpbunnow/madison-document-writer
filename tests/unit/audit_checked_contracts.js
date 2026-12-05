@@ -101,6 +101,12 @@ try {
     `// @ts-check
 import { saveCaseStore, buildCaseStoreRequest, applyCommittedCase, mergeSavedCase } from ${source("case_store_port.js")};
 import { createHelperRequests } from ${source("helper_requests.js")};
+import { importsState } from ${source("imports_state.js")};
+import { catalogState } from ${source("catalog_state.js")};
+importsState.LOOKUP_SERIAL = 1;
+importsState.LOOKUP_CONTROLLER = new AbortController();
+catalogState.CATALOG_ERROR = "";
+catalogState.CATALOG_EVENTS = [];
 const {helperJSON} = createHelperRequests({recordIntegrity:{verify:async(file,proof)=>{void file;void proof;}}});
 const request = buildCaseStoreRequest("case.json", {format:"madison-case-file",schema:5,case:{id:"c",number:"QA"},events:[{id:"e",at:"t",type:"notice.issued",payload:{expectedHead:["old"]}}],inspectors:[]}, {revision:"prior"}, {case:{id:"c",number:"QA"}}, "retained");
 saveCaseStore(helperJSON, request.name, request.file, undefined, undefined, "retained").then(saved=>{

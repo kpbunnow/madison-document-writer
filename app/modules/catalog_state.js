@@ -2,6 +2,8 @@
 /* Catalog authority and device review state; initialization remains in core. */
 import { WriterState } from "./state.js";
 
+/** Frozen accessor shape; setters still write the current backing store.
+ * @type {Pick<import("./state.js").WriterStore, "CATALOG_AT" | "CATALOG_ERROR" | "CATALOG_EVENTS" | "CATALOG_FORMS" | "CATALOG_FROM_CACHE" | "CATALOG_VERIFIED">} */
 export const catalogState = Object.freeze({
   get CATALOG_AT() {
     return WriterState.CATALOG_AT;
