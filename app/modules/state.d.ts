@@ -1,7 +1,7 @@
 /* Declarations for the shared mutable stores in state.js. Checked modules read them through workspace_state,
    editor_state and startup_state. Records stay open: the helper and the integrity verifier, not these
    declarations, validate case and document content. Core initializes every field in its original order. */
-import type { CaseEvent, CaseIdentity, DocumentRecord, VisitResult } from "./contracts.js";
+import type { CaseEvent, CaseIdentity, DocumentRecord, SavedCaseFile, VisitResult } from "./contracts.js";
 
 /** A case as the workspace holds it. */
 export type CaseRecord = CaseIdentity & {
@@ -40,8 +40,75 @@ export type EditorView = {
   [key: string]: unknown;
 };
 
+/** A reinspection walk in progress, captured so a reload or recovery resumes at the same item. */
+export type WalkProgress = {
+  context?: string | null;
+  item?: unknown;
+  undo?: unknown;
+  skipped?: unknown;
+  mode?: unknown;
+  stage?: unknown;
+  [key: string]: unknown;
+};
+
 /** Unsaved form entries and record forms keyed by document and modal. */
-export type WorkBuffer = { entry: Record<string, unknown>; acc: unknown; recordForms: Record<string, unknown> };
+export type WorkBuffer = {
+  entry: Record<string, unknown>;
+  acc: unknown;
+  recordForms: Record<string, unknown>;
+  walk?: WalkProgress | null;
+};
+
+/** A correction or record action awaiting its shared save, keyed by attempt. */
+export type RecordAttempt = { cid?: string; [key: string]: unknown };
+
+/** The device copy of unfinished work that draft persistence writes and restores. */
+export type DraftBundle = {
+  docs: DocumentRecord[];
+  reinsp: VisitRecord[];
+  cases: CaseRecord[];
+  events: Record<string, CaseEvent[]>;
+  work: WorkBuffer;
+  recordAttempts: Record<string, RecordAttempt>;
+  integrityRecords: SavedCaseFile[];
+  checkpoints: WriterStore["SAVE_CHECKPOINTS"];
+  seq: number;
+  at: string;
+};
+
+/** One case's unfinished work, or import work, as the helper keeps it for recovery. */
+export type RecoveryBundle = {
+  integrityRecords?: SavedCaseFile[];
+  cases: Partial<CaseRecord>[];
+  docs: DocumentRecord[];
+  reinsp: VisitRecord[];
+  events: Record<string, CaseEvent[]>;
+  recordAttempts: Record<string, RecordAttempt>;
+  checkpoints: Record<string, WriterStore["SAVE_CHECKPOINTS"][string] | null>;
+  seq: number;
+  work: WorkBuffer;
+};
+
+/** The recovery backup envelope. The helper refuses any other format or version, and one whose identity differs
+ * from the location it is written to (draft_backups._checked_backup). */
+export type RecoveryBackup = {
+  format: "madison-draft-recovery";
+  version: 1;
+  build: string;
+  /** This profile's recovery identity, or null when browser storage is unavailable; the helper then refuses it. */
+  workspace: string | null;
+  case: string;
+  number?: string;
+  at: string;
+  included: string[];
+  bundle: RecoveryBundle;
+  pending: PendingSave[];
+  /** Set on the copy kept before local work is replaced. */
+  preReplacement?: true;
+};
+
+/** One backup write: exactly the three fields the helper's /draft-backups/write route accepts. */
+export type RecoveryJob = { workspace: string; case: string; backup: RecoveryBackup };
 
 /** The device-save status shown in the Writer. */
 export type LocalSaveStatus = { ok: boolean; at: string; saving: boolean };
@@ -114,7 +181,7 @@ export interface WriterStore {
   WORK: WorkBuffer;
   LOCAL_SAVE: LocalSaveStatus;
   draftTimer: ReturnType<typeof setTimeout> | null;
-  RECORD_ATTEMPTS: Record<string, unknown>;
+  RECORD_ATTEMPTS: Record<string, RecordAttempt>;
   AMENDMENT_BUSY: boolean | string;
   FILING_ACTIVE: number;
   undoFn: (() => void) | null;
@@ -145,7 +212,7 @@ export interface WriterStore {
   LOOKUP_SERIAL: number;
   RECOVERY: RecoveryView;
   RECOVERY_BUSY: boolean;
-  RECOVERY_NEXT: Record<string, unknown>[] | null;
+  RECOVERY_NEXT: RecoveryJob[] | null;
   RECOVERY_SELECT_SEQ: number;
   RECOVERY_SIGNATURES: Record<string, string>;
   RECOVERY_TIMER: ReturnType<typeof setTimeout> | null;

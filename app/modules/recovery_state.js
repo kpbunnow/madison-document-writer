@@ -2,6 +2,8 @@
 /* Device recovery queue, progress and selection coordination. Core retains initialization order. */
 import { WriterState } from "./state.js";
 
+/** Accessors over the shared store; frozen so no new keys appear, while each setter still writes the store.
+ * @type {Pick<import("./state.js").WriterStore, "RECOVERY" | "RECOVERY_BUSY" | "RECOVERY_NEXT" | "RECOVERY_SELECT_SEQ" | "RECOVERY_SIGNATURES" | "RECOVERY_TIMER">} */
 export const recoveryState = Object.freeze({
   get RECOVERY() {
     return WriterState.RECOVERY;
