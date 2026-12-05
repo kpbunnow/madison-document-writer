@@ -749,6 +749,7 @@ Preserve work first. Keep the active tab open when device saving is uncertain, d
 | Save confirmation needed | Confirm the original attempt; do not create another action |
 | This record was changed outside the program | Stop editing; preserve evidence and refer to the administrator for trusted-source review |
 | Migration registry damaged | Preserve the case folder and integrity evidence; IT reviews offline recovery |
+| Protected receipt is incomplete or damaged | Every case on the share opens read only until IT removes the named receipt from the anchor folder; it is damaged evidence, not a changed record. Do not edit case files |
 | PDF filing needed or filename conflict | Open the issued action or PDF outbox; retain exact bytes and ask IT to resolve conflicting targets |
 | Report totals differ from expectation | Check dates, active chips, definitions, read time and excluded summaries before requesting a rebuild |
 | Outlook did not send | Inspect the draft and attachments and complete the actual send step; filing is not delivery |
