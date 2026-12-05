@@ -23,6 +23,13 @@ still validates publication. Storage errors remain opaque where the existing API
 do not coerce those error payloads. Cached catalog reviews are narrowed by the existing validation rules before
 publication into device state. Unsubmitted forms retain their original opaque values for recovery/error reporting.
 
+Automatic recovery is checked from producer to helper: `recoveryJobs()` returns `RecoveryJob` values whose envelope
+format and version are literal, `recoveryState.RECOVERY_NEXT` holds only those jobs, and `backupUnfinished` sends them
+through the checked helper transport. `audit_checked_recovery_cohort.js` passes the bundled producer's real jobs to the
+helper's own request check (`draft_backups._checked_backup`). Draft persistence, which produces the device bundle, is
+not yet checked: its restore path reads an opaque stored value without a shape check. See
+[the recovery cohort record](TYPED-RECOVERY-COHORT-2026-12-05.md).
+
 ## Python
 
 Install the normal frozen development requirements. `requirements-dev.txt` pins and hash-checks
