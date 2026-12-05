@@ -32,19 +32,10 @@ import { pdfTransferState } from "./pdf_artifacts.js";
 import { caseNumberAllowed } from "./case_records.js";
 import { allItems } from "./catalog_queries.js";
 import { createDocumentPagination } from "./document_pagination.js";
+import { unchangedCorrectionValue, unchangedCourtDate } from "./correction_comparison.js";
 
 export function createDocumentsArea(core) {
-  const {
-    recordFormKey,
-    unchangedCorrectionValue,
-    unchangedCourtDate,
-    isLocked,
-    initialOrderCitation,
-    docBody,
-    docBlocks,
-    citationPricingDate,
-    structEditable,
-  } = core.wiring;
+  const { recordFormKey, isLocked, initialOrderCitation, docBody, docBlocks, citationPricingDate, structEditable } = core.wiring;
   const {
     cancelCaseLookup,
     ensureWalkContext,
