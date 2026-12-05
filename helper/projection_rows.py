@@ -296,23 +296,29 @@ def case_identity(k, zip_, name_of):
     }
 
 
+def _snow_closed_on_filing(k, last_doc):
+    return snow_case(k) and last_doc is not None and truthy(get(last_doc, "filedAt")) and not jeq(get(last_doc, "frozen", "snowCloseOnFiling"), False)
+
+
+def _closed_on(facts, last_doc, snow_closed):
+    if snow_closed:
+        return record_day(get(last_doc, "filedAt"))
+    if facts.comp is not None:
+        return starts(facts.comp)
+    if citation_only_closed(facts.last_items):
+        return citation_closure_day(facts.last_items, facts.docs)
+    return ""
+
+
 def case_standing(k, facts, status):
     notice, live, last_doc = facts.notice, facts.live, facts.last_doc
     notice_doc = next((d for d in live if get(d, "type") == "notice"), None)
-    snow_closed = (
-        snow_case(k) and last_doc is not None and truthy(get(last_doc, "filedAt")) and not jeq(get(last_doc, "frozen", "snowCloseOnFiling"), False)
-    )
+    snow_closed = _snow_closed_on_filing(k, last_doc)
     return {
         "noticeIssued": issued_day(notice if notice_doc is None else notice_doc) if notice is not None else "",
         "noticeActive": facts.notice_active,
         "status": status if facts.notice_active or live else "Withdrawn" if notice is not None else "Not issued",
-        "closedOn": record_day(get(last_doc, "filedAt"))
-        if snow_closed
-        else starts(facts.comp)
-        if facts.comp is not None
-        else citation_closure_day(facts.last_items, facts.docs)
-        if citation_only_closed(facts.last_items)
-        else "",
+        "closedOn": _closed_on(facts, last_doc, snow_closed),
     }
 
 

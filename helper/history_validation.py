@@ -213,16 +213,21 @@ def _validate_history_visit(*, payload, record, documents, superseded, voided, v
     visits.append(dict(payload.get("reinspection", {}), _eventId=event["id"]))
 
 
+def _validate_withdrawal(*, target, payload, documents, voided, superseded, visits, event):
+    """A withdrawal names the current head document, nothing later depends on it, and it has a reason and inspector."""
+    if target not in documents or target in voided or target in superseded:
+        raise ValueError("Only a current issued document can be withdrawn")
+    active_versions = [d for d in documents if d not in superseded]
+    if active_versions[-1] != target or any((r.get("sourceDocId") == target for r in visits)):
+        raise ValueError("Later work depends on this document; add a record note instead")
+    if len(str(payload.get("reason", "")).strip()) < 10 or not event.get("by"):
+        raise ValueError("Withdrawal needs a reason and identified inspector")
+
+
 def _validate_history_void(*, payload, documents, voided, superseded, visits, event):
     target = payload.get("docId")
     if "expectedHead" in payload:
-        if target not in documents or target in voided or target in superseded:
-            raise ValueError("Only a current issued document can be withdrawn")
-        active_versions = [d for d in documents if d not in superseded]
-        if active_versions[-1] != target or any((r.get("sourceDocId") == target for r in visits)):
-            raise ValueError("Later work depends on this document; add a record note instead")
-        if len(str(payload.get("reason", "")).strip()) < 10 or not event.get("by"):
-            raise ValueError("Withdrawal needs a reason and identified inspector")
+        _validate_withdrawal(target=target, payload=payload, documents=documents, voided=voided, superseded=superseded, visits=visits, event=event)
     if documents.get(target, ({},))[0].get("type") in SPECIAL_TYPES and len(str(payload.get("externalReference", "")).strip()) < 10:
         raise ValueError("Withdrawal of a scoped order requires reviewed division instructions / reference")
     voided.add(target)
