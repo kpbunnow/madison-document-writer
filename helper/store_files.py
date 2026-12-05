@@ -114,12 +114,29 @@ def file_lock(folder, key, wait=5):
         yield
     finally:
         _hold(kind, -1)
-        record("lock", "released")
+        _release(path, owner)
+
+
+def _release(path, owner, attempts=3):
+    """Remove this owner's lock file. A removal the share refuses is retried briefly; one that still fails is logged,
+    because the lock then stays until an administrator clears it and later saves report that shared saving is busy."""
+    for attempt in range(attempts):
         try:
             if json.loads(path.read_text(encoding="utf-8")).get("owner") == owner:
                 path.unlink(missing_ok=True)
-        except OSError, ValueError:
-            pass
+            record("lock", "released")
+            return True
+        except FileNotFoundError:
+            record("lock", "released")
+            return True
+        except ValueError:
+            return True  # Not this owner's lock (or not a lock): never removed here.
+        except OSError as error:
+            if attempt + 1 == attempts:
+                record("lock", "failed", error=error)
+                return False
+            time.sleep(0.1)
+    return False
 
 
 def atomic_write(target, body):

@@ -4,6 +4,7 @@ import copy
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 from integrity_publication import (  # noqa: F401 - callers and tests use these names here
     intent_path,
     read_intent,
@@ -212,6 +213,11 @@ def has_modern_evidence(value):
     return isinstance(value, list) and any(has_modern_evidence(v) for v in value)
 
 
+# A receipt torn by a crash during its create-only write: every case on the share fails closed until IT removes it.
+RECEIPT_DAMAGED = "Protected receipt %s is incomplete or damaged; IT must remove it"
+RECEIPT_DAMAGED_PATTERN = re.compile(r"Protected receipt [^\n]+ is incomplete or damaged; IT must remove it")
+
+
 class VerificationContext:
     """One operation's retained evidence; never cached across requests or saves."""
 
@@ -279,7 +285,7 @@ class VerificationContext:
                 receipt = json.loads(path.read_text(encoding="utf-8"))
                 name = receipt["digestFile"]
             except (ValueError, KeyError, TypeError) as exc:
-                raise ValueError("Protected receipt " + path.name + " is incomplete or damaged; IT must remove it") from exc
+                raise ValueError(RECEIPT_DAMAGED % path.name) from exc
             if Path(name).name != name:
                 raise ValueError("Invalid digest filename")
             if name in seen:
@@ -333,9 +339,13 @@ def anchor_evidence(record, folder, external=None, context=None):
 
 
 def _damaged_verdict(error, failure):
-    """The failed verdict for integrity metadata that cannot be read; a structure of the wrong kind is damage, not a crash."""
+    """The failed verdict for integrity metadata that cannot be read; a structure of the wrong kind is damage, not a crash.
+    Damaged shared evidence (the migration registry or a protected receipt) is named as such: it is not a sign that
+    this record was changed, and the remedy belongs to an administrator or IT."""
     if str(error) == "Migration registry is damaged; contact an administrator":
         return {**failure("migration registry", "valid registry", str(error)), "label": str(error), "state": "registry-damaged"}
+    if RECEIPT_DAMAGED_PATTERN.fullmatch(str(error)):
+        return {**failure("protected receipt", "complete receipt", str(error)), "label": str(error), "state": "receipt-damaged"}
     detail = "malformed integrity metadata" if isinstance(error, AttributeError) else str(error) or type(error).__name__
     return failure("integrity metadata", "complete verifiable chain", detail)
 
