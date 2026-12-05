@@ -30,6 +30,11 @@
     "app/modules/document_rules.js",
     "app/modules/record_sources.js",
     "app/modules/writer_queries.js",
-    "app/modules/case_file_rules.js"
+    "app/modules/case_file_rules.js",
+    "app/modules/imports_state.js",
+    "app/modules/recovery_state.js",
+    "app/modules/catalog_state.js",
+    "app/modules/workspace_database.js",
+    "app/modules/shared_case_storage.js"
   ]
 }

@@ -57,6 +57,7 @@ subprocess.run(
     cwd=ROOT,
     check=True,
 )
+subprocess.run([sys.executable, "-m", "mypy", "--config-file", "tools/mypy.ini"], cwd=ROOT, check=True)
 python_sources = [str(p.relative_to(ROOT)) for folder in ["helper", "tools", "policy"] for p in (ROOT / folder).glob("*.py")]
 subprocess.run([sys.executable, "-m", "ruff", "check", "--select", "F", *python_sources], cwd=ROOT, check=True)
 subprocess.run(

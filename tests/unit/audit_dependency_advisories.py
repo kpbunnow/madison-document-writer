@@ -17,7 +17,9 @@ def fake_tree(folder):
     for manifest in advisories.PYTHON_MANIFESTS:
         (folder / manifest).parent.mkdir(parents=True, exist_ok=True)
     (folder / "requirements-bootstrap.txt").write_text("# comment\npip==26.3 \\\n    --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
-    (folder / "requirements-dev.txt").write_text("ruff==0.17.6 --hash=sha256:" + "b" * 64 + "\n", encoding="utf-8")
+    (folder / "requirements-dev.txt").write_text(
+        "ruff==0.17.6 --hash=sha256:" + "b" * 64 + "\nmypy==1.19.1 --hash=sha256:" + "e" * 64 + "\n", encoding="utf-8"
+    )
     (folder / "helper/requirements-runtime.txt").write_text("usaddress==0.5.16 \\\n  --hash=sha256:" + "c" * 64 + "\n", encoding="utf-8")
     (folder / "tools/analysis-requirements.txt").write_text("radon==6.0.1 --hash=sha256:" + "d" * 64 + "\n", encoding="utf-8")
     (folder / ".github/workflows").mkdir(parents=True)
@@ -68,7 +70,7 @@ class DependencyAdvisories(unittest.TestCase):
         fetch = Responses()
         result = advisories.report(self.folder, fetch, "owner/repo", "token")
         self.assertEqual(result, {"findings": [], "unavailable": [], "dependabot": {"available": True, "openAlerts": []}})
-        for pin in ["pip/26.3", "ruff/0.17.6", "usaddress/0.5.16", "radon/6.0.1"]:
+        for pin in ["pip/26.3", "ruff/0.17.6", "usaddress/0.5.16", "radon/6.0.1", "mypy/1.19.1"]:
             self.assertIn("https://pypi.org/pypi/" + pin + "/json", fetch.calls)
 
     def test_the_real_manifests_are_all_covered_and_exactly_pinned(self):

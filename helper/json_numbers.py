@@ -2,15 +2,17 @@
 
 import json
 import math
+from collections.abc import Callable
+from typing import NoReturn
 
 
-def finite_json(raw, number_error):
+def finite_json(raw: str | bytes | bytearray, number_error: str) -> object:
     """Keep ordinary JSON types and BOM handling, refusing nonfinite tokens and numeric overflow."""
 
-    def refuse(token):
+    def refuse(token: str) -> NoReturn:
         raise ValueError(number_error)
 
-    def number(text, kind=float):
+    def number(text: str, kind: Callable[[str], int | float] = float) -> int | float:
         value = kind(text)
         try:
             finite = math.isfinite(value)
@@ -20,10 +22,11 @@ def finite_json(raw, number_error):
             refuse(text)
         return value
 
-    return json.loads(raw, parse_constant=refuse, parse_float=number, parse_int=lambda text: number(text, int))
+    result: object = json.loads(raw, parse_constant=refuse, parse_float=number, parse_int=lambda text: number(text, int))
+    return result
 
 
-def finite_values(value):
+def finite_values(value: object) -> bool:
     """Whether every number in an already-parsed value is finite. Python's json writes NaN and Infinity as tokens that
     no browser can parse, so a response must never carry them."""
     if isinstance(value, float):

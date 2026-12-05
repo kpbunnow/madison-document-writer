@@ -25,6 +25,22 @@ for (const entry of entries) {
 
 const source = (name) => JSON.stringify(path.join(ROOT, "app/modules", name));
 const probes = {
+  "lookup controllers are abort controllers": `import { importsState } from ${source("imports_state.js")};\nimportsState.LOOKUP_CONTROLLER = 42;`,
+  "lookup serials are numeric": `import { importsState } from ${source("imports_state.js")};\nimportsState.LOOKUP_SERIAL = "later";`,
+  "recovery queue is a list": `import { recoveryState } from ${source("recovery_state.js")};\nrecoveryState.RECOVERY_NEXT = "backup";`,
+  "catalog review versions are numeric": `import { catalogState } from ${source("catalog_state.js")};\ncatalogState.CATALOG_EVENTS = [{id:"r",key:"k",at:"now",reviewer:"A",wording:"B",source:"C",version:"1",status:"approved",ordinances:[]}];`,
+  "catalog cache readers return stored text": `import { catalogDeviceState } from ${source("catalog_state.js")};\ncatalogDeviceState(() => 42);`,
+  "database service needs an IDB factory": `import { createWorkspaceDatabase } from ${source("workspace_database.js")};\ncreateWorkspaceDatabase({IDB_OK:true,indexedDB:42});`,
+  "database keys are valid keys": `import { createWorkspaceDatabase } from ${source("workspace_database.js")};\ncreateWorkspaceDatabase({IDB_OK:true,indexedDB}).idbGet({});`,
+  "shared writes need a file name": `import { createSharedCaseStorage } from ${source("shared_case_storage.js")};
+/** @param {import(${source("shared_case_storage.js")}).SharedStorageServices} services */
+function save(services) { return createSharedCaseStorage(services).writeToFolder(42, "{}"); }
+void save;`,
+  "helper reads need a file name": `import { createSharedCaseStorage } from ${source("shared_case_storage.js")};
+/** @param {import(${source("shared_case_storage.js")}).SharedStorageServices} services */
+function read(services) { return createSharedCaseStorage(services).helperFolder().getFileHandle(42); }
+void read;`,
+  "database connections resolve to a database": `import { workspaceState } from ${source("workspace_state.js")};\nworkspaceState.IDBCONN = Promise.resolve("not a database");`,
   "address lines must be text": `import { cleanOwnerAddress } from ${source("mailing_rules.js")};\ncleanOwnerAddress(5);`,
   "owner name must be text": `import { ownerLines } from ${source("mailing_rules.js")};\nownerLines({ owner: 3 });`,
   "a defendant needs a case": `import { defendantLines } from ${source("defendant_contact.js")};\ndefendantLines(null);`,

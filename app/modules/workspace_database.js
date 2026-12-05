@@ -1,7 +1,10 @@
+// @ts-check
 import { workspaceState as workspace } from "./workspace_state.js";
 
 // Device database access only; workspace readiness, save queues and restoration remain callers’ responsibilities.
+/** @param {{IDB_OK:boolean,indexedDB:IDBFactory}} services */
 export function createWorkspaceDatabase(services) {
+  /** @returns {Promise<IDBDatabase>} */
   function idb() {
     if (workspace.IDBCONN) return workspace.IDBCONN;
     workspace.IDBCONN = new Promise((res, rej) => {
@@ -33,6 +36,7 @@ export function createWorkspaceDatabase(services) {
     return workspace.IDBCONN;
   }
 
+  /** @param {IDBValidKey} key @param {boolean} [required] @returns {Promise<unknown>} */
   async function idbGet(key, required = false) {
     try {
       const db = await idb();
@@ -48,6 +52,7 @@ export function createWorkspaceDatabase(services) {
     }
   }
 
+  /** @param {IDBValidKey} key @param {unknown} val @returns {Promise<boolean>} */
   async function idbSet(key, val) {
     try {
       const db = await idb();

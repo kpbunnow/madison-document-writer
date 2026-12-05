@@ -10,17 +10,18 @@ import secrets
 import stat
 import subprocess
 import tempfile
+from collections.abc import Callable
 
 from runtime_paths import no_window
 
 NAME = ".helper-session.json"
 
 
-def profile_folder():
+def profile_folder() -> Path:
     return Path(os.environ["LOCALAPPDATA"]) / "MadisonDocWriter" if os.environ.get("LOCALAPPDATA") else Path.home() / ".local/state/MadisonDocWriter"
 
 
-def windows_privacy(path, create=False):
+def windows_privacy(path: Path, create: bool = False) -> None:
     """Known Windows PowerShell validates or sets an explicit current-user DACL."""
     exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     command = (
@@ -55,18 +56,20 @@ def windows_privacy(path, create=False):
     )
 
 
-def check_private(path):
+def check_private(path: Path) -> None:
     if path.is_symlink() or not path.is_file():
         raise ValueError("The helper session file is unsafe. Start from the trusted installed shortcut.")
     if os.name == "nt":
         windows_privacy(path)
     else:
         info = path.stat()
-        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        # The POSIX-only function is resolved only in the existing non-Windows branch.
+        current_user_id: Callable[[], int] = getattr(os, "getuid")
+        if info.st_uid != current_user_id() or stat.S_IMODE(info.st_mode) & 0o077:
             raise ValueError("The helper session file must be readable only by this user.")
 
 
-def prepare(token, folder=None):
+def prepare(token: str, folder: str | Path | None = None) -> str:
     folder = Path(folder) if folder else profile_folder()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / NAME
@@ -93,7 +96,7 @@ def prepare(token, folder=None):
     return master
 
 
-def launch_token():
+def launch_token() -> str:
     path = profile_folder() / NAME
     check_private(path)
     value = json.loads(path.read_text(encoding="utf-8"))
@@ -109,7 +112,7 @@ def launch_token():
 CHALLENGE = re.compile(r"[A-Za-z0-9_-]{22,128}")
 
 
-def status_proof(token, challenge):
+def status_proof(token: str, challenge: str) -> str:
     return hmac.new(token.encode("utf-8"), b"dw-status:" + challenge.encode("ascii"), hashlib.sha256).hexdigest()
 
 

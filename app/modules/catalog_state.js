@@ -1,3 +1,4 @@
+// @ts-check
 /* Catalog authority and device review state; initialization remains in core. */
 import { WriterState } from "./state.js";
 
@@ -5,57 +6,78 @@ export const catalogState = Object.freeze({
   get CATALOG_AT() {
     return WriterState.CATALOG_AT;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_AT"]} value */
   set CATALOG_AT(value) {
     WriterState.CATALOG_AT = value;
   },
   get CATALOG_ERROR() {
     return WriterState.CATALOG_ERROR;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_ERROR"]} value */
   set CATALOG_ERROR(value) {
     WriterState.CATALOG_ERROR = value;
   },
   get CATALOG_EVENTS() {
     return WriterState.CATALOG_EVENTS;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_EVENTS"]} value */
   set CATALOG_EVENTS(value) {
     WriterState.CATALOG_EVENTS = value;
   },
   get CATALOG_FORMS() {
     return WriterState.CATALOG_FORMS;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_FORMS"]} value */
   set CATALOG_FORMS(value) {
     WriterState.CATALOG_FORMS = value;
   },
   get CATALOG_FROM_CACHE() {
     return WriterState.CATALOG_FROM_CACHE;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_FROM_CACHE"]} value */
   set CATALOG_FROM_CACHE(value) {
     WriterState.CATALOG_FROM_CACHE = value;
   },
   get CATALOG_VERIFIED() {
     return WriterState.CATALOG_VERIFIED;
   },
+  /** @param {import("./state.js").WriterStore["CATALOG_VERIFIED"]} value */
   set CATALOG_VERIFIED(value) {
     WriterState.CATALOG_VERIFIED = value;
   },
 });
 
-// Cached reviews are optional last-known facts, never a substitute for the helper's publication check.
-const cachedReview = (e) =>
-  e &&
-  typeof e === "object" &&
-  !Array.isArray(e) &&
-  ["id", "key", "at", "reviewer", "wording", "source"].every((k) => typeof e[k] === "string") &&
-  ["id", "key", "at", "reviewer", "source"].every((k) => e[k].trim()) &&
-  Number.isInteger(e.version) &&
-  e.version > 0 &&
-  ["approved", "retired"].includes(e.status) &&
-  Array.isArray(e.ordinances) &&
-  e.ordinances.every((x) => typeof x === "string") &&
-  (e.replaces === undefined || typeof e.replaces === "string") &&
-  (e.status !== "approved" || (e.wording.trim() && e.ordinances.length));
+/** @typedef {import("./state.js").CatalogReview} CatalogReview */
+/** @typedef {Pick<CatalogReview,"id"|"key"|"at"|"reviewer"|"wording"|"source">} CatalogText */
+/** @param {unknown} value @returns {value is Record<string,unknown>} */
+const catalogObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+/** @type {(keyof CatalogText)[]} */
+const CATALOG_TEXT_FIELDS = ["id", "key", "at", "reviewer", "wording", "source"];
+/** @type {(keyof CatalogText)[]} */
+const CATALOG_REQUIRED_TEXT = ["id", "key", "at", "reviewer", "source"];
+/** @param {Record<string,unknown>} value @returns {value is Record<string,unknown> & CatalogText} */
+const catalogText = (value) => CATALOG_TEXT_FIELDS.every((key) => typeof value[key] === "string");
 
+// Cached reviews are optional last-known facts, never a substitute for the helper's publication check.
+/** @param {unknown} e @returns {e is CatalogReview} */
+const cachedReview = (e) =>
+  !!(
+    catalogObject(e) &&
+    catalogText(e) &&
+    CATALOG_REQUIRED_TEXT.every((k) => e[k].trim()) &&
+    typeof e.version === "number" &&
+    Number.isInteger(e.version) &&
+    e.version > 0 &&
+    (e.status === "approved" || e.status === "retired") &&
+    Array.isArray(e.ordinances) &&
+    e.ordinances.every((x) => typeof x === "string") &&
+    (e.replaces === undefined || typeof e.replaces === "string") &&
+    (e.status !== "approved" || (e.wording.trim() && e.ordinances.length))
+  );
+
+/** @param {(key:string)=>string|null} read */
 export function catalogDeviceState(read) {
+  /** @type {Pick<import("./state.js").WriterStore,"CATALOG_EVENTS"|"CATALOG_AT"|"CATALOG_VERIFIED"|"CATALOG_FROM_CACHE"|"CATALOG_FORMS"|"CATALOG_ERROR">} */
   const state = { CATALOG_EVENTS: [], CATALOG_AT: "", CATALOG_VERIFIED: false, CATALOG_FROM_CACHE: false, CATALOG_FORMS: {}, CATALOG_ERROR: "" };
   const errors = [];
   try {

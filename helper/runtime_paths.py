@@ -13,18 +13,18 @@ CREATE_NO_WINDOW = 0x08000000
 UPDATE_BLOCKED = "update-blocked.json"
 
 
-def deployed_build(share):
+def deployed_build(share: str | Path) -> int | None:
     """The helper build the shared deployment folder announces, or None when it cannot be read."""
     import json
 
     try:
-        build = json.loads((Path(share) / "runtime-manifest.json").read_text(encoding="utf-8"))["helperBuild"]
+        build: object = json.loads((Path(share) / "runtime-manifest.json").read_text(encoding="utf-8"))["helperBuild"]
     except OSError, ValueError, KeyError, TypeError:
         return None
     return build if type(build) is int else None
 
 
-def no_window():
+def no_window() -> int:
     """creationflags for every helper child process: never open a console window on Windows.
 
     Output is still captured or redirected by each caller, so errors are not hidden. Elsewhere this is 0.
@@ -32,7 +32,7 @@ def no_window():
     return CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
-def resource(name):
+def resource(name: str) -> Path:
     """Installed files win; development reads the original maintained/generated input."""
     installed = HERE / name
     if installed.is_file():
