@@ -101,6 +101,18 @@ class LockRelease(unittest.TestCase):
                 path.write_text('{"owner": "someone else"}', encoding="utf-8")
             self.assertTrue(path.exists())
 
+    def test_malformed_lock_metadata_does_not_replace_the_completed_operation_with_a_cleanup_error(self):
+        for content in ("[]", "null", "true", "0", '"not a record"', "{"):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                with patch.object(store_files, "record") as logged:
+                    with store_files.file_lock(root, "case:101"):
+                        (path,) = (root / ".locks").glob("*.lock")
+                        path.write_text(content, encoding="utf-8")
+                self.assertEqual(path.read_text(encoding="utf-8"), content, "unverifiable ownership never permits deletion")
+                self.assertEqual(store_files.held_lock_kinds(), [])
+                self.assertIn(("lock", "failed"), [call.args[:2] for call in logged.call_args_list])
+
 
 class TemporarySweep(unittest.TestCase):
     def setUp(self):

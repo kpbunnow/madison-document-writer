@@ -122,15 +122,19 @@ def _release(path, owner, attempts=3):
     because the lock then stays until an administrator clears it and later saves report that shared saving is busy."""
     for attempt in range(attempts):
         try:
-            if json.loads(path.read_text(encoding="utf-8")).get("owner") == owner:
+            metadata = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(metadata, dict):
+                raise ValueError("Lock metadata is not a record")
+            if metadata.get("owner") == owner:
                 path.unlink(missing_ok=True)
             record("lock", "released")
             return True
         except FileNotFoundError:
             record("lock", "released")
             return True
-        except ValueError:
-            return True  # Not this owner's lock (or not a lock): never removed here.
+        except ValueError as error:
+            record("lock", "failed", error=error)
+            return False  # Ownership cannot be verified; leave the lock for an administrator.
         except OSError as error:
             if attempt + 1 == attempts:
                 record("lock", "failed", error=error)
