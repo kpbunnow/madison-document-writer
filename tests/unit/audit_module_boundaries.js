@@ -59,12 +59,8 @@ const allowed = {
     "./case_projection_violations.js",
   ],
   // case_projection.js's helpers, split into sibling modules within its own dependency set.
-  "case_projection_replay.js": [
-    "./record_values.js",
-  ],
-  "case_projection_dates.js": [
-    "../assets/shared.js",
-  ],
+  "case_projection_replay.js": ["./record_values.js"],
+  "case_projection_dates.js": ["../assets/shared.js"],
   "case_projection_rows.js": [
     "../assets/shared.js",
     "./calendar.js",
