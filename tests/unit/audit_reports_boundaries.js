@@ -1,3 +1,5 @@
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Reports owners load independently, preserve lazy state/context and retain deposit listener order. */
 const assert = require("assert/strict"),
@@ -7,7 +9,7 @@ const assert = require("assert/strict"),
   esbuild = require("esbuild");
 const root = path.resolve(__dirname, "../.."),
   directory = path.join(root, "app/modules");
-const parse = (n) => acorn.parse(fs.readFileSync(path.join(directory, n + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+const parse = (n) => acorn.parse(unsplit(fs.readFileSync(path.join(directory, n + ".js"), "utf8")), { ecmaVersion: 2022, sourceType: "module" });
 const owners = {
   reports_services: "createReportsServices",
   reports_screens: "createReportsScreens",

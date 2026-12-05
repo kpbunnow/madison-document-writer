@@ -1,11 +1,13 @@
 /* Complete review-card HTML, state and ordered peer reads/effects/errors against the retained presentation. */
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
   acorn = require("acorn"),
   esbuild = require("esbuild");
 (async () => {
-  const source = fs.readFileSync("app/modules/citation_workflow.js", "utf8"),
+  const source = unsplit(fs.readFileSync("app/modules/citation_workflow.js", "utf8")),
     tree = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" }),
     fn = tree.body
       .find((n) => n.declaration?.id?.name === "createCitationWorkflow")

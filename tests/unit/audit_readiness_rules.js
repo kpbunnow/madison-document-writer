@@ -1,3 +1,5 @@
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const { withHistoricalBindings } = require("../fixtures/historical_module_scope.cjs");
 /* Readiness results and effect order must equal the original owner across generated documents. */
 const assert = require("node:assert/strict"),
@@ -7,7 +9,7 @@ const assert = require("node:assert/strict"),
   fc = require("fast-check");
 (async () => {
   const dir = path.resolve("app/modules"),
-    source = fs.readFileSync(path.join(dir, "document_readiness.js"), "utf8");
+    source = unsplit(fs.readFileSync(path.join(dir, "document_readiness.js"), "utf8"));
   const reference = require("../fixtures/readiness_reference.cjs");
   const built = await esbuild.build({
     stdin: {

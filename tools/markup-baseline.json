@@ -3,9 +3,21 @@
     "class": "print/issued",
     "sites": 57
   },
-  "document_render.js": {
+  "document_render_citation.js": {
     "class": "print/issued",
-    "sites": 67
+    "sites": 54
+  },
+  "document_render_due.js": {
+    "class": "print/issued",
+    "sites": 1
+  },
+  "document_render_notice_parts.js": {
+    "class": "print/issued",
+    "sites": 8
+  },
+  "document_render_rows.js": {
+    "class": "print/issued",
+    "sites": 4
   },
   "mailing_rules.js": {
     "class": "approved wording",

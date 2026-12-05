@@ -39,7 +39,11 @@ function splitSites(source) {
   return count;
 }
 
+// document_render's print templates were split into document_render_*.js siblings; they remain print/issued markup.
+const printSibling = (file) => /^document_render_[a-z_]+\.js$/.test(file);
+
 function classify(file) {
+  if (printSibling(file)) return "print/issued";
   return Object.keys(CLASSES).find((name) => CLASSES[name].includes(file)) || "screen";
 }
 

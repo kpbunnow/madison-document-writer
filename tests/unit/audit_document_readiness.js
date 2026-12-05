@@ -1,3 +1,5 @@
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const { writerDeclarations } = require("../fixtures/writer_composition.cjs");
 const { serviceComposition } = require("../fixtures/deferred_service_syntax.cjs");
 /* Independently composed readiness: existing rules and actionable target ordering. */
@@ -8,7 +10,7 @@ const assert = require("assert/strict"),
   esbuild = require("esbuild");
 const root = path.resolve(__dirname, "../.."),
   dir = path.join(root, "app/modules"),
-  parse = (n) => acorn.parse(fs.readFileSync(path.join(dir, n + ".js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+  parse = (n) => acorn.parse(unsplit(fs.readFileSync(path.join(dir, n + ".js"), "utf8")), { ecmaVersion: 2022, sourceType: "module" });
 function walk(n, f) {
   if (!n || typeof n !== "object") return;
   if (Array.isArray(n)) return n.forEach((x) => walk(x, f));

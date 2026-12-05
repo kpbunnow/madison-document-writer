@@ -8,7 +8,24 @@ const { moduleGraph } = require("../../tools/module_graph.cjs");
 const directory = path.resolve(__dirname, "../../app/modules");
 const boundaries = ["workspace", "editor", "startup", "catalog", "recovery", "imports"].map((name) => name + "_state.js");
 // Area modules read and write shared fields only through the owning boundaries; app_core.js remains the root.
-const allowed = new Set(["app_core.js", "reports_core.js", "reports_screens.js", "reports_services.js", "reports_view_contexts.js", ...boundaries]);
+// reports_screens and reports_services were split (tests/fixtures/split_owners.cjs); their siblings hold the former
+// module-level code that reads the root store, and reports_screens itself no longer does.
+const reportSiblings = [
+  "reports_screens_case.js",
+  "reports_screens_export.js",
+  "reports_screens_frame.js",
+  "reports_screens_map.js",
+  "reports_screens_table.js",
+  "reports_screens_views.js",
+  "reports_screens_workbook.js",
+  "reports_services_filters.js",
+  "reports_services_rows.js",
+  "reports_services_status.js",
+  "reports_services_values.js",
+  "reports_services_views.js",
+  "reports_services_writer.js",
+];
+const allowed = new Set(["app_core.js", "reports_core.js", "reports_services.js", "reports_view_contexts.js", ...reportSiblings, ...boundaries]);
 const graph = moduleGraph(directory),
   importers = Object.keys(graph.imports).filter((name) => graph.imports[name].includes("./state.js"));
 assert.deepEqual(new Set(importers), allowed, "new root-state coupling requires architectural review");

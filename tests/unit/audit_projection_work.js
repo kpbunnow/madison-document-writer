@@ -2,10 +2,12 @@
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
-  esbuild = require("esbuild");
+  esbuild = require("esbuild"),
+  { unsplit } = require("../fixtures/split_owners.cjs");
 
 async function compile(file) {
-  let source = fs.readFileSync(file, "utf8");
+  // A split owner is measured as its former single module, so the calculation is instrumented where it now lives.
+  let source = unsplit(fs.readFileSync(file, "utf8"));
   const signature = "export function continuingItemsForVisits(source, visits) {";
   assert.equal(source.split(signature).length, 2, "instrument the same real calculation exactly once");
   source =

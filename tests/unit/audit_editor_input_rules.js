@@ -1,5 +1,7 @@
 /* Frozen-owner comparison for the editor's document input and change listeners: service access, call order,
    model mutation and DOM effects over seeded scenarios, including thrown errors. */
+// A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+const { unsplit } = require("../fixtures/split_owners.cjs");
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
@@ -7,7 +9,7 @@ const assert = require("node:assert/strict"),
   esbuild = require("esbuild");
 const { JSDOM } = require("jsdom");
 const dir = path.resolve("app/modules"),
-  source = fs.readFileSync(path.join(dir, "editor_events.js"), "utf8"),
+  source = unsplit(fs.readFileSync(path.join(dir, "editor_events.js"), "utf8")),
   [referenceInput, referenceChange] = fs.readFileSync("tests/fixtures/editor_input_reference.txt", "utf8").split("\n//---- registerDocumentChange\n");
 const factory = acorn
   .parse(source, { ecmaVersion: 2022, sourceType: "module" })

@@ -25,7 +25,9 @@ for (const d of writerDeclarations()) {
     );
     if (grouped) {
       const owner = d.id.name.replace(/Events$/, "").replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()) + "_events.js";
-      const syntax = acorn.parse(fs.readFileSync(path.join(directory, owner), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+      // A split owner is read as its former single module (tests/fixtures/split_owners.cjs).
+      const source = require("../fixtures/split_owners.cjs").unsplit(fs.readFileSync(path.join(directory, owner), "utf8"));
+      const syntax = acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
       require("../fixtures/scoped_service_contract.cjs").assertScopedServices(syntax, d.init.arguments[0], owner);
     }
     for (const property of grouped ? [] : composed.properties) {
@@ -85,13 +87,24 @@ const allowed = new Set([
   "record_values.js",
   "inspector_cases.js",
 ]);
-for (const name of Object.keys(graph.imports).filter((n) => n.endsWith("_events.js"))) {
-  assert.ok(!graph.cycles.some((c) => c.includes(name)), name + " must not join a UI/startup cycle");
-  for (const dependency of graph.imports[name])
-    assert.ok(
-      dependency === "../assets/shared.js" || dependency.startsWith("./data/") || allowed.has(dependency.slice(2)),
-      name + " imports " + dependency,
-    );
+// A split event owner's sibling modules (tests/fixtures/split_owners.cjs) are held to the same dependency rule.
+const { SPLITS } = require("../fixtures/split_owners.cjs");
+const siblingsOf = (name) => (SPLITS[name.replace(/\.js$/, "")] || []).map((sibling) => sibling + ".js");
+const eventOwners = Object.keys(graph.imports).filter((n) => n.endsWith("_events.js"));
+for (const owner of eventOwners) {
+  const family = new Set(siblingsOf(owner));
+  for (const name of [owner, ...family]) {
+    assert.ok(graph.imports[name], name + " is a module");
+    assert.ok(!graph.cycles.some((c) => c.includes(name)), name + " must not join a UI/startup cycle");
+    for (const dependency of graph.imports[name])
+      assert.ok(
+        dependency === "../assets/shared.js" ||
+          dependency.startsWith("./data/") ||
+          allowed.has(dependency.slice(2)) ||
+          family.has(dependency.slice(2)),
+        name + " imports " + dependency,
+      );
+  }
 }
 class Target {
   constructor() {
