@@ -53,6 +53,35 @@ const allowed = {
     "./citation_policy.js",
     "./record_sources.js",
     "./case_file_rules.js",
+    "./case_projection_replay.js",
+    "./case_projection_dates.js",
+    "./case_projection_rows.js",
+    "./case_projection_violations.js",
+  ],
+  // case_projection.js's helpers, split into sibling modules within its own dependency set.
+  "case_projection_replay.js": [
+    "./record_values.js",
+  ],
+  "case_projection_dates.js": [
+    "../assets/shared.js",
+  ],
+  "case_projection_rows.js": [
+    "../assets/shared.js",
+    "./calendar.js",
+    "./case_projection_dates.js",
+    "./citation_disposition.js",
+    "./document_types.js",
+    "./presentation_format.js",
+    "./record_sources.js",
+    "./record_values.js",
+  ],
+  "case_projection_violations.js": [
+    "../assets/shared.js",
+    "./case_projection_dates.js",
+    "./citation_disposition.js",
+    "./data/library.js",
+    "./document_rules.js",
+    "./record_values.js",
   ],
   // Phase 5: the existing pure parcel owner is shared with Reports; no UI/startup dependency.
   "policy_schedule.js": [],

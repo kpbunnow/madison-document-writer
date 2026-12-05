@@ -8,6 +8,7 @@ const MODULES = path.resolve(__dirname, "../../app/modules");
 const SPLITS = {
   new_documents: ["new_document_eligibility", "new_document_readiness", "new_document_edits", "new_document_scoped", "new_document_actions"],
   accela_import: ["accela_import_comparison", "accela_import_accept", "accela_import_plan", "accela_import_panels", "accela_import_lookup"],
+  case_projection: ["case_projection_replay", "case_projection_dates", "case_projection_rows", "case_projection_violations"],
   reinspection: ["reinspection_followup", "reinspection_worksheet_html", "reinspection_walk", "reinspection_check_targets"],
 };
 const parse = (source) => acorn.parse(source, { ecmaVersion: 2022, sourceType: "module" });
@@ -21,6 +22,16 @@ function unsplit(source) {
   if (!owner) return source;
   const imports = new Map(); // local -> {source, imported}
   const bodies = [];
+  // Names the owner re-exports from a sibling were the owner's own exports before the split.
+  const reexported = new Set(
+    ast.body
+      .filter((n) => n.type === "ExportNamedDeclaration" && n.source && siblingFiles.has(n.source.value))
+      .flatMap((n) => n.specifiers.map((x) => x.exported.name)),
+  );
+  const declared = (n) => {
+    const d = n.declaration;
+    return d.id ? [d.id.name] : d.declarations.map((v) => v.id.name);
+  };
   const take = (tree, text, keepBody) => {
     for (const n of tree.body) {
       if (n.type === "ImportDeclaration") {
@@ -32,7 +43,11 @@ function unsplit(source) {
           imports.set(s.local.name, { source: n.source.value, imported });
         }
       } else if (keepBody)
-        bodies.push(n.type === "ExportNamedDeclaration" && n.declaration ? text.slice(n.declaration.start, n.end) : text.slice(n.start, n.end));
+        bodies.push(
+          n.type === "ExportNamedDeclaration" && n.declaration && !declared(n).some((name) => reexported.has(name))
+            ? text.slice(n.declaration.start, n.end)
+            : text.slice(n.start, n.end),
+        );
     }
   };
   for (const name of SPLITS[owner]) {
@@ -49,7 +64,9 @@ function unsplit(source) {
           : `import { ${imported} as ${local} } from "${from}";`,
     )
     .join("\n");
-  const ownerBody = ast.body.filter((n) => n.type !== "ImportDeclaration").map((n) => source.slice(n.start, n.end));
+  const ownerBody = ast.body
+    .filter((n) => n.type !== "ImportDeclaration" && !(n.type === "ExportNamedDeclaration" && n.source && siblingFiles.has(n.source.value)))
+    .map((n) => source.slice(n.start, n.end));
   return header + "\n" + bodies.join("\n") + "\n" + ownerBody.join("\n") + "\n";
 }
 /* For a retained original spliced into a split owner's source: imports every name the source reads but no longer binds
