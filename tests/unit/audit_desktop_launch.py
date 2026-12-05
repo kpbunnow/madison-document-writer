@@ -770,7 +770,7 @@ class Desktop(unittest.TestCase):
             thread.join()
         with patch.object(desktop_launch, "local_status", side_effect=OSError("nothing listening")):
             self.assertFalse(CONFIRMED_HELPER())
-        for answer in ({"version": launch.VERSION}, {"version": launch.VERSION, "proof": "0" * 64}, {"proof": 1}):
+        for answer in ({"version": launch.VERSION}, {"version": launch.VERSION, "proof": "0" * 64}, {"proof": 1}, {"proof": "é" * 64}):
             with self.subTest(answer=answer), patch.object(desktop_launch, "local_status", return_value=answer):
                 self.assertFalse(CONFIRMED_HELPER())
 
@@ -803,6 +803,24 @@ class Desktop(unittest.TestCase):
                 asked.assert_not_called()
                 opened.assert_not_called()
         self.assertNotIn(TOKEN, self.log_text())
+
+    def test_older_version_claim_does_not_bypass_helper_proof(self):
+        self.confirmed.return_value = False
+        with (
+            patch.object(desktop_launch, "local_status", return_value={"ok": True, "version": "2026.10.01.40", "ready": True}),
+            patch.object(desktop_launch, "stop_running_helper") as asked,
+            patch.object(desktop_launch, "open_app_window") as opened,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "older version of Document Writer"):
+                launch.reuse_running_helper(self.local, None)
+            asked.assert_not_called()
+            opened.assert_not_called()
+
+    def test_shutdown_never_sends_the_token_to_an_unconfirmed_process(self):
+        self.confirmed.return_value = False
+        with patch.object(desktop_launch.http.client, "HTTPConnection") as connection:
+            self.assertTrue(desktop_launch.stop_running_helper())
+            connection.assert_not_called()
 
     def test_favicon_is_public_secret_free_and_permitted_by_the_csp(self):
         http = server.Server(("127.0.0.1", 0), server.Handler)
