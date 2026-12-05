@@ -169,20 +169,28 @@ def metric(functions, name):
     return {key: m[name] for key, m in functions.items() if name in m}
 
 
+def _scope_js(data, files):
+    scope = set(files)
+    data["files"] = [row for row in data["files"] if row["file"] in scope]
+    if {row["file"] for row in data["files"]} != scope:
+        raise ValueError("JavaScript measurement omitted a scoped file")
+    data["functions"] = {key: value for key, value in data["functions"].items() if key.split(":", 1)[0] in scope}
+    _scope_checked(data, scope)
+
+
+def _scope_checked(data, scope):
+    total = sum(row["logicLines"] for row in data["files"])
+    checked = data["checkedCode"]
+    checked["inScope"] = [file for file in checked["files"] if file in scope]
+    checked["logicLines"] = sum(row["logicLines"] for row in data["files"] if row["file"] in checked["inScope"])
+    checked["share"] = checked["logicLines"] / total if total else 0
+    data["scope"].update(files=len(scope), logicLines=total)
+
+
 def js_metrics(files=None):
     data = run_json(["node", "tools/maintainability_js.cjs"], env={**os.environ, "DW_PYTHON": sys.executable})
     if files is not None:
-        scope = set(files)
-        data["files"] = [row for row in data["files"] if row["file"] in scope]
-        if {row["file"] for row in data["files"]} != scope:
-            raise ValueError("JavaScript measurement omitted a scoped file")
-        data["functions"] = {key: value for key, value in data["functions"].items() if key.split(":", 1)[0] in scope}
-        total = sum(row["logicLines"] for row in data["files"])
-        checked = data["checkedCode"]
-        checked["inScope"] = [file for file in checked["files"] if file in scope]
-        checked["logicLines"] = sum(row["logicLines"] for row in data["files"] if row["file"] in checked["inScope"])
-        checked["share"] = checked["logicLines"] / total if total else 0
-        data["scope"].update(files=len(scope), logicLines=total)
+        _scope_js(data, files)
     data["structuralScope"] = "Cycles, service areas and test seams describe the entire checkout, not the historical file cohort."
     complexity, lines, depth = (metric(data["functions"], name) for name in ("complexity", "lines", "depth"))
     data["summary"] = {

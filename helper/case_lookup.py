@@ -120,6 +120,26 @@ def run_query(cfg, number):
 
 
 @logged("lookup")
+def _check_row(row, number):
+    if not isinstance(row, dict) or any(f not in row for f in FIELDS):
+        raise CaseLookupError("The case report returned unexpected columns. Ask the report administrator to check the report.")
+    if any(v is not None and not isinstance(v, str) for v in row.values()):
+        raise CaseLookupError("The case report returned an invalid field value.")
+    if not isinstance(row["CaseNumber"], str) or case_number(row["CaseNumber"]) != number:
+        raise CaseLookupError("The report returned a different case number. Nothing was imported.")
+
+
+def _clean_row(row, number):
+    _check_row(row, number)
+    case_type = row.get("CaseType") or row.get("CaseTypeName")
+    return {
+        **{f: row[f] for f in FIELDS},
+        **({"CaseType": case_type} if case_type else {}),
+        # R37: Record Category ("Snow Removal" advances a snow case); optional so a lookup never fails on it.
+        **({"RecordCategory": row.get("RecordCategory")} if row.get("RecordCategory") else {}),
+    }
+
+
 def lookup(root, value):
     number = case_number(value)
     cfg = settings(root)
@@ -130,22 +150,7 @@ def lookup(root, value):
         rows = answer.get("rows")
         if not isinstance(rows, list) or len(rows) > 1000:
             raise CaseLookupError("The lookup returned an invalid or oversized row list.")
-        clean = []
-        for row in rows:
-            if not isinstance(row, dict) or any(f not in row for f in FIELDS):
-                raise CaseLookupError("The case report returned unexpected columns. Ask the report administrator to check the report.")
-            if any(v is not None and not isinstance(v, str) for v in row.values()):
-                raise CaseLookupError("The case report returned an invalid field value.")
-            if not isinstance(row["CaseNumber"], str) or case_number(row["CaseNumber"]) != number:
-                raise CaseLookupError("The report returned a different case number. Nothing was imported.")
-            clean.append(
-                {
-                    **{f: row[f] for f in FIELDS},
-                    **({"CaseType": row.get("CaseType") or row.get("CaseTypeName")} if row.get("CaseType") or row.get("CaseTypeName") else {}),
-                    # R37: Record Category ("Snow Removal" advances a snow case); optional so a lookup never fails on it.
-                    **({"RecordCategory": row.get("RecordCategory")} if row.get("RecordCategory") else {}),
-                }
-            )
+        clean = [_clean_row(row, number) for row in rows]
         if len(json.dumps(clean).encode("utf-8")) > LIMIT:
             raise CaseLookupError("The case response is too large. Nothing was imported.")
         return {

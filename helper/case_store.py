@@ -289,7 +289,7 @@ def _merge_case_events(*, current, output, incoming):
     output["inspectors"] = list(inspectors.values())
 
 
-def _merge_existing_case_save(*, previous, folder, incoming, number_key, base_revision, idempotency_event, target, output, base_case):
+def _existing_case(previous, folder, incoming, number_key):
     try:
         current = case_json(previous)
     except ValueError, RecursionError:
@@ -299,21 +299,40 @@ def _merge_existing_case_save(*, previous, folder, incoming, number_key, base_re
         raise ValueError("A newer schema wrote this case; reopen it with the current writer before saving")
     if current.get("format") != "madison-case-file" or case_number_key(current.get("case", {}).get("number")) != number_key:
         raise ValueError("The existing file is not this case; it was not overwritten")
+    return current
+
+
+def _check_legacy_revision(current, previous, base_revision):
+    if current.get("schema", current.get("version", 1)) > 5:
+        raise ValueError("A newer program wrote this case. It was not overwritten")
+    if not base_revision or digest(previous) != base_revision:
+        raise ValueError("Reopen this legacy case before saving its upgraded record")
+
+
+def _committed_retry(*, current, incoming, idempotency_event, folder, previous, target):
+    """The saved response when this exact event was already committed, else None; conflicting content is refused."""
+    prior = next((e for e in current["events"] if e["id"] == idempotency_event), None)
+    if not prior:
+        return None
+    submitted = next((e for e in incoming["events"] if e["id"] == idempotency_event), None)
+    if submitted is None or encoded(prior) != encoded(remap(submitted, incoming["case"]["id"], current["case"]["id"])):
+        raise ValueError("Conflicting content for an existing event; the saved record was preserved")
+    case_integrity.anchor_after_save(folder)
+    return {"ok": True, "file": current, "revision": digest(previous), "name": target.name, "alreadyCommitted": True}
+
+
+def _merge_existing_case_save(*, previous, folder, incoming, number_key, base_revision, idempotency_event, target, output, base_case):
+    current = _existing_case(previous, folder, incoming, number_key)
     if current.get("schema", current.get("version", 1)) not in (2, 3, 4, 5):
-        if current.get("schema", current.get("version", 1)) > 5:
-            raise ValueError("A newer program wrote this case. It was not overwritten")
-        if not base_revision or digest(previous) != base_revision:
-            raise ValueError("Reopen this legacy case before saving its upgraded record")
+        _check_legacy_revision(current, previous, base_revision)
     else:
         validate_case(current, legacy=True)
         if idempotency_event:
-            prior = next((e for e in current["events"] if e["id"] == idempotency_event), None)
-            if prior:
-                submitted = next((e for e in incoming["events"] if e["id"] == idempotency_event), None)
-                if submitted is None or encoded(prior) != encoded(remap(submitted, incoming["case"]["id"], current["case"]["id"])):
-                    raise ValueError("Conflicting content for an existing event; the saved record was preserved")
-                case_integrity.anchor_after_save(folder)
-                return (current, {"ok": True, "file": current, "revision": digest(previous), "name": target.name, "alreadyCommitted": True})
+            retried = _committed_retry(
+                current=current, incoming=incoming, idempotency_event=idempotency_event, folder=folder, previous=previous, target=target
+            )
+            if retried:
+                return (current, retried)
         output["case"] = _merge_case_details(current=current, incoming=incoming, base_case=base_case)
         _merge_case_events(current=current, output=output, incoming=incoming)
     validate_record_changes(current, incoming, output)
@@ -344,7 +363,17 @@ def _publish_validated_case(*, catalog_file, manifest_file, previous, current, o
     return raw
 
 
-def _save_case(folder, name, incoming, base_revision="", base_case=None, idempotency_event="", catalog_file=None, manifest_file=None):
+def _cross_case_history(folder, number_key, output, historical_ids):
+    try:
+        return citation_history(folder, number_key)["history"] if _has_priced_citation(output, historical_ids) else []
+    except OSError:
+        raise
+    except Exception as error:
+        # A damaged shared case blocks pricing; say which file, rather than suggesting this request was unreadable.
+        raise ValueError(history_refusal(error)) from None
+
+
+def _checked_incoming(folder, name, incoming):
     folder = Path(folder)
     if not folder.is_dir():
         raise OSError("The shared case folder is unavailable; the case remains on this device")
@@ -352,6 +381,11 @@ def _save_case(folder, name, incoming, base_revision="", base_case=None, idempot
     validate_case(incoming)
     if incoming.get("schema", 1) < 5 and case_integrity.has_modern_evidence(incoming):
         raise ValueError("Integrity record removed from a migrated case")
+    return folder
+
+
+def _save_case(folder, name, incoming, base_revision="", base_case=None, idempotency_event="", catalog_file=None, manifest_file=None):
+    folder = _checked_incoming(folder, name, incoming)
     number = incoming["case"]["number"]
     number_key = case_number_key(number)
     # Keep the case-number lock around every resolve/merge/validate/publish phase.
@@ -377,13 +411,7 @@ def _save_case(folder, name, incoming, base_revision="", base_case=None, idempot
             if already_committed is not None:
                 return already_committed
         historical_ids = {e["id"] for e in current.get("events", [])} if previous is not None else set()
-        try:
-            cross_case = citation_history(folder, number_key)["history"] if _has_priced_citation(output, historical_ids) else []
-        except OSError:
-            raise
-        except Exception as error:
-            # A damaged shared case blocks pricing; say which file, rather than suggesting this request was unreadable.
-            raise ValueError(history_refusal(error)) from None
+        cross_case = _cross_case_history(folder, number_key, output, historical_ids)
         _refuse_reused_citation_numbers(output, historical_ids, cross_case)
         validate_history(output, historical_ids, cross_case, folder)
         restart = case_integrity.automatic_restart(folder, number) if output.get("schema", 1) >= 5 and previous is None else None

@@ -108,14 +108,18 @@ def _validate_notice_publication(*, documents):
     return
 
 
-def _validate_followup_source(*, source, snap, items, documents, kind, superseded, voided):
-    if (
+def _closed_or_stale_source(source, snap):
+    return (
         not source
         or source["id"] != snap.get("fromDocId")
         or source.get("type") == "compliance"
         or citation_only_closed(source)
         or all((i.get("withdrawn") for i in source["items"]))
-    ):
+    )
+
+
+def _validate_followup_source(*, source, snap, items, documents, kind, superseded, voided):
+    if _closed_or_stale_source(source, snap):
         raise ValueError("The follow-up must use the current open case document")
     if [(i.get("srcItemId"), str(i.get("no"))) for i in items] != [(i.get("id"), str(i.get("no"))) for i in source["items"]]:
         raise ValueError("A follow-up must retain every item and its numbering")
@@ -137,12 +141,15 @@ def _validate_followup_visit(*, visits, source, documents, snap, items, rid, sup
         raise ValueError("The follow-up needs one unused, linked inspection")
     if snap.get("inspDate") != visit.get("date") or snap.get("inspTime", "") != visit.get("time", ""):
         raise ValueError("The document and inspection dates/times disagree")
-    for item in items:
-        result = visit.get("results", {}).get(item["srcItemId"], {})
-        if bool(item.get("done")) != (result.get("oc") == "corrected") or (
-            item.get("done") and item.get("doneOn") != (result.get("on") or visit.get("date"))
-        ):
-            raise ValueError("The document and recorded inspection outcomes disagree")
+    if any(_outcome_disagrees(item, visit) for item in items):
+        raise ValueError("The document and recorded inspection outcomes disagree")
+
+
+def _outcome_disagrees(item, visit):
+    result = visit.get("results", {}).get(item["srcItemId"], {})
+    return bool(item.get("done")) != (result.get("oc") == "corrected") or (
+        item.get("done") and item.get("doneOn") != (result.get("on") or visit.get("date"))
+    )
 
 
 def _validate_reinspection_notice_outcomes(items, source):
@@ -170,6 +177,30 @@ def _validate_new_citation_numbers(*, items, documents, snap, fold=False):
     previous_numbers = set(_number_keys([c.get("num") for d, _ in documents.values() for c in d.get("cits", {}).values()], fold))
     if not numbers or any((not n for n in numbers)) or len(numbers) != len(set(numbers)) or set(numbers) & previous_numbers:
         raise ValueError("A new citation must use distinct citation numbers; corrections retain existing numbers")
+
+
+def _due_not_after_mailing(i, snap, calendar_date):
+    return (
+        not i.get("done")
+        and (not i.get("withdrawn"))
+        and not citation_only_item(i)
+        and (not calendar_date(i.get("due")) or i["due"] <= snap["mailed"])
+    )
+
+
+def _validate_followup_publication(*, kind, snap, items, documents, superseded, voided, visits, source, supplemental_types, check_date_window):
+    _validate_followup_publication(
+        kind=kind,
+        snap=snap,
+        items=items,
+        documents=documents,
+        superseded=superseded,
+        voided=voided,
+        visits=visits,
+        source=source,
+        supplemental_types=supplemental_types,
+        check_date_window=check_date_window,
+    )
 
 
 def validate_publication(
@@ -206,15 +237,7 @@ def validate_publication(
             snow_rules=snow_rules, snap=snap, documents=documents, superseded=superseded, voided=voided, event=event, fold=check_date_window
         )
         return
-    if kind in ("notice", "extension", "citation") and any(
-        (
-            not i.get("done")
-            and (not i.get("withdrawn"))
-            and not citation_only_item(i)
-            and (not calendar_date(i.get("due")) or i["due"] <= snap["mailed"])
-            for i in items
-        )
-    ):
+    if kind in ("notice", "extension", "citation") and any(_due_not_after_mailing(i, snap, calendar_date) for i in items):
         raise ValueError("Outstanding items require a future due date")
     if kind in special_types:
         validate_special_publication(

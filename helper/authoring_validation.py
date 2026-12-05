@@ -280,6 +280,39 @@ def _validate_owner_mailing_lines(snap):
         raise ValueError("Frozen owner mailing lines must match the property owner's mailing address")
 
 
+def _validate_authored_citation(*, item, snap, numbers, at, check_date_window, original, inspected, initial, visit_time):
+    c = _validate_citation_identity(item=item, snap=snap, numbers=numbers)
+    issued, court = (c.get("issued"), c.get("courtDate"))
+    observed = c.get("violDate") or inspected
+    _store()._validate_citation_calendar(
+        issued=issued,
+        court=court,
+        observed=observed,
+        snap=snap,
+        initial=initial,
+        check_date_window=check_date_window,
+        at=at,
+        c=c,
+        visit_time=visit_time,
+    )
+    mode = _validate_citation_method(c=c)
+    if _retains_citation_deposit(original=original, item=item, c=c):
+        return
+    _store()._validate_citation_policy(observed=observed, issued=issued, snap=snap, c=c, check_date_window=check_date_window, mode=mode)
+    if snap.get("authoringVersion", 0) >= 8 and c.get("mandatoryAppearance"):
+        _validate_mandatory_citation(c=c, item=item, issued=issued)
+        return
+    _store()._validate_cash_citation(
+        amount=_citation_amount, c=c, mode=mode, check_date_window=check_date_window, snap=snap, issued=issued, item=item
+    )
+
+
+def _validate_distinct_citations(numbers, items, check_date_window):
+    distinct = {citation_number_key(n) for n in numbers} if check_date_window else set(numbers)
+    if len(numbers) != len(distinct) or (not numbers and any((not i.get("withdrawn") for i in items))):
+        raise ValueError("Select citations with distinct citation numbers")
+
+
 def validate_authoring(snap, at=None, check_date_window=True, original=None):
     """New R4 writes only; historical records retain their original evidence."""
     items = _validate_authoring_document(snap=snap, check_date_window=check_date_window, at=at)
@@ -292,7 +325,6 @@ def validate_authoring(snap, at=None, check_date_window=True, original=None):
     if snap.get("type") != "citation":
         return
     _validate_citation_court(check_date_window=check_date_window, snap=snap)
-    amount = _citation_amount
     numbers = []
     initial = snap.get("frozen", {}).get("case", {}).get("date", "")
     inspected = snap.get("inspDate") or initial
@@ -300,28 +332,15 @@ def validate_authoring(snap, at=None, check_date_window=True, original=None):
     for item in items:
         if not item.get("cite") or item.get("withdrawn"):
             continue
-        c = _validate_citation_identity(item=item, snap=snap, numbers=numbers)
-        issued, court = (c.get("issued"), c.get("courtDate"))
-        observed = c.get("violDate") or inspected
-        _store()._validate_citation_calendar(
-            issued=issued,
-            court=court,
-            observed=observed,
+        _validate_authored_citation(
+            item=item,
             snap=snap,
-            initial=initial,
-            check_date_window=check_date_window,
+            numbers=numbers,
             at=at,
-            c=c,
+            check_date_window=check_date_window,
+            original=original,
+            inspected=inspected,
+            initial=initial,
             visit_time=visit_time,
         )
-        mode = _validate_citation_method(c=c)
-        if _retains_citation_deposit(original=original, item=item, c=c):
-            continue
-        _store()._validate_citation_policy(observed=observed, issued=issued, snap=snap, c=c, check_date_window=check_date_window, mode=mode)
-        if snap.get("authoringVersion", 0) >= 8 and c.get("mandatoryAppearance"):
-            _validate_mandatory_citation(c=c, item=item, issued=issued)
-            continue
-        _store()._validate_cash_citation(amount=amount, c=c, mode=mode, check_date_window=check_date_window, snap=snap, issued=issued, item=item)
-    distinct = {citation_number_key(n) for n in numbers} if check_date_window else set(numbers)
-    if len(numbers) != len(distinct) or (not numbers and any((not i.get("withdrawn") for i in items))):
-        raise ValueError("Select citations with distinct citation numbers")
+    _validate_distinct_citations(numbers, items, check_date_window)

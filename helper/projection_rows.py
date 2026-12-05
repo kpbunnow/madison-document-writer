@@ -179,13 +179,18 @@ def document_history(docs, no):
     return history
 
 
+def _visit_source_item(docs, r, no):
+    """The visited item numbered `no`, or UNDEF when a primary follow-up already records this visit."""
+    if any(not supplemental(d) and jeq(get(d, "fromReinspId"), get(r, "id")) for d in docs):
+        return UNDEF
+    parent = next((d for d in docs if jeq(get(d, "id"), get(r, "sourceDocId"))), None)
+    return next((i for i in items(parent) if jstr(get(i, "no")) == no), UNDEF) if parent is not None else UNDEF
+
+
 def visit_history(docs, visits, no):
     entries = []
     for r in visits:
-        if any(not supplemental(d) and jeq(get(d, "fromReinspId"), get(r, "id")) for d in docs):
-            continue
-        parent = next((d for d in docs if jeq(get(d, "id"), get(r, "sourceDocId"))), None)
-        source_item = next((i for i in items(parent) if jstr(get(i, "no")) == no), UNDEF) if parent is not None else UNDEF
+        source_item = _visit_source_item(docs, r, no)
         if not truthy(source_item):
             continue
         if not isinstance(get(r, "results"), dict):
@@ -211,6 +216,33 @@ def visit_history(docs, visits, no):
     return entries
 
 
+def _projected_done(ctx, x, no, done_on):
+    """Done state from the case's continuing items; one summary's rows share this result."""
+    # First computed at the original validation checkpoint.
+    if "continuing_items" not in ctx:
+        ctx["continuing_items"] = continuing_items(ctx["last_items"], ctx["visits"])
+    projected = next((i for i in ctx["continuing_items"] if jstr(get(i, "no")) == no), None)
+    projected = x if projected is None else projected
+    return truthy(get(projected, "done")), jor(get(projected, "doneOn"), done_on) if truthy(get(projected, "done")) else ""
+
+
+def _sorted_history(docs, visits, no):
+    history = document_history(docs, no)
+    history.extend(visit_history(docs, visits, no))
+    if any(not isinstance(h["effectiveFrom"], str) for h in history):
+        raise TypeError("history entry without a date")
+    history.sort(key=lambda h: utf16(h["effectiveFrom"]))
+    return history
+
+
+def _citation_closed(docs, no, current):
+    return (
+        {"citationClosedOn": citation_disposition_day(docs, no, True)}
+        if citation_only_item(current) and citation_disposition_day(docs, no, True)
+        else {}
+    )
+
+
 def violation_row(ctx, it):
     docs, visits, no_of, last_items, citations = ctx["docs"], ctx["visits"], ctx["no_of"], ctx["last_items"], ctx["citations"]
     no = jstr(jor(get(it, "no"), ""))
@@ -218,27 +250,13 @@ def violation_row(ctx, it):
     done, done_on = outcome["done"], outcome["done_on"]
     x = next((i for i in items(last_items) if jstr(jor(get(i, "no"), "")) == no), UNDEF) if last_items is not None else None
     if truthy(x):
-        # One summary's rows share this result, first computed at the original validation checkpoint.
-        if "continuing_items" not in ctx:
-            ctx["continuing_items"] = continuing_items(last_items, visits)
-        projected = next((i for i in ctx["continuing_items"] if jstr(get(i, "no")) == no), None)
-        projected = x if projected is None else projected
-        done = truthy(get(projected, "done"))
-        done_on = jor(get(projected, "doneOn"), done_on) if truthy(get(projected, "done")) else ""
-    history = document_history(docs, no)
-    history.extend(visit_history(docs, visits, no))
-    if any(not isinstance(h["effectiveFrom"], str) for h in history):
-        raise TypeError("history entry without a date")
-    history.sort(key=lambda h: utf16(h["effectiveFrom"]))
+        done, done_on = _projected_done(ctx, x, no, done_on)
+    history = _sorted_history(docs, visits, no)
     current = x if truthy(x) else it
     kind = violation_type(current)
     return {
         "dueExempt": jor(get(current, "dueExempt"), ""),
-        **(
-            {"citationClosedOn": citation_disposition_day(docs, no, True)}
-            if citation_only_item(current) and citation_disposition_day(docs, no, True)
-            else {}
-        ),
+        **_citation_closed(docs, no, current),
         "no": no,
         "title": jor(get(current, "title"), ""),
         "sections": list(jor(get(current, "sections"), [])),
