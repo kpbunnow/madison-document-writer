@@ -15,24 +15,35 @@ const blankViolatorFault = (ix) => ({
 
 /* A blank Violator row is dropped when the Recipients dialog is closed, as a blank ordinary copy is ignored; the
    readiness check (normalize false) still reports one that is left in a saved draft. */
+/* A blank contact is skipped unless it is the Violator, which is reported or, when normalizing, set aside as blank. */
+function blankCopyFault(c, ix, blank, normalize) {
+  if (c.kind !== "Violator") return null;
+  if (!normalize) return blankViolatorFault(ix);
+  blank.push(c);
+  return null;
+}
+
+function copyAddressFault(c, ix, problem) {
+  const field = !String(c.name || "").trim() ? "name" : !standardMailingAddress(c.addr) ? "addr" : "city";
+  const label = c.kind === "Violator" ? "Violator" : "Copy " + (ix + 1);
+  return { message: label + ": " + problem, scope: "copy", index: ix, field, selector: '[data-cc="' + ix + "|" + field + '"]' };
+}
+
+/* One copy recipient's fault, or null after recording an accepted or normalized address. */
+function copyContactFault(services, c, ix, normalized, blank, normalize) {
+  if (!c) return null; // Retained null slots carry no contact; later selectors keep their original indices.
+  if (emptyContact(c)) return blankCopyFault(c, ix, blank, normalize);
+  if (services.addressParser.accepted(c.addressParsed, [c.addr || "", c.city || ""]) && String(c.name || "").trim()) return null;
+  const problem = addressProblem(c.name, c.addr, c.city, true);
+  if (problem) return copyAddressFault(c, ix, problem);
+  normalized.push([c, String(c.name).trim(), standardMailingAddress(c.addr), standardCityStateZip(c.city)]);
+  return null;
+}
+
 function validateCopyAddresses(services, k, normalized, blank, normalize) {
   for (let ix = 0; ix < ccList(k).length; ix++) {
-    const c = ccList(k)[ix];
-    if (!c) continue; // Retained null slots carry no contact; later selectors keep their original indices.
-    if (emptyContact(c)) {
-      if (c.kind !== "Violator") continue;
-      if (!normalize) return blankViolatorFault(ix);
-      blank.push(c);
-      continue;
-    }
-    if (services.addressParser.accepted(c.addressParsed, [c.addr || "", c.city || ""]) && String(c.name || "").trim()) continue;
-    const problem = addressProblem(c.name, c.addr, c.city, true);
-    if (problem) {
-      const field = !String(c.name || "").trim() ? "name" : !standardMailingAddress(c.addr) ? "addr" : "city";
-      const label = c.kind === "Violator" ? "Violator" : "Copy " + (ix + 1);
-      return { message: label + ": " + problem, scope: "copy", index: ix, field, selector: '[data-cc="' + ix + "|" + field + '"]' };
-    }
-    normalized.push([c, String(c.name).trim(), standardMailingAddress(c.addr), standardCityStateZip(c.city)]);
+    const fault = copyContactFault(services, ccList(k)[ix], ix, normalized, blank, normalize);
+    if (fault) return fault;
   }
   return null;
 }
