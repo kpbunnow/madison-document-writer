@@ -124,25 +124,39 @@ function fallbackOrdinanceSelection(P, charge, mapping) {
   return fb ? compatible({ ...fb, id: fb.id + ":" + charge }, "ladder", charge, mapping?.printedDescription) : null;
 }
 
+/** @param {DatedPolicy} P @param {string} charge */
+const unpriceable = (P, charge) => !charge || P.excludedPhantoms.includes(charge) || charge.startsWith("SPS");
+
+/** @param {DatedPolicy} P @param {string} libraryKey @param {string} charge */
+const chargeMapping = (P, libraryKey, charge) => P.itemMappings[libraryKey]?.find((m) => m.chargedOrdinance === charge) || P.chargeMappings[charge];
+
+/** Manual-only mappings yield to an exact schedule row from 2026-10-11.
+ * @param {ChargeMapping} mapping @param {string|undefined} date @param {unknown[]} exact */
+const manualOnly = (mapping, date, exact) => mapping?.status === "manual-only" && !(!!date && date >= "2026-10-11" && exact.length);
+
+/** The single schedule row a verified or calculated mapping names, or null.
+ * @param {DatedPolicy} P @param {ChargeMapping|undefined} mapping @param {string} charge @returns {ResolvedCharge|null} */
+function mappedSelection(P, mapping, charge) {
+  if (!(mapping && ["verified", "calculated"].includes(mapping.status ?? ""))) return null;
+  const exact = P.entries.filter((e) => e.ordinance === mapping.scheduleOrdinance);
+  return exact.length === 1 ? compatible(exact[0], "mapped:" + mapping.scheduleOrdinance, charge, mapping.printedDescription) : null;
+}
+
 /** @param {unknown} value @param {string} [libraryKey] @param {string} [entryId] @param {string} [date] @returns {ResolvedCharge|null} */
 export function resolveOrdinance(value, libraryKey = "", entryId = "", date) {
   /** @type {DatedPolicy} */
   const P = date ? policyAt(date) : CITATION_POLICY;
   const charge = canonicalOrdinance(value);
-  if (!charge || P.excludedPhantoms.includes(charge) || charge.startsWith("SPS")) return null;
-  let exact = P.entries.filter((e) => e.ordinance === charge);
-  const mapping = P.itemMappings[libraryKey]?.find((m) => m.chargedOrdinance === charge) || P.chargeMappings[charge];
-  if (mapping?.status === "manual-only" && !(!!date && date >= "2026-10-11" && exact.length))
+  if (unpriceable(P, charge)) return null;
+  const exact = P.entries.filter((e) => e.ordinance === charge);
+  const mapping = chargeMapping(P, libraryKey, charge);
+  if (mapping && manualOnly(mapping, date, exact))
     return {
       ...compatible({ tiers: [], status: "manual-only", rawText: mapping.source }, "none", charge, mapping.printedDescription),
       id: "manual-" + charge,
     };
   if (exact.length) return exactOrdinanceSelection(exact, entryId, charge, mapping);
-  if (mapping && ["verified", "calculated"].includes(mapping.status ?? "")) {
-    exact = P.entries.filter((e) => e.ordinance === mapping.scheduleOrdinance);
-    if (exact.length === 1) return compatible(exact[0], "mapped:" + mapping.scheduleOrdinance, charge, mapping.printedDescription);
-  }
-  return fallbackOrdinanceSelection(P, charge, mapping);
+  return mappedSelection(P, mapping, charge) || fallbackOrdinanceSelection(P, charge, mapping);
 }
 /** @param {PricingParty} k @returns {string} */
 export function respondentKey(k) {
@@ -281,27 +295,35 @@ function mandatoryDeposit(f, tier, date) {
   };
 }
 
+/** @param {ResolvedCharge|null} f @param {string} o */
+function basisReason(f, o) {
+  return (
+    f?.why || (!o ? "Choose one complete ordinance." : "No verified fixed deposit for this ordinance. Enter an approved base or total and source.")
+  );
+}
+
+/** @param {ResolvedCharge|null} f @param {Measurements} measurements */
+const measuredBand = (f, measurements) => f && isBandsRule(f.rule) && Number.isFinite(measurements[f.rule.field]);
+
+/** @param {ResolvedCharge|null} f */
+const untiered = (f) => !f?.tiers?.length;
+
+/** Why a schedule row cannot price this charge yet, or null.
+ * @param {ResolvedCharge|null} f @param {Measurements} measurements @param {string} o @param {unknown} measuredBase */
+function scheduleFault(f, measurements, o, measuredBase) {
+  // Evaluation order is the original's: each guard reads its facts before testing measuredBase.
+  if (measuredBand(f, measurements) && measuredBase === null)
+    return { kind: "needs-basis", reason: "The schedule states no amount for this measured value. Record an approved manual basis." };
+  if (f?.measurements?.length && measuredBase === null)
+    return { kind: "needs-measurement", reason: "Enter the measurement required by the schedule.", fields: f.measurements };
+  if (untiered(f) && measuredBase === null) return { kind: "needs-basis", reason: basisReason(f, o) };
+  return null;
+}
+
 /** @param {ResolvedCharge|null} f @param {unknown} tier @param {Measurements} measurements @param {string} o */
 function scheduledMeasurement(f, tier, measurements, o) {
   const measuredBase = f?.rule ? ruleBase(f, tier, measurements) : null;
-  if (f && isBandsRule(f.rule) && Number.isFinite(measurements[f.rule.field]) && measuredBase === null)
-    return {
-      measuredBase,
-      fault: { kind: "needs-basis", reason: "The schedule states no amount for this measured value. Record an approved manual basis." },
-    };
-  if (f?.measurements?.length && measuredBase === null)
-    return { measuredBase, fault: { kind: "needs-measurement", reason: "Enter the measurement required by the schedule.", fields: f.measurements } };
-  if (!f?.tiers?.length && measuredBase === null)
-    return {
-      measuredBase,
-      fault: {
-        kind: "needs-basis",
-        reason:
-          f?.why ||
-          (!o ? "Choose one complete ordinance." : "No verified fixed deposit for this ordinance. Enter an approved base or total and source."),
-      },
-    };
-  return { measuredBase, fault: null };
+  return { measuredBase, fault: scheduleFault(f, measurements, o, measuredBase) };
 }
 
 /** @param {ResolvedCharge|null} f @param {string} entryId @param {Measurements} measurements */
