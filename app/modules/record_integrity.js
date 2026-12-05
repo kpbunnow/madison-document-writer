@@ -226,6 +226,8 @@ async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, 
 
 export function initRecordIntegrity(R) {
   const store = R.store || R;
+  // Each field is read through the boundary that owns it; a single combined store remains accepted.
+  const [editor, startup, workspace] = [R.editor, R.startup, R.workspace].map((slice) => slice || store);
   const proofs = new Map(),
     statuses = new Map(),
     records = new Map(),
@@ -260,7 +262,7 @@ export function initRecordIntegrity(R) {
     statuses.get(typeof k === "string" ? k : k?.number) || { valid: true, label: "Shared integrity not yet checked", anchored: false };
   const blocked = (cid) => status(R.kase(cid)).valid === false;
   function banner() {
-    const k = R.kase(R.doc(store.state.docId)?.caseId || store.state.caseId),
+    const k = R.kase(R.doc(editor.state.docId)?.caseId || editor.state.caseId),
       s = status(k);
     return integrityBannerHTML(R, s);
   }
@@ -272,8 +274,8 @@ export function initRecordIntegrity(R) {
     return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance: () => verificationRevision++ });
   }
   async function refresh() {
-    if (!store.HELPER?.ok || !store.CASEDIR?.helper) return;
-    const queue = store.CASES.slice();
+    if (!startup.HELPER?.ok || !workspace.CASEDIR?.helper) return;
+    const queue = workspace.CASES.slice();
     await Promise.all(
       Array.from({ length: 3 }, async () => {
         while (queue.length) {

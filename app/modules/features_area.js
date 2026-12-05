@@ -1,6 +1,9 @@
 /* Service area: Feature owners (moved from app_core.js, in its original order); see SERVICE-AREAS.md.
    Every cross-area dependency is declared once by app_core.js in `core`, grouped by the owning area. The area's own
    exported functions also arrive through `core`, so each call resolves app_core's exported binding as before. */
+import { editorState } from "./editor_state.js";
+import { startupState } from "./startup_state.js";
+import { workspaceState } from "./workspace_state.js";
 import { createEditorScreens } from "./editor_screens.js";
 import { deferredServices } from "./deferred_services.js";
 import { uid } from "./app_base.js";
@@ -23,7 +26,6 @@ import { uiIcon } from "./ui_icons.js";
 import { createLanguageActions } from "./language_actions.js";
 import { catalogKey } from "./catalog_forms.js";
 import { initRecordIntegrity } from "./record_integrity.js";
-import { WriterState } from "./state.js";
 import { initAddressParser } from "./address_parser.js";
 
 export function createFeaturesArea(core) {
@@ -275,7 +277,9 @@ export function createFeaturesArea(core) {
     ),
   );
   const recordIntegrity = initRecordIntegrity({
-    store: WriterState,
+    editor: editorState,
+    startup: startupState,
+    workspace: workspaceState,
     kase: (...args) => kase(...args),
     doc: (...args) => doc(...args),
     esc: (...args) => esc(...args),

@@ -7,22 +7,33 @@ const { serviceInterfaces, sourceInterfaces, compositionCensus } = require("../.
 const { moduleGraph } = require("../../tools/module_graph.cjs");
 const directory = path.resolve(__dirname, "../../app/modules");
 const boundaries = ["workspace", "editor", "startup", "catalog", "recovery", "imports"].map((name) => name + "_state.js");
-// features_area.js and events_area.js carry app_core.js's existing root-state use (the feature owners' WriterState store
-// and the open-case card's helper check).
-const allowed = new Set([
-  "app_core.js",
-  "features_area.js",
-  "events_area.js",
-  "reports_core.js",
-  "reports_screens.js",
-  "reports_services.js",
-  "reports_view_contexts.js",
-  ...boundaries,
-]);
+// Area modules read and write shared fields only through the owning boundaries; app_core.js remains the root.
+const allowed = new Set(["app_core.js", "reports_core.js", "reports_screens.js", "reports_services.js", "reports_view_contexts.js", ...boundaries]);
 const graph = moduleGraph(directory),
   importers = Object.keys(graph.imports).filter((name) => graph.imports[name].includes("./state.js"));
 assert.deepEqual(new Set(importers), allowed, "new root-state coupling requires architectural review");
 assert.deepEqual(graph.cycles, []);
+// The root only initializes the store: every other read or write goes through the owning boundary.
+{
+  const core = acorn.parse(fs.readFileSync(path.join(directory, "app_core.js"), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
+  const initializers = new Set();
+  for (const node of core.body) {
+    const e = node.type === "ExpressionStatement" ? node.expression : null;
+    if (e?.type === "AssignmentExpression" && e.left.type === "MemberExpression" && e.left.object.name === "WriterState")
+      initializers.add(e.left.object);
+    if (e?.callee?.object?.name === "Object" && e.callee.property.name === "assign" && e.arguments[1]?.callee?.name === "catalogDeviceState")
+      initializers.add(e.arguments[0]);
+  }
+  const stray = [];
+  (function visit(node) {
+    if (!node || typeof node.type !== "string") return;
+    if (node.type === "Identifier" && node.name === "WriterState" && !initializers.has(node)) stray.push(node.start);
+    if (node.type === "ImportDeclaration") return;
+    for (const value of Object.values(node))
+      for (const child of Array.isArray(value) ? value : [value]) if (child && typeof child === "object") visit(child);
+  })(core);
+  assert.deepEqual(stray, [], "app_core.js reads or writes shared fields only at top-level initialization");
+}
 const fields = new Set();
 for (const name of boundaries) {
   const syntax = acorn.parse(fs.readFileSync(path.join(directory, name), "utf8"), { ecmaVersion: 2022, sourceType: "module" });
