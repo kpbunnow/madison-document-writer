@@ -8,22 +8,32 @@ const assert = require("node:assert/strict"),
   esbuild = require("esbuild");
 
 const REFERENCES = {
-  "app/modules/new_documents.js": ["tests/fixtures/new_documents_phase3_reference.txt", "NEW_DOCUMENTS_SHA256"],
-  "app/modules/reinspection.js": ["tests/fixtures/reinspection_phase3_reference.txt", "REINSPECTION_SHA256"],
+  "app/modules/new_document_eligibility.js": ["tests/fixtures/new_documents_phase3_reference.txt", "NEW_DOCUMENTS_SHA256"],
+  "app/modules/reinspection_followup.js": ["tests/fixtures/reinspection_phase3_reference.txt", "REINSPECTION_SHA256"],
 };
 const EXPECTED = {
   NEW_DOCUMENTS_SHA256: "db274f8e44b0d1e00fee9d46b84bb8afa2b23a487d656ae87c255f09dc43bd15",
   REINSPECTION_SHA256: "24f032230e05112610dd05f20e472709fd73bb598804c747fa07ca2e258ab769",
 };
 const EXPORTS = {
-  "app/modules/new_documents.js": "export { eligibility, lifecycleFaults };",
-  "app/modules/reinspection.js": "export { reinspectionWorksheetChecks, followupDraftAllowed, buildFollowupDraft };",
+  "app/modules/new_document_eligibility.js": "export { eligibility, lifecycleFaults };",
+  "app/modules/reinspection_followup.js": "export { reinspectionWorksheetChecks, followupDraftAllowed, buildFollowupDraft };",
 };
+
+// The current owner module exports these itself; the retained module needs the export statement appended.
+function exportsFor(file, contents) {
+  const names = EXPORTS[file]
+    .slice(EXPORTS[file].indexOf("{") + 1, EXPORTS[file].indexOf("}"))
+    .split(",")
+    .map((n) => n.trim());
+  const missing = names.filter((n) => !new RegExp("export (async )?function " + n + "\\b").test(contents));
+  return missing.length ? "export { " + missing.join(", ") + " };" : "";
+}
 
 async function compile(file, contents) {
   const built = await esbuild.build({
     stdin: {
-      contents: contents + "\n" + EXPORTS[file] + '\nexport {WriterState} from "./state.js";export {validISO} from "./calendar.js";',
+      contents: contents + "\n" + exportsFor(file, contents) + '\nexport {WriterState} from "./state.js";export {validISO} from "./calendar.js";',
       resolveDir: path.resolve("app/modules"),
     },
     bundle: true,
@@ -256,11 +266,11 @@ const OPERATIONS = {
   buildFollowupDraft: (api, services, x) => api.buildFollowupDraft(services, x.r, x.type, x.docs[0]),
 };
 const OWNERS = {
-  eligibility: "app/modules/new_documents.js",
-  lifecycleFaults: "app/modules/new_documents.js",
-  worksheetChecks: "app/modules/reinspection.js",
-  followupAllowed: "app/modules/reinspection.js",
-  buildFollowupDraft: "app/modules/reinspection.js",
+  eligibility: "app/modules/new_document_eligibility.js",
+  lifecycleFaults: "app/modules/new_document_eligibility.js",
+  worksheetChecks: "app/modules/reinspection_followup.js",
+  followupAllowed: "app/modules/reinspection_followup.js",
+  buildFollowupDraft: "app/modules/reinspection_followup.js",
 };
 
 (async () => {

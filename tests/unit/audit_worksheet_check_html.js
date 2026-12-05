@@ -12,9 +12,9 @@ const assert = require("node:assert/strict"),
   let legacy = liftedSplice(source, "reinspection", "checkRowHTML", reference.row);
   const panel = acorn.parse(legacy, { ecmaVersion: 2022, sourceType: "module" }).body.find((n) => n.id?.name === "worksheetCheckPanelHTML");
   legacy = legacy.slice(0, panel.start) + reference.panel + legacy.slice(panel.end);
-  async function compile(contents) {
+  async function compile(contents, panel = "\nexport {worksheetCheckPanelHTML};") {
     const b = await esbuild.build({
-      stdin: { contents: contents + "\nexport {worksheetCheckPanelHTML};", resolveDir: path.resolve("app/modules") },
+      stdin: { contents: contents + panel, resolveDir: path.resolve("app/modules") },
       bundle: true,
       write: false,
       format: "cjs",
@@ -31,7 +31,11 @@ const assert = require("node:assert/strict"),
     new Function("module", "exports", b.outputFiles[0].text)(box, box.exports);
     return box.exports;
   }
-  const [current, old] = await Promise.all([compile(source), compile(withHistoricalBindings(legacy, ["esc"]))]);
+  const [current, old] = await Promise.all([
+    // The current panel lives in the split sibling module; the legacy source is the rebuilt single module.
+    compile(source, '\nexport { worksheetCheckPanelHTML } from "./reinspection_worksheet_html.js";'),
+    compile(withHistoricalBindings(legacy, ["esc"])),
+  ]);
   function owner(api) {
     return api.createReinspection(
       new Proxy(
