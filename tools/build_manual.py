@@ -321,7 +321,7 @@ def anchor_lead_ins(fragment):
 def contents(fragment):
     """The contents list: one link per numbered chapter, as the browser suite and staff expect."""
     return "".join(
-        '<li><a href="#' + key + '">' + re.sub(r"<[^>]+>", "", title) + "</a></li>"
+        '<li><a href="#' + key + '">' + re.sub(r"^\d+\s+", "", re.sub(r"<[^>]+>", "", title)) + "</a></li>"
         for key, title in re.findall(r'<h2 id="(chapter-\d+)"[^>]*>(.*?)</h2>', fragment)
     )
 

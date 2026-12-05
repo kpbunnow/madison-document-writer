@@ -196,6 +196,10 @@ The retired Workspace search-preference registration is removed, and timeline ch
 
 ## Maintainer handoff and current diagnostics
 
+Strict JavaScript state/service boundaries and the mandatory, hash-pinned Python interface checker are documented in
+[TYPE-CHECKING.md](TYPE-CHECKING.md). The gate runs both checkers and their invalid-call contract audits; untyped
+modules and runtime validation remain explicit separate concerns.
+
 [MAINTAINER-HANDOFF.md](MAINTAINER-HANDOFF.md) is the clean-checkout exercise: select Python 3.14.10 explicitly, install frozen dependencies into a fresh runtime, put its bin first for Node-spawned Python, set direct-suite PYTHONPATH, preserve production pages before DW_TEST_BUILD=1, then trace actual helper/source/pending refusals using synthetic state. It includes a safe evidence allowlist, independent reviewer/assistance record and repeat-after-correction requirement. Runbook exercises do not authorize product rule changes, packaging or native acceptance.
 
 [MAINTENANCE-MEASUREMENTS.md](MAINTENANCE-MEASUREMENTS.md) is the current diagnostic procedure, including the baseline-file-cohort limitation, unmeasured browser execution, all-file coverage denominators, invalid mutation outcomes, exact lexical exclusions and separate Python/JS metrics. Earlier Phase 0/1 and architecture reports are immutable dated snapshots; see [current status](MAINTAINABILITY-STATUS.md). Full exact-head GitHub checks remain mandatory even when every handoff exercise passes.

@@ -46,6 +46,43 @@ export type WorkBuffer = { entry: Record<string, unknown>; acc: unknown; recordF
 /** The device-save status shown in the Writer. */
 export type LocalSaveStatus = { ok: boolean; at: string; saving: boolean };
 
+/** A review event retained after catalog cache validation. */
+export type CatalogReview = {
+  id: string;
+  key: string;
+  at: string;
+  reviewer: string;
+  wording: string;
+  source: string;
+  version: number;
+  status: "approved" | "retired";
+  ordinances: string[];
+  replaces?: string;
+};
+
+/** Recovery presentation and retained helper results; the recovery validator owns their content. */
+export type RecoveryView = {
+  at: string;
+  error: string;
+  list: Record<string, unknown>[];
+  selected: Record<string, unknown> | null;
+  shared: unknown;
+  loading: boolean;
+  selectedRow?: Record<string, unknown> | null;
+  [key: string]: unknown;
+};
+
+/** The legacy browser folder write interface; the helper folder uses its own guarded routes. */
+export type WritableCaseDirectory = {
+  helper?: false;
+  getFileHandle(
+    name: string,
+    options?: { create?: boolean },
+  ): Promise<{ createWritable(): Promise<{ write(body: string): Promise<void>; close(): Promise<void> }> }>;
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<WritableCaseDirectory>;
+  [key: string]: unknown;
+};
+
 /** The Writer's shared mutable store. */
 export interface WriterStore {
   CASES: CaseRecord[];
@@ -54,18 +91,18 @@ export interface WriterStore {
   EVENTS: Record<string, CaseEvent[]>;
   PENDING: PendingSave[];
   DIRTY: boolean;
-  CASEDIR: { helper?: unknown; [key: string]: unknown } | null;
+  CASEDIR: { helper: true; [key: string]: unknown } | WritableCaseDirectory | null;
   DIRNAME: string;
   NEEDGRANT: boolean;
   LASTINDEX: unknown;
   LASTWRITE: unknown;
   WORKFLOW_PREFS: Record<string, unknown>;
-  SAVE_CHECKPOINTS: Record<string, unknown>;
+  SAVE_CHECKPOINTS: Record<string, { case: CaseIdentity; events?: string[] }>;
   PREFLIGHT_CONFLICT: { cid?: string; [key: string]: unknown } | null;
   PREFLIGHT_NOTICE: string;
   PREFLIGHT_SEQ: number;
   seq: number;
-  IDBCONN: IDBDatabase | null;
+  IDBCONN: Promise<IDBDatabase> | null;
   TIMELINE_CASE: string;
   TIMELINE_FILTER: string;
   ARTIFACT_IDENTITY: Record<string, unknown>;
@@ -101,6 +138,23 @@ export interface WriterStore {
   HANDOFF_SEQ: number;
   RETURN_ACK: string;
   REPORT_RETURN: boolean;
+  ACC_SELECTION_SERIAL: number;
+  LOOKUP_BUSY: boolean;
+  LOOKUP_CONTROLLER: AbortController | null;
+  LOOKUP_ERROR: string;
+  LOOKUP_SERIAL: number;
+  RECOVERY: RecoveryView;
+  RECOVERY_BUSY: boolean;
+  RECOVERY_NEXT: Record<string, unknown>[] | null;
+  RECOVERY_SELECT_SEQ: number;
+  RECOVERY_SIGNATURES: Record<string, string>;
+  RECOVERY_TIMER: ReturnType<typeof setTimeout> | null;
+  CATALOG_AT: string;
+  CATALOG_ERROR: string;
+  CATALOG_EVENTS: CatalogReview[];
+  CATALOG_FORMS: Record<string, unknown>;
+  CATALOG_FROM_CACHE: boolean;
+  CATALOG_VERIFIED: boolean;
   [key: string]: unknown;
 }
 
