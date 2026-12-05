@@ -3,9 +3,7 @@
     "complexity": 0,
     "max-depth": 0,
     "max-lines-per-function": 0,
-    "python": 1
+    "python": 0
   },
-  "violations": {
-    "helper/store_files.py:file_lock:C901": 11
-  }
+  "violations": {}
 }

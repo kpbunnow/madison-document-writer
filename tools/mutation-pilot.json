@@ -497,8 +497,8 @@
       "id": "auth-host-allowlist",
       "category": "authorization refusal",
       "file": "helper/server.py",
-      "find": "        if host not in (\"127.0.0.1\", \"localhost\", \"::1\"):\n            return \"this endpoint answers only to the local page\"\n        origin = self.headers.get(\"Origin\")",
-      "replace": "        if False:\n            return \"this endpoint answers only to the local page\"\n        origin = self.headers.get(\"Origin\")",
+      "find": "    if host not in (\"127.0.0.1\", \"localhost\", \"::1\"):\n        return \"this endpoint answers only to the local page\"\n    origin = headers.get(\"Origin\")",
+      "replace": "    if False:\n        return \"this endpoint answers only to the local page\"\n    origin = headers.get(\"Origin\")",
       "suites": [
         "audit_r50_session.py",
         "audit_helper.py",
@@ -510,8 +510,8 @@
       "id": "auth-origin",
       "category": "authorization refusal",
       "file": "helper/server.py",
-      "find": "        if origin and origin not in (",
-      "replace": "        if False and origin and origin not in (",
+      "find": "    if origin and origin not in (",
+      "replace": "    if False and origin and origin not in (",
       "suites": [
         "audit_r50_session.py",
         "audit_helper.py",
@@ -523,8 +523,8 @@
       "id": "auth-fetch-site",
       "category": "authorization refusal",
       "file": "helper/server.py",
-      "find": "        if site and site not in (\"same-origin\", \"none\"):\n            return \"the request came from another site\"\n        route = urlsplit(self.path).path",
-      "replace": "        if False:\n            return \"the request came from another site\"\n        route = urlsplit(self.path).path",
+      "find": "    if site and site not in (\"same-origin\", \"none\"):\n        return \"the request came from another site\"\n    return None",
+      "replace": "    if False:\n        return \"the request came from another site\"\n    return None",
       "suites": [
         "audit_r50_session.py",
         "audit_desktop_exit.py",
@@ -586,8 +586,8 @@
       "id": "auth-write-host",
       "category": "authorization refusal",
       "file": "helper/server.py",
-      "find": "        if host not in (\"127.0.0.1\", \"localhost\", \"::1\"):\n            return \"this endpoint answers only to the local page\"\n        allowed =",
-      "replace": "        if False:\n            return \"this endpoint answers only to the local page\"\n        allowed =",
+      "find": "        refused = local_page_refusal(self.headers)\n        if refused:\n            return refused\n        ctype =",
+      "replace": "        ctype =",
       "suites": [
         "audit_helper.py",
         "audit_r50_session.py",
@@ -716,8 +716,8 @@
       "id": "lock-gate-recheck",
       "category": "shared lock ownership",
       "file": "helper/store_files.py",
-      "find": "            if key != \"lock-recovery\" and gate.exists() or key.startswith(\"case:\") and administration.exists():\n                remove_owned()",
-      "replace": "            if False:\n                remove_owned()",
+      "find": "            if _lock_blocked(key, gate, administration):\n                _remove_owned(path, owner)",
+      "replace": "            if False:\n                _remove_owned(path, owner)",
       "suites": [
         "audit_pinned_controls.py",
         "audit_case_save_phases.py",
@@ -982,6 +982,19 @@
       "suites": [
         "audit_draft_restore_checks.js",
         "audit_case_identity_types.js"
+      ]
+    },
+    {
+      "id": "auth-read-local-page",
+      "category": "authorization refusal",
+      "file": "helper/server.py",
+      "find": "        refused = local_page_refusal(self.headers)\n        if refused:\n            return refused\n        route = urlsplit(self.path).path",
+      "replace": "        route = urlsplit(self.path).path",
+      "suites": [
+        "audit_r50_session.py",
+        "audit_helper.py",
+        "audit_desktop_exit.py",
+        "audit_critical_decisions.py"
       ]
     }
   ]

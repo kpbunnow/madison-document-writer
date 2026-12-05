@@ -59,6 +59,41 @@ def _hold(kind, change):
             del HELD_LOCKS[kind]
 
 
+def _lock_blocked(key, gate, administration):
+    """The lock protocol's one blocking rule, applied before a lock file is created and again after it is written:
+    the recovery gate blocks every other lock, and an administration lock also blocks case locks."""
+    return key != "lock-recovery" and gate.exists() or key.startswith("case:") and administration.exists()
+
+
+def _remove_owned(path, owner, identity=None):
+    """Remove the lock file only while it is still this owner's: the same file (by device and inode) when its metadata
+    may be incomplete, otherwise by the owner recorded in it. Any failure leaves the file alone."""
+    try:
+        if identity is not None and (path.stat().st_dev, path.stat().st_ino) == identity:
+            path.unlink()
+        elif identity is None and json.loads(path.read_text(encoding="utf-8")).get("owner") == owner:
+            path.unlink()
+    except OSError, ValueError:
+        pass
+
+
+def _write_lock_owner(fd, path, owner):
+    """Write and flush the new lock's owner metadata; on any failure remove that same file and re-raise."""
+    stat = os.fstat(fd)
+    identity = (stat.st_dev, stat.st_ino)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(
+                {"pid": os.getpid(), "host": os.environ.get("COMPUTERNAME") or socket.gethostname(), "at": time.time(), "owner": owner},
+                stream,
+            )
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        _remove_owned(path, owner, identity)
+        raise
+
+
 @contextlib.contextmanager
 def file_lock(folder, key, wait=5):
     locks = _store().Path(folder) / ".locks"
@@ -69,36 +104,15 @@ def file_lock(folder, key, wait=5):
     owner = uuid.uuid4().hex
     gate = locks / (hashlib.sha256(b"lock-recovery").hexdigest() + ".lock")
 
-    def remove_owned(identity=None):
-        try:
-            if identity is not None and (path.stat().st_dev, path.stat().st_ino) == identity:
-                path.unlink()
-            elif identity is None and json.loads(path.read_text(encoding="utf-8")).get("owner") == owner:
-                path.unlink()
-        except OSError, ValueError:
-            pass
-
     while True:
-        identity = None
         try:
-            if key != "lock-recovery" and gate.exists() or key.startswith("case:") and administration.exists():
+            if _lock_blocked(key, gate, administration):
                 raise FileExistsError()
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-            stat = os.fstat(fd)
-            identity = (stat.st_dev, stat.st_ino)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                    json.dump(
-                        {"pid": os.getpid(), "host": os.environ.get("COMPUTERNAME") or socket.gethostname(), "at": time.time(), "owner": owner},
-                        stream,
-                    )
-                    stream.flush()
-                    os.fsync(stream.fileno())
-            except BaseException:
-                remove_owned(identity)
-                raise
-            if key != "lock-recovery" and gate.exists() or key.startswith("case:") and administration.exists():
-                remove_owned()
+            _write_lock_owner(fd, path, owner)
+            # A gate raised while this lock was being written still wins: give the new lock back.
+            if _lock_blocked(key, gate, administration):
+                _remove_owned(path, owner)
                 raise FileExistsError()
             break
         except FileExistsError:
