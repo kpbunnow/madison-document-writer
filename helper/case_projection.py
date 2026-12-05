@@ -156,6 +156,25 @@ ISO = re.compile(
 )
 
 
+def _parsed_zone(zone, hour):
+    """UTC for Z and date-only text, the stated offset when given, otherwise City local time."""
+    if zone == "Z" or (not zone and hour is None):
+        return datetime.timezone.utc
+    if zone:
+        sign = 1 if zone[0] == "+" else -1
+        return datetime.timezone(sign * datetime.timedelta(hours=int(zone[1:3]), minutes=int(zone[4:6])))
+    return CITY_ZONE
+
+
+def _iso_instant(year, month, day, hour, minute, second, fraction):
+    try:
+        return datetime.datetime(
+            int(year), int(month or 1), int(day or 1), int(hour or 0), int(minute or 0), int(second or 0), int(((fraction or "") + "000")[:3]) * 1000
+        )
+    except ValueError:
+        return None
+
+
 def date_ms(value):
     """Date.parse for ISO text: date-only is UTC, a date-time without offset is City local time."""
     if not isinstance(value, str):
@@ -166,21 +185,10 @@ def date_ms(value):
     year, month, day, hour, minute, second, fraction, zone = m.groups()
     if hour is None and zone is not None:
         return None
-    try:
-        instant = datetime.datetime(
-            int(year), int(month or 1), int(day or 1), int(hour or 0), int(minute or 0), int(second or 0), int(((fraction or "") + "000")[:3]) * 1000
-        )
-    except ValueError:
+    instant = _iso_instant(year, month, day, hour, minute, second, fraction)
+    if instant is None:
         return None
-    if zone == "Z":
-        instant = instant.replace(tzinfo=datetime.timezone.utc)
-    elif zone:
-        sign = 1 if zone[0] == "+" else -1
-        instant = instant.replace(tzinfo=datetime.timezone(sign * datetime.timedelta(hours=int(zone[1:3]), minutes=int(zone[4:6]))))
-    elif hour is None:
-        instant = instant.replace(tzinfo=datetime.timezone.utc)
-    else:
-        instant = instant.replace(tzinfo=CITY_ZONE)
+    instant = instant.replace(tzinfo=_parsed_zone(zone, hour))
     return (instant - datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)) // datetime.timedelta(milliseconds=1)
 
 
@@ -339,19 +347,31 @@ def violation_type(it):
     return {"key": "unclassified/" + jstr(s0), "label": "Unclassified: " + jstr(jor(s0, "no ordinance")), "how": "section"}
 
 
+def _notice_with_items(d):
+    return get(d, "type") == "notice" and jlen(items(d))
+
+
+def _last_with_items(live):
+    with_items = [d for d in live if jlen(items(d)) and not supplemental(d)]
+    return with_items[-1] if with_items else None
+
+
+def _compliance(last_items):
+    return last_items if last_items is not None and get(last_items, "type") == "compliance" else None
+
+
 class Facts:
     """Document facts of one case. The browser mirror is documentFacts in app/modules/case_projection.js."""
 
     def __init__(self, documents):
         self.docs = list(reversed(documents))  # oldest first
         self.live = [d for d in self.docs if is_effective(d)]
-        self.notice = next((d for d in self.docs if get(d, "type") == "notice" and jlen(items(d))), None)
-        self.notice_active = any(get(d, "type") == "notice" and jlen(items(d)) for d in self.live)
+        self.notice = next((d for d in self.docs if _notice_with_items(d)), None)
+        self.notice_active = any(_notice_with_items(d) for d in self.live)
         self.restrictions = active_restrictions(self.live)
-        with_items = [d for d in self.live if jlen(items(d)) and not supplemental(d)]
-        self.last_items = with_items[-1] if with_items else None
+        self.last_items = _last_with_items(self.live)
         self.last_doc = self.live[-1] if self.live else None
-        self.comp = self.last_items if self.last_items is not None and get(self.last_items, "type") == "compliance" else None
+        self.comp = _compliance(self.last_items)
         self.ever_referred = any(get(d, "type") == "referral" for d in self.live)
 
 
@@ -389,6 +409,28 @@ def roster_names(f, library):
     return name_of
 
 
+def _all_withdrawn(last_items):
+    return last_items is not None and jlen(items(last_items)) and all(truthy(get(i, "withdrawn")) for i in items(last_items))
+
+
+def _released_restriction(last_doc, last_items):
+    return get(last_doc, "type") == "noOccupancy" and jeq(get(last_doc, "special", "mode"), "release") and last_items is None
+
+
+def _issued_status(facts, last_items, last_doc):
+    """The status of an issued case once snow citations and occupancy restrictions are ruled out."""
+    if _all_withdrawn(last_items):
+        return "Withdrawn"
+    if facts.comp is not None or citation_only_closed(facts.last_items):
+        return "Closed"
+    if facts.ever_referred:
+        return "Referred"
+    if _released_restriction(last_doc, last_items):
+        return "Restriction released"
+    basis = get(last_items if last_items is not None else last_doc, "type")
+    return jor(STATUS_OF.get(basis, UNDEF) if isinstance(basis, str) else UNDEF, basis)
+
+
 def case_status(k, facts):
     last_items, last_doc = facts.last_items, facts.last_doc
     if snow_case(k) and last_doc is not None:
@@ -397,16 +439,7 @@ def case_status(k, facts):
         return "Occupancy restricted"
     if last_doc is None:
         return "Not issued"
-    if last_items is not None and jlen(items(last_items)) and all(truthy(get(i, "withdrawn")) for i in items(last_items)):
-        return "Withdrawn"
-    if facts.comp is not None or citation_only_closed(facts.last_items):
-        return "Closed"
-    if facts.ever_referred:
-        return "Referred"
-    if get(last_doc, "type") == "noOccupancy" and jeq(get(last_doc, "special", "mode"), "release") and last_items is None:
-        return "Restriction released"
-    basis = get(last_items if last_items is not None else last_doc, "type")
-    return jor(STATUS_OF.get(basis, UNDEF) if isinstance(basis, str) else UNDEF, basis)
+    return _issued_status(facts, last_items, last_doc)
 
 
 def visit_order(a, b):

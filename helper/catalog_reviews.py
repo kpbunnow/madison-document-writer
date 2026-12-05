@@ -28,18 +28,31 @@ def catalog_path():
     return share_root() / "Catalog Review" / "reviews.json"
 
 
-def _catalog_event_shape(event):
-    """The retained review fields consumed by the Writer; retirement may keep empty wording/ordinances."""
+def _catalog_event_text(event):
+    """Every text field is a string, and all but the wording are non-blank."""
+    return all(isinstance(event.get(k), str) for k in ("id", "key", "at", "reviewer", "wording", "source")) and all(
+        event[k].strip() for k in ("id", "key", "at", "reviewer", "source")
+    )
+
+
+def _catalog_event_terms(event):
+    """A positive version, a known status, string ordinances and an optional string replacement."""
     return (
-        isinstance(event, dict)
-        and all(isinstance(event.get(k), str) for k in ("id", "key", "at", "reviewer", "wording", "source"))
-        and all(event[k].strip() for k in ("id", "key", "at", "reviewer", "source"))
-        and type(event.get("version")) is int
+        type(event.get("version")) is int
         and event["version"] > 0
         and event.get("status") in ("approved", "retired")
         and isinstance(event.get("ordinances"), list)
         and all(isinstance(x, str) for x in event["ordinances"])
         and ("replaces" not in event or isinstance(event["replaces"], str))
+    )
+
+
+def _catalog_event_shape(event):
+    """The retained review fields consumed by the Writer; retirement may keep empty wording/ordinances."""
+    return (
+        isinstance(event, dict)
+        and _catalog_event_text(event)
+        and _catalog_event_terms(event)
         and (event["status"] != "approved" or bool(event["wording"].strip() and event["ordinances"]))
     )
 

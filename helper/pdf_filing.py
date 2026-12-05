@@ -227,33 +227,45 @@ def verified_artifact(name, checksum, doc_id):
 def artifact_status(items):
     if not isinstance(items, list) or len(items) > 200:
         raise ValueError("Invalid artifact status list")
-    result = []
-    for item in items:
-        if not isinstance(item, dict) or set(item) != {"filename", "sha256", "docId"}:
-            raise ValueError("Invalid artifact status identity")
-        # Apply the same name, identity and checksum constraints as read.
-        name, sha, docid = item["filename"], item["sha256"], item["docId"]
-        if (
-            not isinstance(name, str)
-            or not isinstance(sha, str)
-            or not re.fullmatch(r"[0-9a-f]{64}", sha)
-            or not isinstance(docid, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{2,100}", docid)
-        ):
-            raise ValueError("Invalid artifact status identity")
-        tag = re.sub(r"[^A-Za-z0-9]", "", docid)[-8:]
-        if not tag or not name.endswith(" - " + tag + ".pdf"):
-            raise ValueError("Artifact does not belong to this document")
-        paths = artifact_candidates(name)
-        locations = []
-        for label, path in zip(("shared", "local"), paths):
-            try:
-                if path.is_file():
-                    locations.append(label if hashlib.sha256(path.read_bytes()).hexdigest() == sha else label + " conflict")
-            except OSError:
-                locations.append(label + " unavailable")
-        result.append({"docId": docid, "locations": locations})
-    return {"ok": True, "items": result}
+    return {"ok": True, "items": [_artifact_item_status(item) for item in items]}
+
+
+def _artifact_status_identity(item):
+    """The item's filename, checksum and document id, under the same name, identity and checksum constraints as read."""
+    if not isinstance(item, dict) or set(item) != {"filename", "sha256", "docId"}:
+        raise ValueError("Invalid artifact status identity")
+    name, sha, docid = item["filename"], item["sha256"], item["docId"]
+    if (
+        not isinstance(name, str)
+        or not isinstance(sha, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", sha)
+        or not isinstance(docid, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{2,100}", docid)
+    ):
+        raise ValueError("Invalid artifact status identity")
+    tag = re.sub(r"[^A-Za-z0-9]", "", docid)[-8:]
+    if not tag or not name.endswith(" - " + tag + ".pdf"):
+        raise ValueError("Artifact does not belong to this document")
+    return name, sha, docid
+
+
+def _artifact_location(label, path, sha):
+    try:
+        if path.is_file():
+            return label if hashlib.sha256(path.read_bytes()).hexdigest() == sha else label + " conflict"
+    except OSError:
+        return label + " unavailable"
+    return None
+
+
+def _artifact_item_status(item):
+    name, sha, docid = _artifact_status_identity(item)
+    locations = []
+    for label, path in zip(("shared", "local"), artifact_candidates(name)):
+        location = _artifact_location(label, path, sha)
+        if location is not None:
+            locations.append(location)
+    return {"docId": docid, "locations": locations}
 
 
 def outbox_count():
