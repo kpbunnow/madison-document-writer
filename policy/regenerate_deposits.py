@@ -35,6 +35,65 @@ def tiers(raw):
     return [{"ordinal": n + 1, "amountCents": v, "openEnded": n == len(values) - 1} for n, v in enumerate(values)]
 
 
+def _row_ordinances(column, head):
+    if column.strip() == "28.141(10)(a)—(c)":
+        ordinances = ["28.141(10)(" + x + ")" for x in "abc"]
+    elif column.strip() == "23.24(1) and (2)":
+        ordinances = ["23.24(1)", "23.24(2)"]
+    else:
+        ordinances = [canonical(x) for x in re.findall(r"\d+\.\d+(?:\([A-Za-z0-9]+\))*(?:\d+\.?(?:[a-z]\.)?)?", head)]
+    return list(dict.fromkeys(x for x in ordinances if x))
+
+
+def _repeat_window(raw):
+    m = re.search(r"(\d+)\s*(yrs?\.?|years?|mos?\.?|months?)", raw, re.I)
+    if m:
+        return {"years" if m[2].lower().startswith(("yr", "year")) else "months": int(m[1])}
+    return "site" if re.search(r"at (?:the )?site", raw, re.I) else "none"
+
+
+def _exclusion(row, desc, column, raw):
+    return {
+        "sourceRow": row,
+        "description": desc.strip(),
+        "ordinanceColumn": column.strip(),
+        "rawText": raw.strip(),
+        "reason": "State statute or non-Madison citation: not a Madison automatic deposit.",
+    }
+
+
+def _entry_status(stale, parsed, review):
+    return "manual-only" if stale or not parsed else "verified" if review else "unverified"
+
+
+def _deposit_entry(row, ord_, desc, column, raw, head, reviews):
+    text = raw.strip()
+    if row == 474:  # Two charges, each $200, not two offense tiers.
+        text = "$200"
+    parsed = tiers(text)
+    window = _repeat_window(raw)
+    review = reviews.get(ord_, {})
+    stale = ord_ in ("27.05(2)(s)", "29.21", "30.01(5)")
+    return {
+        "id": "mgo-row-" + str(row) + "-" + ord_,
+        "sourceRow": row,
+        "ordinance": ord_,
+        "description": desc.strip(),
+        "tiers": parsed,
+        "window": window,
+        "countBasis": "citation",
+        "status": _entry_status(stale, parsed, review),
+        "source": {"subsection": "MGO 1.08(3)(a)", "codification": "Rev. 28, Update 3", "exported": "2026-09-14"},
+        "review": review or None,
+        "stale": stale,
+        "rawText": text,
+        "sourceDepositText": raw.strip(),
+        "ordinanceColumn": column.strip(),
+        "statute": column.strip()[len(head) :].strip(),
+        "effectiveDate": "2026-09-14",
+    }
+
+
 def regenerate():
     rows = json.loads((ROOT / "policy/sources/r30-schedule-table.json").read_text(encoding="utf-8"))
     reviews = json.loads((ROOT / "policy/sources/r30-deposit-reviews.json").read_text(encoding="utf-8"))
@@ -42,58 +101,11 @@ def regenerate():
     for row, (desc, column, raw) in enumerate(rows[1:], 1):
         # Stop before explanatory IBC/SPS cross-references, never tokenize them.
         head = re.split(r"\(see | and .*SPS|Wis\. Stats", column, flags=re.I)[0].strip()
-        if column.strip() == "28.141(10)(a)—(c)":
-            ordinances = ["28.141(10)(" + x + ")" for x in "abc"]
-        elif column.strip() == "23.24(1) and (2)":
-            ordinances = ["23.24(1)", "23.24(2)"]
-        else:
-            ordinances = [canonical(x) for x in re.findall(r"\d+\.\d+(?:\([A-Za-z0-9]+\))*(?:\d+\.?(?:[a-z]\.)?)?", head)]
-        ordinances = list(dict.fromkeys(x for x in ordinances if x))
+        ordinances = _row_ordinances(column, head)
         if not ordinances:
-            exclusions.append(
-                {
-                    "sourceRow": row,
-                    "description": desc.strip(),
-                    "ordinanceColumn": column.strip(),
-                    "rawText": raw.strip(),
-                    "reason": "State statute or non-Madison citation: not a Madison automatic deposit.",
-                }
-            )
+            exclusions.append(_exclusion(row, desc, column, raw))
         for ord_ in ordinances:
-            text = raw.strip()
-            if row == 474:  # Two charges, each $200, not two offense tiers.
-                text = "$200"
-            parsed = tiers(text)
-            m = re.search(r"(\d+)\s*(yrs?\.?|years?|mos?\.?|months?)", raw, re.I)
-            window = (
-                {"years" if m[2].lower().startswith(("yr", "year")) else "months": int(m[1])}
-                if m
-                else "site"
-                if re.search(r"at (?:the )?site", raw, re.I)
-                else "none"
-            )
-            review = reviews.get(ord_, {})
-            stale = ord_ in ("27.05(2)(s)", "29.21", "30.01(5)")
-            entries.append(
-                {
-                    "id": "mgo-row-" + str(row) + "-" + ord_,
-                    "sourceRow": row,
-                    "ordinance": ord_,
-                    "description": desc.strip(),
-                    "tiers": parsed,
-                    "window": window,
-                    "countBasis": "citation",
-                    "status": "manual-only" if stale or not parsed else "verified" if review else "unverified",
-                    "source": {"subsection": "MGO 1.08(3)(a)", "codification": "Rev. 28, Update 3", "exported": "2026-09-14"},
-                    "review": review or None,
-                    "stale": stale,
-                    "rawText": text,
-                    "sourceDepositText": raw.strip(),
-                    "ordinanceColumn": column.strip(),
-                    "statute": column.strip()[len(head) :].strip(),
-                    "effectiveDate": "2026-09-14",
-                }
-            )
+            entries.append(_deposit_entry(row, ord_, desc, column, raw, head, reviews))
     data = (
         ("/* Generated by policy/regenerate_deposits.py; retain table and review provenance. */\nconst DEPOSITS=")
         + json.dumps(entries, ensure_ascii=False, indent=2)
