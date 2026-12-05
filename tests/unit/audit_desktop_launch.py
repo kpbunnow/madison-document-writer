@@ -32,6 +32,7 @@ import verified_update
 
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "T0KEN-SYNTHETIC-" + "x" * 27
+CONFIRMED_HELPER = desktop_launch.confirmed_helper
 NO_WINDOW = runtime_paths.CREATE_NO_WINDOW
 
 
@@ -92,6 +93,8 @@ class Desktop(unittest.TestCase):
         stack.enter_context(patch.dict(os.environ, {"LOCALAPPDATA": str(self.profile)}))
         stack.enter_context(patch.object(desktop_launch, "_message_box", side_effect=lambda text, flags: self.boxes.append((text, flags))))
         stack.enter_context(patch.object(helper_session, "launch_token", return_value=TOKEN))
+        # The helper these tests simulate is this user's own; HelperProof tests the check itself and an impostor.
+        self.confirmed = stack.enter_context(patch.object(desktop_launch, "confirmed_helper", return_value=True))
         self.stack = stack
         self.addCleanup(self.reset_logging)
 
@@ -742,6 +745,64 @@ class Desktop(unittest.TestCase):
         self.assertFalse(quick.thread.is_alive())
 
     # ---------------------------------------------------------------- favicon and icon
+
+    def test_writer_opens_only_for_a_helper_that_proves_the_session(self):
+        """Another account's program on the fixed port could answer /dw-status; the session address and its
+        long-lived browser bootstrap go only to a helper that answers a fresh challenge with the token's HMAC."""
+        http = server.Server(("127.0.0.1", 0), server.Handler)
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.object(desktop_launch, "PORT", http.server_address[1]):
+                with patch.object(helper_session, "launch_token", return_value=server.SESSION_TOKEN):
+                    self.assertTrue(CONFIRMED_HELPER())
+                    answer = desktop_launch.local_status(challenge="c" * 43)
+                    self.assertEqual(answer["proof"], helper_session.status_proof(server.SESSION_TOKEN, "c" * 43))
+                    self.assertNotIn(server.SESSION_TOKEN, json.dumps(answer))
+                    for refused in ("short", "c" * 129, "c" * 42 + "!"):
+                        self.assertNotIn("proof", desktop_launch.local_status(challenge=refused))
+                self.assertFalse(CONFIRMED_HELPER(), "a helper holding another session's token is not this user's")
+                with patch.object(helper_session, "launch_token", side_effect=ValueError("no session")):
+                    self.assertFalse(CONFIRMED_HELPER())
+        finally:
+            http.shutdown()
+            http.server_close()
+            thread.join()
+        with patch.object(desktop_launch, "local_status", side_effect=OSError("nothing listening")):
+            self.assertFalse(CONFIRMED_HELPER())
+        for answer in ({"version": launch.VERSION}, {"version": launch.VERSION, "proof": "0" * 64}, {"proof": 1}):
+            with self.subTest(answer=answer), patch.object(desktop_launch, "local_status", return_value=answer):
+                self.assertFalse(CONFIRMED_HELPER())
+
+    def test_an_unconfirmed_helper_gets_neither_the_window_nor_the_token(self):
+        self.confirmed.return_value = False
+        self.start_logging()
+        with (
+            self.browsers(chrome=True),
+            patch.object(desktop_launch.subprocess, "Popen") as popen,
+            patch("webbrowser.open") as fallback,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "could not prove it is your Document Writer"):
+                desktop_launch.open_app_window()
+            popen.assert_not_called()
+            fallback.assert_not_called()
+            # The helper itself, which has just bound the port, opens Writer without proving itself.
+            self.assertTrue(desktop_launch.open_app_window(confirm=False))
+        share = self.root / "share-impostor"
+        share.mkdir()
+        (share / "runtime-manifest.json").write_text(json.dumps({"helperBuild": launch.HELPER_BUILD + 1}), encoding="utf-8")
+        for target in (None, share):
+            with (
+                self.subTest(newer=bool(target)),
+                patch.object(desktop_launch, "local_status", return_value={"ok": True, "version": launch.VERSION, "ready": True}),
+                patch.object(desktop_launch, "stop_running_helper") as asked,
+                patch.object(desktop_launch, "open_app_window") as opened,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "could not prove it is your Document Writer"):
+                    launch.reuse_running_helper(self.local, target)
+                asked.assert_not_called()
+                opened.assert_not_called()
+        self.assertNotIn(TOKEN, self.log_text())
 
     def test_favicon_is_public_secret_free_and_permitted_by_the_csp(self):
         http = server.Server(("127.0.0.1", 0), server.Handler)
