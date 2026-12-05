@@ -209,12 +209,29 @@ def run_worker(source, folder, count, latency, output, expected_hash):
     return value
 
 
-def run_comparison(args):
+def _checked_sizes(args):
     if args.rounds < 4 or args.rounds > 10 or args.rounds % 2:
         raise ValueError("Use 4–10 even paired rounds")
     sizes = [int(x) for x in args.sizes.split(",")]
     if len(sizes) != len(set(sizes)) or not sizes or any(not 1 <= n <= 10000 for n in sizes):
         raise ValueError("Use unique sizes from 1–10,000")
+    return sizes
+
+
+def _paired_rounds(args, sources, folder, count, expected_hash):
+    pairs = []
+    for round_number in range(args.rounds):
+        pair = {"order": ["after", "before"] if round_number % 2 else ["before", "after"]}
+        for version in pair["order"]:
+            output = args.output / f"{count}-{round_number}-{version}.json"
+            pair[version] = run_worker(sources[version], folder, count, args.latency, output, expected_hash)
+            print(f"Completed {count} {round_number} {version}", flush=True)
+        pairs.append(pair)
+    return pairs
+
+
+def run_comparison(args):
+    sizes = _checked_sizes(args)
     sources = {"before": args.before.resolve(), "after": args.after.resolve()}
     identities = {k: source_identity(v) for k, v in sources.items()}
     for name in ["requirements-dev.txt", "package-lock.json"]:
@@ -230,16 +247,7 @@ def run_comparison(args):
             folder = Path(tmp) / str(count)
             folder.mkdir()
             fixture(folder, count)
-            expected_hash = fixture_hash(folder)
-            pairs = []
-            for round_number in range(args.rounds):
-                pair = {"order": ["after", "before"] if round_number % 2 else ["before", "after"]}
-                for version in pair["order"]:
-                    output = args.output / f"{count}-{round_number}-{version}.json"
-                    pair[version] = run_worker(sources[version], folder, count, args.latency, output, expected_hash)
-                    print(f"Completed {count} {round_number} {version}", flush=True)
-                pairs.append(pair)
-            comparisons.append(compare(pairs))
+            comparisons.append(compare(_paired_rounds(args, sources, folder, count, fixture_hash(folder))))
     if {k: source_identity(v) for k, v in sources.items()} != identities:
         raise ValueError("Source changed during comparison")
     result = {

@@ -69,35 +69,32 @@ def protected_folder(folder):
         return None
 
 
-def commit_record(current, record, restart=None):
-    """The chained record. `restart` (see automatic_restart) starts a new history for a case whose file is gone but whose
-    number is retained; its genesis names the prior anchored commit and genesis hashes, so verification can tell it
-    from a replaced or forged history."""
-    result = copy.deepcopy(record)
-    result["schema"] = 5
-    prior = copy.deepcopy(current.get("integrity")) if current and current.get("schema") == 5 else None
-    if prior is None:
-        old = current.get("events", []) if current else []
-        genesis = {
-            "sourceSchema": current.get("schema", 1) if current else 5,
-            "committedAt": stamp(),
-            "eventIds": [e["id"] for e in old],
-            "historyHash": hash_bytes(canonical(old)),
-            "notice": "History as found; integrity is proven from migration forward.",
+def _genesis(current, restart):
+    old = current.get("events", []) if current else []
+    genesis = {
+        "sourceSchema": current.get("schema", 1) if current else 5,
+        "committedAt": stamp(),
+        "eventIds": [e["id"] for e in old],
+        "historyHash": hash_bytes(canonical(old)),
+        "notice": "History as found; integrity is proven from migration forward.",
+    }
+    if restart:
+        genesis["administrativeRecovery"] = {
+            "administrator": "automatic",
+            "reason": "The case file was missing from the shared folder, so the program restarted the case history.",
+            "quarantineFile": "",
+            "priorFileSha256": "",
+            "priorAnchoredCommitHash": restart["priorAnchoredCommitHash"],
+            "priorGenesisHashes": restart["priorGenesisHashes"],
+            "missingCaseFile": True,
+            "automatic": True,
         }
-        if restart:
-            genesis["administrativeRecovery"] = {
-                "administrator": "automatic",
-                "reason": "The case file was missing from the shared folder, so the program restarted the case history.",
-                "quarantineFile": "",
-                "priorFileSha256": "",
-                "priorAnchoredCommitHash": restart["priorAnchoredCommitHash"],
-                "priorGenesisHashes": restart["priorGenesisHashes"],
-                "missingCaseFile": True,
-                "automatic": True,
-            }
-        genesis["hash"] = hash_bytes(canonical(genesis))
-        prior = {"genesis": genesis, "entries": [], "commits": []}
+    genesis["hash"] = hash_bytes(canonical(genesis))
+    return genesis
+
+
+def _chain_new_events(prior, result):
+    """Append an entry for each event not yet chained; return the new head hash."""
     known = set(prior["genesis"]["eventIds"]) | {x["eventId"] for x in prior["entries"]}
     head = prior["entries"][-1]["hash"] if prior["entries"] else prior["genesis"]["hash"]
     for event in result.get("events", []):
@@ -106,6 +103,19 @@ def commit_record(current, record, restart=None):
             prior["entries"].append(entry)
             head = entry["hash"]
             known.add(event["id"])
+    return head
+
+
+def commit_record(current, record, restart=None):
+    """The chained record. `restart` (see automatic_restart) starts a new history for a case whose file is gone but whose
+    number is retained; its genesis names the prior anchored commit and genesis hashes, so verification can tell it
+    from a replaced or forged history."""
+    result = copy.deepcopy(record)
+    result["schema"] = 5
+    prior = copy.deepcopy(current.get("integrity")) if current and current.get("schema") == 5 else None
+    if prior is None:
+        prior = {"genesis": _genesis(current, restart), "entries": [], "commits": []}
+    head = _chain_new_events(prior, result)
     context = {
         "headHash": head,
         "rootHash": hash_bytes(canonical(body(result))),

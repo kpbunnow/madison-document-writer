@@ -216,6 +216,50 @@ def select(api, repository, run, attempt, head):
     raise ValueError("No complete producer pair found; rerun all jobs")
 
 
+def _unsafe_entry(entry, names):
+    path = PurePosixPath(entry.filename)
+    mode = entry.external_attr >> 16
+    return (
+        path.is_absolute()
+        or "\\" in entry.filename
+        or ":" in entry.filename
+        or any(p in {".", ".."} for p in path.parts)
+        or path.as_posix() != entry.filename.rstrip("/")
+        or str(path) in names
+        or stat.S_ISLNK(mode)
+        or stat.S_IFMT(mode) not in {0, stat.S_IFREG, stat.S_IFDIR}
+    )
+
+
+def _check_entries(entries):
+    names, total = set(), 0
+    if not entries or len(entries) > 10000:
+        raise ValueError("Artifact ZIP file count is invalid")
+    for entry in entries:
+        if _unsafe_entry(entry, names):
+            raise ValueError("Unsafe or duplicate artifact ZIP path")
+        names.add(str(PurePosixPath(entry.filename)))
+        total += entry.file_size
+        if total > MAX_ARCHIVE:
+            raise ValueError("Artifact expanded payload exceeds its bound")
+
+
+def _extract(open_entry_binary, entries, destination):
+    destination.mkdir(parents=True)
+    try:
+        for entry in entries:
+            target = destination / entry.filename
+            if entry.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with open_entry_binary(entry) as source, target.open("xb") as output:
+                    shutil.copyfileobj(source, output)
+    except BaseException:
+        shutil.rmtree(destination)
+        raise
+
+
 def unpack(data, artifact, destination):
     if len(data) != artifact["size_in_bytes"] or "sha256:" + hashlib.sha256(data).hexdigest() != artifact["digest"]:
         raise ValueError("Artifact ZIP differs from authenticated GitHub digest/size")
@@ -223,41 +267,9 @@ def unpack(data, artifact, destination):
     if destination.exists():
         raise ValueError("Artifact destination must be a fresh staging directory")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        open_entry_binary = archive.open  # ZipFile entries are always binary streams.
-        entries, names, total = archive.infolist(), set(), 0
-        if not entries or len(entries) > 10000:
-            raise ValueError("Artifact ZIP file count is invalid")
-        for entry in entries:
-            path = PurePosixPath(entry.filename)
-            mode = entry.external_attr >> 16
-            if (
-                path.is_absolute()
-                or "\\" in entry.filename
-                or ":" in entry.filename
-                or any(p in {".", ".."} for p in path.parts)
-                or path.as_posix() != entry.filename.rstrip("/")
-                or str(path) in names
-                or stat.S_ISLNK(mode)
-                or stat.S_IFMT(mode) not in {0, stat.S_IFREG, stat.S_IFDIR}
-            ):
-                raise ValueError("Unsafe or duplicate artifact ZIP path")
-            names.add(str(path))
-            total += entry.file_size
-            if total > MAX_ARCHIVE:
-                raise ValueError("Artifact expanded payload exceeds its bound")
-        destination.mkdir(parents=True)
-        try:
-            for entry in entries:
-                target = destination / entry.filename
-                if entry.is_dir():
-                    target.mkdir(parents=True, exist_ok=True)
-                else:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with open_entry_binary(entry) as source, target.open("xb") as output:
-                        shutil.copyfileobj(source, output)
-        except BaseException:
-            shutil.rmtree(destination)
-            raise
+        entries = archive.infolist()
+        _check_entries(entries)
+        _extract(archive.open, entries, destination)  # ZipFile entries are always binary streams.
 
 
 def assemble_github(root, runner):
