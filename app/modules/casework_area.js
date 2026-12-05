@@ -31,6 +31,7 @@ import { createCitationWorkflow } from "./citation_workflow.js";
 import { chargeChoices, choosesCharge, feeLines } from "./citation_charges.js";
 import { createWorkspaceTasks } from "./workspace_tasks.js";
 import { hasSetupWork } from "./working_papers.js";
+import { unchangedCorrectionValue } from "./correction_comparison.js";
 
 export function createCaseWorkArea(core) {
   const {
@@ -53,7 +54,7 @@ export function createCaseWorkArea(core) {
   const { toast, app_savedworkContext, checks, captureWork, applyDeposit, citationNumber, nextCourtDate, changeChargeBasis } = core.documents;
   const { render, summarize, shell, renderKeep, screenCases, helperJSON, caseState, focusIssuedCase } = core.screens;
   const { refreshSheet, newDoc } = core.features;
-  const { isLocked, structEditable, citationPricingDate, initialOrderCitation, unchangedCorrectionValue } = core.wiring;
+  const { isLocked, structEditable, citationPricingDate, initialOrderCitation } = core.wiring;
   const {
     grantCaseFolder,
     listCaseFolder,

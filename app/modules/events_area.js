@@ -31,6 +31,7 @@ import { createSpecialDocumentEvents } from "./special_document_events.js";
 import { createCorrectionEvents } from "./correction_events.js";
 import { itemHistory, itemInspectionHistory } from "./inspection_history.js";
 import { createContactEvents } from "./contact_events.js";
+import { unchangedCorrectionValue } from "./correction_comparison.js";
 
 export function createEventsArea(core) {
   const {
@@ -155,7 +156,7 @@ export function createEventsArea(core) {
     saveCaseFile,
     discardWorksheet,
   } = core.storage;
-  const { recordFormKey, isLocked, structEditable, blockers, unchangedCorrectionValue, docBody } = core.wiring;
+  const { recordFormKey, isLocked, structEditable, blockers, docBody } = core.wiring;
   const { publishDocument, commitAmendment, issueCorrection, correctionChanges, correctionTypeAllowed, startCorrection } = core.records;
   const features = core.features;
   const wiring = core.wiring;

@@ -906,6 +906,28 @@
         "audit_pinned_controls.py",
         "audit_critical_decisions.py"
       ]
+    },
+    {
+      "id": "correction-retained-value",
+      "category": "correction carry-forward",
+      "file": "app/modules/correction_comparison.js",
+      "find": "  return !!old && !!it && stableJSON(old[key]) === stableJSON(it[key]);",
+      "replace": "  return !!old && !!it;",
+      "suites": [
+        "audit_correction_comparison.js",
+        "audit_corrections.js"
+      ]
+    },
+    {
+      "id": "correction-retained-court",
+      "category": "correction carry-forward",
+      "file": "app/modules/correction_comparison.js",
+      "find": "src.cits[id].courtDate === ((d.cits || {})[id] || {}).courtDate",
+      "replace": "true",
+      "suites": [
+        "audit_correction_comparison.js",
+        "audit_corrections.js"
+      ]
     }
   ]
 }

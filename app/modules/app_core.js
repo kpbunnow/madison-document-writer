@@ -16,8 +16,7 @@ import { WORKFLOW_PREFS_KEY, loadWorkflowPreferences } from "./workflow_preferen
 import { startSession as beginSession, clearWorkspace, exitClearConfirmed, exitClearHTML, markSessionClosed } from "./session_close.js";
 import { BLOCKS, DOCBODY } from "./document_types.js";
 import { frozenOf, specialType } from "./document_rules.js";
-import { docsFor, reinspFor, correctionSource } from "./writer_queries.js";
-import { stableJSON } from "./record_values.js";
+import { docsFor, reinspFor } from "./writer_queries.js";
 
 import { fmtDate } from "./presentation_format.js";
 
@@ -296,7 +295,6 @@ const caseWorkArea = createCaseWorkArea({
       structEditable: () => structEditable,
       citationPricingDate: () => citationPricingDate,
       initialOrderCitation: () => initialOrderCitation,
-      unchangedCorrectionValue: () => unchangedCorrectionValue,
     },
     ["A11Y", "RECOVERY_WORKSPACE", "WRITER_READY_WAIT", "HANDOFF_CHANNEL"],
   ),
@@ -601,8 +599,6 @@ const documentsArea = createDocumentsArea({
     {
       ENTRY_IDS: () => ENTRY_IDS,
       recordFormKey: () => recordFormKey,
-      unchangedCorrectionValue: () => unchangedCorrectionValue,
-      unchangedCourtDate: () => unchangedCourtDate,
       A11Y: () => A11Y,
       isLocked: () => isLocked,
       initialOrderCitation: () => initialOrderCitation,
@@ -912,7 +908,6 @@ const eventsArea = createEventsArea({
       structEditable: () => structEditable,
       A11Y: () => A11Y,
       blockers: () => blockers,
-      unchangedCorrectionValue: () => unchangedCorrectionValue,
       docBody: () => docBody,
     },
     ["ENTRY_IDS", "A11Y"],
@@ -1221,16 +1216,8 @@ export { ccLines, agentLines };
 // Test hook: exported so the test build keeps it; tests call it by name.
 export const issueDocument = __TEST_BUILD__ ? $testFixtures.issueDocument : undefined;
 
-export const unchangedCorrectionValue = (d, id, key) => {
-  const src = correctionSource(d),
-    old = src && src.items.find((i) => i.id === id),
-    it = d && d.items.find((i) => i.id === id);
-  return !!old && !!it && stableJSON(old[key]) === stableJSON(it[key]);
-};
-export const unchangedCourtDate = (d, id) => {
-  const src = correctionSource(d);
-  return !!src && !!src.cits && !!src.cits[id] && src.cits[id].courtDate === ((d.cits || {})[id] || {}).courtDate;
-};
+// The correction carry-forward rule has its own owner; these names stay exported from the root.
+export { unchangedCorrectionValue, unchangedCourtDate } from "./correction_comparison.js";
 
 /* test fixture API */
 // Test hook: exported so the test build keeps it; tests call it by name.
