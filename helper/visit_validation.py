@@ -68,6 +68,17 @@ def _issuance_companion(snap, group, other, other_event):
     )
 
 
+def _refuse_document_import_reuse(snap, imported, documents):
+    linked, group = snap.get("fromReinspId"), snap.get("issuanceGroup")
+    for other, other_event in documents.values():
+        # Only the named companion citation shares its initial notice's exemption. Arbitrary follow-ups
+        # may carry copied metadata, but that must never authorize inspection reuse.
+        if linked and other.get("fromReinspId") == linked or _issuance_companion(snap, group, other, other_event):
+            continue
+        if _store().same_import_identity(other.get("importInspection"), imported):
+            raise ValueError(IMPORT_USED)
+
+
 def validate_document_import(event, documents, visits):
     """R59: a new document may not reuse an imported inspection already recorded in this case.
 
@@ -83,14 +94,8 @@ def validate_document_import(event, documents, visits):
         return
     if not isinstance(imported, dict) or imported.get("type") not in IMPORT_TYPES or not calendar_date(imported.get("date")):
         raise ValueError("Invalid imported inspection identity")
-    linked, group = snap.get("fromReinspId"), snap.get("issuanceGroup")
-    for other, other_event in documents.values():
-        # Only the named companion citation shares its initial notice's exemption. Arbitrary follow-ups
-        # may carry copied metadata, but that must never authorize inspection reuse.
-        if linked and other.get("fromReinspId") == linked or _issuance_companion(snap, group, other, other_event):
-            continue
-        if _store().same_import_identity(other.get("importInspection"), imported):
-            raise ValueError(IMPORT_USED)
+    linked = snap.get("fromReinspId")
+    _refuse_document_import_reuse(snap, imported, documents)
     if any(_store().same_import_identity(_store().visit_import_identity(r), imported) for r in visits if not linked or r.get("id") != linked):
         raise ValueError(IMPORT_USED)
 

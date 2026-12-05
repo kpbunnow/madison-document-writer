@@ -82,21 +82,33 @@ def _validate_publication_identity(
     return (payload, snap, kind, items)
 
 
+def _same_snow_inspection(previous, snap, superseded, voided, event):
+    """An effective earlier citation for the same snow inspection, outside a correction."""
+    return (
+        previous.get("snowInspectionId") == snap.get("snowInspectionId")
+        and previous.get("id") not in superseded
+        and (previous.get("id") not in voided)
+        and (event["type"] != "correction.issued")
+    )
+
+
+def _stale_snow_cover(snap, event):
+    return snap.get("authoringVersion", 0) >= 10 and event["type"] != "correction.issued" and snap.get("frozen", {}).get("snowCoverFormat") != 10
+
+
+def _issued_number_keys(documents, fold):
+    return set(_number_keys([c.get("num") for d, _ in documents.values() for c in d.get("cits", {}).values()], fold))
+
+
 def _validate_snow_publication(*, snow_rules, snap, documents, superseded, voided, event, fold=False):
     snow_rules.validate_snapshot(snap, require_letter=True)
     for previous, _ in documents.values():
-        if (
-            previous.get("snowInspectionId") == snap.get("snowInspectionId")
-            and previous.get("id") not in superseded
-            and (previous.get("id") not in voided)
-            and (event["type"] != "correction.issued")
-        ):
+        if _same_snow_inspection(previous, snap, superseded, voided, event):
             raise ValueError("This snow inspection already has a citation; use its correction history")
-    if snap.get("authoringVersion", 0) >= 10 and event["type"] != "correction.issued":
-        if snap.get("frozen", {}).get("snowCoverFormat") != 10:
-            raise ValueError("A new snow citation must use the current cover format")
+    if _stale_snow_cover(snap, event):
+        raise ValueError("A new snow citation must use the current cover format")
     numbers = _number_keys([c.get("num") for c in snap.get("cits", {}).values()], fold)
-    previous = set(_number_keys([c.get("num") for d, _ in documents.values() for c in d.get("cits", {}).values()], fold))
+    previous = _issued_number_keys(documents, fold)
     if event["type"] != "correction.issued" and any((n in previous for n in numbers)):
         raise ValueError("A new snow citation needs a distinct citation number")
     return
@@ -170,12 +182,15 @@ def _validate_followup_outcomes(*, kind, items, source):
         _validate_reinspection_notice_outcomes(items, source)
 
 
+def _distinct_new_numbers(numbers, previous_numbers):
+    return not (not numbers or any((not n for n in numbers)) or len(numbers) != len(set(numbers)) or set(numbers) & previous_numbers)
+
+
 def _validate_new_citation_numbers(*, items, documents, snap, fold=False):
     if any((i.get("cite") and (i.get("done") or i.get("withdrawn")) for i in items)):
         raise ValueError("Only outstanding items may be selected for a new citation")
     numbers = _number_keys([snap.get("cits", {}).get(i["id"], {}).get("num") for i in items if i.get("cite") and (not i.get("withdrawn"))], fold)
-    previous_numbers = set(_number_keys([c.get("num") for d, _ in documents.values() for c in d.get("cits", {}).values()], fold))
-    if not numbers or any((not n for n in numbers)) or len(numbers) != len(set(numbers)) or set(numbers) & previous_numbers:
+    if not _distinct_new_numbers(numbers, _issued_number_keys(documents, fold)):
         raise ValueError("A new citation must use distinct citation numbers; corrections retain existing numbers")
 
 
