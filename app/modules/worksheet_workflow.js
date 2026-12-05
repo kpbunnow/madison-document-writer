@@ -32,49 +32,64 @@ function invalidResultDate(value, earliest, latest) {
   return !validISO(value) || value < earliest || value > latest;
 }
 
+const DUE_SETTING_TYPES = ["extension", "bestInterestExtension", "citation"];
+
+function visitDateFaults(services, r, earliest, faults) {
+  if (!validISO(r.date) || r.date > recordDay(services.today) || r.date < earliest)
+    faults.push("Inspection date must be between the source inspection and today.");
+  if (!parseTime(r.time)) faults.push("Enter the reinspection time before generating a document.");
+  if (!insp(r.inspectorId).name) faults.push("Select the inspector who performed this inspection.");
+  if (unchecked(r).length) faults.push("Choose an outcome for every item.");
+}
+
+/* A carried item (citation-only, withdrawn or already confirmed) must keep its recorded result; true when it was one. */
+function carriedItemFault(it, res, faults) {
+  if (citationOnlyItem(it) && !it.withdrawn) {
+    if (!citationOnlyCarryValid(res)) faults.push("Citation-only items carry forward without a new observation, deadline or citation.");
+    return true;
+  }
+  if (it.withdrawn) {
+    if (res.oc !== "withdrawn") faults.push("Withdrawn items must remain withdrawn.");
+    return true;
+  }
+  if (!it.done) return false;
+  if (res.oc !== "corrected" || res.on !== it.doneOn || !res.carried) faults.push("Previously confirmed compliance must carry forward unchanged.");
+  return true;
+}
+
+function openItemFault(services, r, initial, type, res, faults) {
+  if (!OUTCOMES.some((o) => o.id === res.oc)) faults.push("Choose a valid inspection outcome.");
+  const on = res.manualDate ? res.on : res.on || r.date;
+  if (invalidResultDate(on, initial, r.date)) faults.push("Result dates must be between the initial inspection and this visit.");
+  // R62: a Best Interest Extension takes its due dates from the worksheet, as a normal Extension does.
+  if (type && DUE_SETTING_TYPES.includes(type) && res.oc !== "corrected" && !services.dueCheck(res.due, r.date).ok)
+    faults.push("Set a future due date for each outstanding item.");
+}
+
+function dueSetFaults(r, type, faults) {
+  if (DUE_SETTING_TYPES.includes(type) && distinctDues(dueContext(r, true)).length > 3) faults.push("Use no more than three distinct due dates.");
+  if (DUE_SETTING_TYPES.includes(type) && dueDateSpacingConflicts(dueContext(r, true)).length)
+    faults.push("Keep distinct due dates at least seven days apart.");
+}
+
 function visitWorksheetFaults(services, r, type) {
   const src = r && doc(r.sourceDocId);
   if (!r || !src) return ["The inspection source is missing. Reopen the case record."];
   const faults = [],
     initial = docCase(src).date || "",
     earliest = inspAt(src).date || initial;
-  if (!validISO(r.date) || r.date > recordDay(services.today) || r.date < earliest)
-    faults.push("Inspection date must be between the source inspection and today.");
-  if (!parseTime(r.time)) faults.push("Enter the reinspection time before generating a document.");
-  if (!insp(r.inspectorId).name) faults.push("Select the inspector who performed this inspection.");
-  if (unchecked(r).length) faults.push("Choose an outcome for every item.");
+  visitDateFaults(services, r, earliest, faults);
   continuingItemsForVisits(
     src,
     reinspFor(r.caseId).filter((x) => x.id !== r.id),
   ).forEach((it) => {
     const res = r.results[it.id];
-    if (!res) return;
-    if (citationOnlyItem(it) && !it.withdrawn) {
-      if (!citationOnlyCarryValid(res)) faults.push("Citation-only items carry forward without a new observation, deadline or citation.");
-      return;
-    }
-    if (it.withdrawn) {
-      if (res.oc !== "withdrawn") faults.push("Withdrawn items must remain withdrawn.");
-      return;
-    }
-    if (it.done) {
-      if (res.oc !== "corrected" || res.on !== it.doneOn || !res.carried)
-        faults.push("Previously confirmed compliance must carry forward unchanged.");
-      return;
-    }
-    if (!OUTCOMES.some((o) => o.id === res.oc)) faults.push("Choose a valid inspection outcome.");
-    const on = res.manualDate ? res.on : res.on || r.date;
-    if (invalidResultDate(on, initial, r.date)) faults.push("Result dates must be between the initial inspection and this visit.");
-    // R62: a Best Interest Extension takes its due dates from the worksheet, as a normal Extension does.
-    if (type && ["extension", "bestInterestExtension", "citation"].includes(type) && res.oc !== "corrected" && !services.dueCheck(res.due, r.date).ok)
-      faults.push("Set a future due date for each outstanding item.");
+    if (!res || carriedItemFault(it, res, faults)) return;
+    openItemFault(services, r, initial, type, res, faults);
   });
   if (src.type === "compliance" || src.items.every((i) => i.withdrawn))
     faults.push("This case is completed. New observations require a new case; correct a recording error through the document history.");
-  if (["extension", "bestInterestExtension", "citation"].includes(type) && distinctDues(dueContext(r, true)).length > 3)
-    faults.push("Use no more than three distinct due dates.");
-  if (["extension", "bestInterestExtension", "citation"].includes(type) && dueDateSpacingConflicts(dueContext(r, true)).length)
-    faults.push("Keep distinct due dates at least seven days apart.");
+  dueSetFaults(r, type, faults);
   return [...new Set(faults)];
 }
 

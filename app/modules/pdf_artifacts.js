@@ -94,32 +94,38 @@ function outboxHTML() {
 }
 
 // One batch of filed-PDF location checks; a batch the helper refuses as malformed is split in half and retried.
+/* The helper's row names this document, lists string locations, and agrees with its checksum when it reports one. */
+const artifactRowMatches = (row, source) =>
+  !!source &&
+  Array.isArray(row.locations) &&
+  row.locations.every((place) => typeof place === "string") &&
+  !(row.sha256 && row.sha256 !== source.sha256);
+
 async function checkArtifactGroup(services, group, next, status) {
   try {
     const result = await services.helperJSON("/artifact/status", { items: group });
     const wanted = new Map(group.map((x) => [x.docId, x]));
     for (const row of result.items || []) {
       const source = wanted.get(row.docId);
-      if (
-        !source ||
-        !Array.isArray(row.locations) ||
-        !row.locations.every((place) => typeof place === "string") ||
-        (row.sha256 && row.sha256 !== source.sha256)
-      )
-        continue;
+      if (!artifactRowMatches(row, source)) continue;
       assignOwnData(next, { [row.docId]: row.locations });
       assignOwnData(status, { [row.docId]: "verified" });
     }
     for (const x of group) if (!ownValue(status, x.docId)) assignOwnData(status, { [x.docId]: "incomplete" });
   } catch (e) {
-    if (group.length > 1 && /invalid|limit|checksum|filename|item/i.test(e.message || "")) {
-      const middle = Math.floor(group.length / 2);
-      await checkArtifactGroup(services, group.slice(0, middle), next, status);
-      await checkArtifactGroup(services, group.slice(middle), next, status);
-    } else
-      for (const x of group)
-        assignOwnData(status, { [x.docId]: group.length === 1 && /invalid|checksum|filename/i.test(e.message || "") ? "invalid" : "unavailable" });
+    await artifactGroupFailed(services, group, next, status, e);
   }
+}
+
+/* A refused batch is halved until each document is checked alone; a lone refused document is invalid, anything else unavailable. */
+async function artifactGroupFailed(services, group, next, status, e) {
+  if (group.length > 1 && /invalid|limit|checksum|filename|item/i.test(e.message || "")) {
+    const middle = Math.floor(group.length / 2);
+    await checkArtifactGroup(services, group.slice(0, middle), next, status);
+    await checkArtifactGroup(services, group.slice(middle), next, status);
+  } else
+    for (const x of group)
+      assignOwnData(status, { [x.docId]: group.length === 1 && /invalid|checksum|filename/i.test(e.message || "") ? "invalid" : "unavailable" });
 }
 
 // Hand one outbox PDF to its opened viewer, printing once it loads, or download it when no viewer opened.
