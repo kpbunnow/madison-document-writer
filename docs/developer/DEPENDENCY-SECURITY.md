@@ -4,6 +4,25 @@ Living record of dependency security reviews, advisory applicability and monitor
 commit it started from. Release and helper identities are unchanged by dependency maintenance until a release is
 separately assigned.
 
+## 2026-12-05 review
+
+Starting main: `aea46d12b195c5c518261d47db4793e98694c97b`.
+
+Sources:
+- `npm audit`: 2 findings, both in development-only transitive dependencies of ESLint 10.15.0.
+- `tools/check_dependency_advisories.py`: no findings and no unavailable source. Dependabot alerts were not read,
+  because no repository token was provided; that is not an empty alert list.
+
+| Component | Before | After | Reason |
+| --- | --- | --- | --- |
+| cross-spawn (via ESLint, development only) | 7.0.6 | 7.1.2 | Critical: GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, Windows command and argument injection (affects 7.0.0 to 7.1.0). 7.1.2 was published 2026-11-29. |
+| minimatch (via ESLint, development only) | 11.0.9 | 11.0.10 | Low: GHSA-3924-r96c-gp9w, shared matcher cache-key weighting (affects 11.0.6 to 11.0.9). 11.0.10 was published 2026-11-30. |
+
+Neither package is shipped: `node_modules` is used only by development and the gate. Neither is reachable from the
+helper or the browser bundle. They were updated in `package-lock.json` only (`npm audit fix --package-lock-only`); no
+other entry changed and neither release adds a dependency. After `npm ci`, `npm audit` reports 0 vulnerabilities and
+ESLint passes over `app/assets/shared.js` and `app/modules`.
+
 ## 2026-11-27 review
 
 Starting main: `68c5f0482d46a22dd6c9241b61d84b59591fa7cb`, after PR #564. All post-merge main checks (Program

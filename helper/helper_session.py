@@ -1,8 +1,11 @@
 """Per-user browser bootstrap; session tokens never appear on public pages."""
 
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import stat
 import subprocess
@@ -98,6 +101,16 @@ def launch_token():
     if not isinstance(token, str) or len(token) != 43:
         raise ValueError("No current helper session is available. Restart from the trusted installed shortcut.")
     return token
+
+
+# A launcher's readiness challenge: random URL-safe text. The helper answers with an HMAC keyed by its private
+# session token, so the launcher can tell this user's helper from another program on the port before it hands over
+# the session (the token reaches only the process that wrote this user's private session file).
+CHALLENGE = re.compile(r"[A-Za-z0-9_-]{22,128}")
+
+
+def status_proof(token, challenge):
+    return hmac.new(token.encode("utf-8"), b"dw-status:" + challenge.encode("ascii"), hashlib.sha256).hexdigest()
 
 
 # Browser storage is scoped to the loopback origin including the port. Avoid

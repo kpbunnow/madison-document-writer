@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from plain_files import plain_json_files, read_plain_bytes
 import json
+import time
 
 
 def _case_integrity():
@@ -113,9 +114,47 @@ def anchored_today(folder):
         return False
 
 
+# Hidden temporary files an interrupted atomic write leaves behind. Readers ignore them; a write finishes in seconds,
+# so one a day old belongs to no write in progress.
+STALE_TEMPORARY_SECONDS = 24 * 3600
+_SWEPT = {}
+
+
+def sweep_stale_temporaries(folder, now=None):
+    """Remove day-old `._dw-*.tmp` files from the case folder and its `_integrity` folder, at most once per City
+    day per folder for this helper. The IT anchor folder is never touched: it takes no temporary files and may
+    refuse deletion. Returns the number removed; a file that cannot be removed is left for the next day."""
+    from case_store import city_day
+
+    folder = Path(folder)
+    day = city_day()
+    if _SWEPT.get(str(folder)) == day:
+        return 0
+    _SWEPT[str(folder)] = day
+    cutoff = (time.time() if now is None else now) - STALE_TEMPORARY_SECONDS
+    removed = 0
+    for place in (folder, folder / "_integrity"):
+        try:
+            candidates = list(place.glob("._dw-*.tmp"))
+        except OSError:
+            continue
+        for path in candidates:
+            try:
+                if path.is_file() and not path.is_symlink() and path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                pass
+    return removed
+
+
 def anchor_after_save(folder, force=False):
     """Daily anchoring after saves and on the helper's clock: at most one successful anchor per City day, so the
     cost of verifying the share is paid once a day rather than on every save. Administrator recovery forces it."""
+    try:
+        sweep_stale_temporaries(folder)
+    except OSError, ValueError:
+        pass  # housekeeping never blocks anchoring
     if not force and anchored_today(folder):
         return {"anchored": True, "skipped": True, "reason": "Already anchored today"}
     try:

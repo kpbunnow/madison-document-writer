@@ -6,6 +6,6 @@
     "python": 1
   },
   "violations": {
-    "helper/store_files.py:file_lock:C901": 13
+    "helper/store_files.py:file_lock:C901": 11
   }
 }

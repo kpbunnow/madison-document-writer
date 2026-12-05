@@ -804,9 +804,10 @@ if __name__ == "__main__":
         if os.environ.get("DW_OPEN_BROWSER") == "1":
             # Diagnostic (console) launches open Writer once the port is bound and the session is written.
             # Desktop launches leave this unset: the launcher waits for /dw-status and opens the window itself.
+            # This process holds the port and wrote the session file, so it needs no proof of itself.
             from desktop_launch import NO_BROWSER, open_app_window
 
-            if not open_app_window():
+            if not open_app_window(confirm=False):
                 print("  " + NO_BROWSER)
 
         def anchor_clock():

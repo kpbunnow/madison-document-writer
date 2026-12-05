@@ -10,12 +10,14 @@ Diagnostic launches (Start Document Writer.bat) keep a console and print the sam
 Nothing here records the session token, the authenticated URL, credentials or case contents.
 """
 
+import hmac
 import http.client
 import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import sys
 import threading
@@ -49,6 +51,11 @@ PORT_IN_USE = (
 )
 # R57 and earlier helpers have no shutdown route, and a helper that is working refuses to stop. When the launcher's
 # authenticated request to stop an older helper fails, the dialog tells the user how to stop it by hand.
+UNCONFIRMED_HELPER = (
+    "A program answering on Document Writer's port 8777 could not prove it is your Document Writer, so Writer was not "
+    "opened and your session was not handed to it. Restart the PC and double-click the icon again; if this repeats, "
+    "IT identifies the program using the port."
+)
 OLDER_HELPER = (
     "An older version of Document Writer is still running on this computer, so the update cannot be applied yet. "
     "Save your work, then stop the older version: if its Writer window offers Exit Document Writer in Tools & settings, "
@@ -339,14 +346,15 @@ def start_background_helper(local, env):
     )
 
 
-def local_status(timeout=3):
-    """The public readiness answer of whatever listens on the port (version and readiness only, no secret).
+def local_status(timeout=3, challenge=None):
+    """The public readiness answer of whatever listens on the port (version and readiness only, no secret). With a
+    challenge, a Document Writer helper also answers a proof of its session token (see confirmed_helper).
 
     A direct loopback connection: never routed through a web proxy configured for the user or by environment.
     """
     connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=timeout)
     try:
-        connection.request("GET", "/dw-status")
+        connection.request("GET", "/dw-status" + ("?challenge=" + challenge if challenge else ""))
         response = connection.getresponse()
         if response.status != 200:
             raise ValueError("Not a Document Writer readiness answer")
@@ -356,6 +364,23 @@ def local_status(timeout=3):
     if not isinstance(value, dict):
         raise ValueError("Not a Document Writer readiness answer")
     return value
+
+
+def confirmed_helper(timeout=3):
+    """True when the program on the port proves it holds this user's private session token.
+
+    The port is fixed and the readiness route is public, so on a computer shared by several accounts another program
+    could answer it. Writer's address carries the session token and the page then stores the long-lived browser
+    bootstrap, so the address is opened only for a helper that answers a fresh random challenge with the HMAC keyed by
+    the token in this user's private session file. Nothing secret is sent to make the check."""
+    try:
+        token = helper_session.launch_token()
+        challenge = secrets.token_urlsafe(32)
+        proof = local_status(timeout, challenge).get("proof")
+    except Exception as error:  # No session file, nothing listening, or not a Document Writer answer.
+        LOGGER.warning("The helper on the port could not be confirmed (%s).", type(error).__name__)
+        return False
+    return isinstance(proof, str) and hmac.compare_digest(proof, helper_session.status_proof(token, challenge))
 
 
 def helper_version(timeout=2):
@@ -434,12 +459,17 @@ def find_browser():
     return None
 
 
-def open_app_window():
+def open_app_window(confirm=True):
     """The one place that builds the authenticated Writer address and opens it.
 
+    The helper on the port must first prove it is this user's (confirmed_helper); otherwise UNCONFIRMED_HELPER is
+    raised and nothing is opened. Only the helper itself, which has just bound the port, skips the check.
     Chrome or Edge opens it as an app-style window in the user's existing browser profile (no separate
     profile). Without either, the default browser opens it. Returns False when nothing could be opened.
     """
+    if confirm and not confirmed_helper():
+        LOGGER.warning("The program on the port did not prove it is this user's helper; Writer was not opened.")
+        raise RuntimeError(UNCONFIRMED_HELPER)
     url = APP_URL + "#session=" + helper_session.launch_token()
     browser = find_browser()
     if browser:
