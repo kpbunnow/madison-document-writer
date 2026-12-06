@@ -196,7 +196,7 @@ jobs:
           MODULE: ${{ matrix.module }}
         run: |
           mkdir -p build/mutmut-report
-          python tools/run_mutmut.py --module "$MODULE" --summary "$GITHUB_STEP_SUMMARY" --json "build/mutmut-report/$MODULE.json"
+          python tools/run_mutmut.py --module "$MODULE" --time-budget 150 --summary "$GITHUB_STEP_SUMMARY" --json "build/mutmut-report/$MODULE.json"
       - name: Retain the module report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

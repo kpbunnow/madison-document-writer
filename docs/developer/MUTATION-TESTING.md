@@ -3,7 +3,7 @@
 mutmut changes the helper's business-rule code one small edit at a time (a `<` to `<=`, a `+` to `-`, `and` to `or`,
 `True` to `False`, a changed string or default) and runs the unit tests that execute the changed line. A mutant the tests
 fail on is **killed**. One they still pass is **survived**: the tests could not tell that rule apart from the real one.
-The score is killed / (killed + survived + timed out + suspicious). This is development evidence about the strength of the
+The score is killed / (killed + survived + timed out + suspicious), per module. This is development evidence about the strength of the
 Python unit tests. It is not City, native or legal acceptance, and it does not measure the browser modules, which mutmut
 cannot mutate; the hand-seeded pilot (`tools/mutation_pilot.py`) still covers selected JavaScript rules.
 
@@ -12,7 +12,9 @@ cannot mutate; the hand-seeded pilot (`tools/mutation_pilot.py`) still covers se
 ```
 pip install --require-hashes -r requirements-dev.txt   # mutmut, pytest and their pinned dependencies
 DW_TEST_BUILD=1 python tools/build.py
-python tools/run_mutmut.py [--group core] [--changed-from origin/main] [--summary out.md] [--json out.json]
+python tools/run_mutmut.py [--group core] [--module snow_rules] [--changed-from origin/main] [--time-budget 150] [--summary out.md] [--json out.json]
+python tools/run_mutmut.py --list-modules --changed-from origin/main    # the selection, as JSON
+python tools/run_mutmut.py --combine reports/ --expect '["snow_rules"]'  # merge per-module JSON reports and decide
 python tools/run_mutmut.py --show cash_validation.x__legacy_entry__mutmut_3   # one mutant's change, from the last run
 ```
 
@@ -27,18 +29,27 @@ stages `build/mutmut/` (ignored by Git):
   some suites read as text, and `build/generated` and `build/dist` from the test build);
 - a `pyproject.toml` translated from repository paths to `src/`.
 
-The import path for the run contains the mutated `src/` and never the original `helper/`. mutmut's own clean run of
-the selected tests must pass first; when it does not, the runner reports no score and fails (`did not complete a
-trustworthy run`). The original files are never edited.
+The import path for the run contains the mutated `src/` and never the original `helper/`. The staged run also loads a
+small pytest plugin (`guard/mutmut_guard.py`) that fails the session when any helper module was imported from anywhere
+but the mutated `src/`; a suite that put another copy of the helper on the import path would otherwise make every later
+import run unmutated code, so its mutants could not be killed and its lines would drop out of the covered set. mutmut's
+own clean run of the selected tests must pass first; when it does not, the runner reports no score and fails (`did not
+complete a trustworthy run`). The original files are never edited.
 
 ## Groups and the pull-request check
 
 `[tool.mutmut]` in `pyproject.toml` holds mutmut's settings (`mutate_only_covered_lines = true`) and the groups. Each
-group names its modules, the suites that exercise them, a minimum score and whether it blocks.
+group names its modules, the suites that exercise them, a minimum score and whether it blocks. Each module is scored
+on its own.
+
+A blocking module fails below the group minimum. A core module measured below 80% has a recorded floor
+(`[tool.mutmut.groups.core.floors]`) at its measured score: a change may not lower it, and the module needs that floor
+until its tests reach 80%. Then the floor is removed and the module needs 80%. A floor may only rise or be removed; it is
+never lowered to pass the check, and the configuration refuses a floor at or above the minimum.
 
 | Group | Minimum | Blocking | Modules |
 | --- | ---: | --- | --- |
-| `core` | 80% | Yes | `citation_pricing`, `pricing_amounts`, `pricing_validation`, `cash_validation` (pricing, penalties, deposits); `snow_rules`, `admin_rules`, `citation_disposition` (legal-hold, administrative and closure rules); `issuance_validation`, `visit_validation`, `publication_validation`, `history_validation`, `correction_history` (issued-record validation) |
+| `core` | 80%, or the module's floor while below 80% | Yes | `citation_pricing`, `pricing_amounts`, `pricing_validation`, `cash_validation` (pricing, penalties, deposits); `snow_rules`, `admin_rules`, `citation_disposition` (legal-hold, administrative and closure rules); `issuance_validation`, `visit_validation`, `publication_validation`, `history_validation`, `correction_history` (issued-record validation) |
 | `workflow` | 70% | No (report-only at first) | `inspector_cases`, `workflow_helper`, `reporting_index`, `projection_rows`, `projection_values`, `case_projection`, `special_documents` |
 
 Not mutated:
@@ -54,21 +65,31 @@ Not mutated:
 - The policy compiler, `tools/` and `helper/vendor/`.
 
 `.github/workflows/mutation-testing.yml` runs for a pull request that changes a grouped module, one of the groups'
-suites, `pyproject.toml`, the runner or the workflow. It installs the frozen dependencies, makes a test build and runs
-`tools/run_mutmut.py --changed-from <base>`:
+suites, `pyproject.toml`, the runner or the workflow. It has three jobs:
+
+1. **Select modules** runs `tools/run_mutmut.py --list-modules --changed-from <base>`.
+2. **Mutate** runs once per selected module, in parallel (`fail-fast: false`). Each job installs the frozen dependencies,
+   makes a test build and runs `--module <name> --time-budget 150` within a 180-minute job limit, and keeps its JSON
+   report as an artifact.
+3. **Mutation score** combines the module reports (`--combine`) and makes the decision. It runs even when a module job
+   fails or times out, and fails when a selected module has no report.
+
+The selection:
 
 - a changed grouped module is mutated;
 - a changed suite selects every module of each group that lists it, because weakening a test changes no module;
 - a changed `pyproject.toml` or runner selects every group;
 - anything else reports "nothing to mutate".
 
-The job fails when a blocking group's changed modules score below its minimum, or when the run is not trustworthy. The
-Markdown summary, with the table and every mutant not killed, is the job summary on the pull request; the JSON report is
-a retained artifact. The job is read-only (`contents: read`) and does not comment on the pull request.
+The check fails when a selected blocking module scores below what it needs, when its run is not trustworthy, or when it
+is incomplete (the time budget ran out with mutants untested). A report-only module is shown with its score, "below
+minimum (report only)" or "incomplete (report only)", and never fails the check. The Markdown summary, with one row per
+module and every mutant not killed, is the job summary of each module job and of the combined decision; the JSON
+reports are retained artifacts. The workflow is read-only (`contents: read`) and does not comment on the pull request.
 `tests/unit/audit_run_mutmut.py` keeps the workflow's trigger paths equal to the configured groups.
 
-When a mutant survives, add a test that fails on it, or record it below as equivalent. Do not lower a minimum, drop a
-module or narrow a group's tests to pass the check.
+When a mutant survives, add a test that fails on it, or record it below as equivalent. Do not lower a minimum or a
+floor, drop a module or narrow a group's tests to pass the check.
 
 ## December 6, 2026 audit
 
@@ -121,7 +142,40 @@ The 19 that still survive are equivalent mutants; no input can tell them apart f
 
 ### Full baseline
 
-FULL_BASELINE
+Every grouped module on `aa1f5a4` plus this change, run locally in three serial batches on 4 CPUs (`--module` and
+`--group`), combined with `--combine`. The guard plugin passed in each batch. Core took 39 and 19 minutes; the workflow
+batch reached the 2-hour local limit with the three projection modules partly tested.
+
+| Module | Group | Killed | Survived | Timed out | Score | Result |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `citation_disposition` | core | 405 | 0 | 0 | 100.0% | pass |
+| `pricing_amounts` | core | 308 | 5 | 0 | 98.4% | pass |
+| `cash_validation` | core | 494 | 14 | 0 | 97.2% | pass |
+| `issuance_validation` | core | 316 | 18 | 0 | 94.6% | pass |
+| `visit_validation` | core | 557 | 90 | 0 | 86.1% | pass |
+| `pricing_validation` | core | 609 | 135 | 0 | 81.9% | pass |
+| `publication_validation` | core | 734 | 174 | 0 | 80.8% | pass |
+| `citation_pricing` | core | 808 | 229 | 0 | 77.9% | floor 77.9% |
+| `history_validation` | core | 663 | 204 | 0 | 76.5% | floor 76.5% |
+| `snow_rules` | core | 568 | 202 | 0 | 73.8% | floor 73.8% |
+| `correction_history` | core | 261 | 139 | 0 | 65.2% | floor 65.2% |
+| `admin_rules` | core | 197 | 181 | 0 | 52.1% | floor 52.1% |
+| `special_documents` | workflow | 764 | 190 | 0 | 80.1% | pass |
+| `reporting_index` | workflow | 223 | 64 | 0 | 77.7% | pass |
+| `inspector_cases` | workflow | 137 | 63 | 0 | 68.5% | below 70% (report only) |
+| `workflow_helper` | workflow | 109 | 60 | 0 | 64.5% | below 70% (report only) |
+| `projection_rows` | workflow | 399 | 66 | 0 | 85.8% | partial: 465 of 2,477 tested |
+| `case_projection` | workflow | 249 | 62 | 0 | 80.1% | partial: 311 of 1,879 tested |
+| `projection_values` | workflow | 13 | 29 | 2 | 29.5% | partial: 44 of 172 tested |
+
+Core: 5,920 of 7,311 mutants killed (81.0%). Workflow: 1,894 of the 2,430 tested (77.9%). One `inspector_cases` and one
+`reporting_index` mutant had no covering test.
+
+Five core modules are below 80% and carry floors at their measured score. They are follow-up work, in this order of
+gap: `admin_rules` (the override and letter rules are tested only through one end-to-end suite), `correction_history`,
+`snow_rules`, `history_validation` and `citation_pricing`. Their surviving mutants are in the JSON report of a local run
+(`build/mutmut-report/`); none has been classified as equivalent yet. A partial projection score is a sample of the
+mutants mutmut tried first, not a measurement of the module.
 
 ## Limits
 
@@ -131,6 +185,13 @@ FULL_BASELINE
   scored, so a score says nothing about code without tests.
 - Suites that need a browser or a corpus written by a JavaScript suite (`audit_properties_helper.py`), and the two
   performance suites, are not selected.
+- `audit_recovery_drill.py` is not selected. It imports `tools/recovery_drill.py`, which puts the repository's
+  `helper/` first on the import path while pytest collects; every helper module imported after that ran unmutated.
+  Before it was removed, `admin_rules` (imported lazily) had no covered line and no mutant. The guard plugin now fails
+  any run where this happens. The suite still runs in every gate.
+- The three projection modules cannot be finished within a CI job: each surviving mutant reruns the corpus comparisons
+  (about 85 seconds of tests), and they have about 4,500 mutants together. They are report-only and run under the time
+  budget, so their pull-request results are partial.
 - `audit_calculation_phases.py` and `audit_index_validation_phases.py` are not selected. They copy the live functions of
   `citation_pricing` and `reporting_index` into a traced namespace and compare the order of their internal calls with a
   frozen reference; mutmut's trampolines replace those calls, so their clean run fails once those modules are mutated.

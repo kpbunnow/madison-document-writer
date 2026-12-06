@@ -29,7 +29,9 @@ fails the run.
 `--changed-from REF` selects the grouped modules changed since REF, plus every module of a group whose selected tests
 changed; a changed configuration or runner selects every module. `--module` narrows the run to named modules and
 `--list-modules` prints the selection as JSON, so CI can mutate each module in its own job; `--combine` merges those
-jobs' JSON reports and fails when a selected module has none. The summary is Markdown (`--summary`) and JSON (`--json`);
+jobs' JSON reports and fails when a selected module has none. `--time-budget` stops mutmut after a set time and scores
+the mutants tested by then; a module left with untested mutants is incomplete, which fails a blocking module and is
+shown as partial for a report-only one. The summary is Markdown (`--summary`) and JSON (`--json`);
 the exit code is 1 when a blocking module is below what it needs or a run is not trustworthy.
 
 Requires mutmut and pytest from requirements-dev.txt and a test build (`DW_TEST_BUILD=1 python tools/build.py`).
@@ -39,6 +41,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tomllib
@@ -167,11 +170,28 @@ def environment(target):
     return {**os.environ, "PYTHONPATH": path, "DW_REPO_ROOT": str(mutants), "TZ": "America/Chicago", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def mutmut(target, *args):
+def mutmut(target, *args, budget=None):
+    """Run mutmut in the stage. With a budget in seconds, the whole process group is stopped when it runs out and
+    None is returned; the mutants tested by then keep their results."""
     command = [sys.executable, "-m", "mutmut", *args]
-    return subprocess.run(
-        command, check=False, cwd=target, env=environment(target), capture_output=True, text=True, encoding="utf-8", errors="replace"
-    )
+    with subprocess.Popen(
+        command,
+        cwd=target,
+        env=environment(target),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=True,  # mutmut forks workers; the budget stops all of them
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=budget)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            return None
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def statuses(target):
@@ -237,6 +257,8 @@ def verdict(modules):
 def result_label(m):
     if m["passed"]:
         return "pass"
+    if m["unexpectedStatuses"]:
+        return "**INCOMPLETE**" if m["blocking"] else "incomplete (report only)"
     return "**FAIL**" if m["blocking"] else "below minimum (report only)"
 
 
@@ -263,7 +285,8 @@ def markdown(modules, base):
         lines.append(f"- {group}: {detected} of {scored} scored mutants killed ({round(100 * detected / scored, 1) if scored else '—'}%).")
     for name, m in sorted(modules.items()):
         if m["unexpectedStatuses"]:
-            lines += ["", f"`{name}`: incomplete run, statuses {', '.join(m['unexpectedStatuses'])}; the score is not trusted."]
+            left = ", ".join(f"{s} ({m['counts'][s]})" for s in m["unexpectedStatuses"])
+            lines += ["", f"`{name}`: incomplete run, {left}; the score covers only the mutants tested."]
         shown = [n for s, n in m["notKilled"] if s != UNCOVERED]
         if shown:
             lines += ["", f"<details><summary>{name}: {len(shown)} mutants not killed</summary>", ""]
@@ -330,6 +353,12 @@ def main(argv=None):
     parser.add_argument("--json", type=Path, help="write the JSON report here")
     parser.add_argument("--show", metavar="MUTANT", help="print one mutant's diff from the last run and exit")
     parser.add_argument("--max-children", type=int, help="parallel mutmut workers")
+    parser.add_argument(
+        "--time-budget",
+        type=float,
+        metavar="MINUTES",
+        help="stop mutmut after this long; untested mutants leave their module incomplete, which fails a blocking module",
+    )
     args = parser.parse_args(argv)
     if args.show:
         result = mutmut(STAGE, "show", args.show)
@@ -359,11 +388,16 @@ def main(argv=None):
         return publish({}, args.changed_from, args)
     tests = sorted({t for g in groups.values() if set(g["files"]) & set(files) for t in g["tests"]})
     target = stage(table, files, tests)
-    run = mutmut(target, "run", *(["--max-children", str(args.max_children)] if args.max_children else []))
-    if run.returncode:
+    budget = args.time_budget * 60 if args.time_budget else None
+    run = mutmut(target, "run", *(["--max-children", str(args.max_children)] if args.max_children else []), budget=budget)
+    if run is not None and run.returncode:
         print(run.stdout[-4000:] + run.stderr[-4000:])
         raise SystemExit("mutmut did not complete a trustworthy run (clean or forced-fail run failed); no score is reported")
-    return publish(module_scores(groups, statuses(target), set(files)), args.changed_from, args)
+    found = statuses(target)
+    if run is None and not set(found.values()) - {"not checked", UNCOVERED}:
+        # mutmut tests mutants only after its clean and forced-fail runs succeed; none tested means neither is known.
+        raise SystemExit("the time budget ran out before any mutant was tested; no score is reported")
+    return publish(module_scores(groups, found, set(files)), args.changed_from, args)
 
 
 if __name__ == "__main__":

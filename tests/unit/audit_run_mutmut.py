@@ -1,7 +1,10 @@
 """The mutmut runner's configuration checks, staging, scoring and gate decision, without running mutmut."""
 
 import json
+import os
+import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
@@ -61,6 +64,8 @@ class Configuration(unittest.TestCase):
         self.assertEqual(jobs["mutate"]["strategy"]["matrix"]["module"], "${{ fromJSON(needs.select.outputs.modules) }}")
         self.assertEqual(jobs["mutate"]["strategy"]["fail-fast"], "false", "every module reports, even after one fails")
         self.assertIn('--module "$MODULE"', commands["mutate"])
+        budget = float(commands["mutate"].split("--time-budget ", 1)[1].split()[0])
+        self.assertLess(budget, float(jobs["mutate"]["timeout-minutes"]), "the budget leaves time to score and upload")
         self.assertIn('--expect "$MODULES"', commands["report"])
         self.assertIn('--summary "$GITHUB_STEP_SUMMARY"', commands["report"])
         self.assertIn("always()", jobs["report"]["if"], "the decision is made even when a module job fails or times out")
@@ -297,6 +302,51 @@ class Main(unittest.TestCase):
             with patch("builtins.print"):
                 self.assertEqual(runner.main(["--combine", str(reports), "--expect", "[]", "--summary", str(summary)]), 0)
             self.assertIn("nothing to mutate", summary.read_text(encoding="utf-8"))
+
+    def test_a_spent_time_budget_scores_the_tested_mutants_and_leaves_the_module_incomplete(self):
+        tested = results("pricing_amounts", killed=9, survived=1, not_checked=5)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(runner, "stage", return_value=Path("/stage")),
+            patch.object(runner, "mutmut", return_value=None) as run,
+            patch.object(runner, "statuses", return_value=tested),
+            patch("builtins.print"),
+        ):
+            report = Path(folder) / "report.json"
+            self.assertEqual(runner.main(["--module", "pricing_amounts", "--time-budget", "2", "--json", str(report)]), 1)
+            self.assertEqual(run.call_args.kwargs["budget"], 120)
+            module = json.loads(report.read_text(encoding="utf-8"))["modules"]["pricing_amounts"]
+        self.assertEqual((module["score"], module["unexpectedStatuses"], module["passed"]), (90.0, ["not checked"], False))
+        self.assertEqual(runner.result_label(module), "**INCOMPLETE**")
+        self.assertIn(
+            "`pricing_amounts`: incomplete run, not checked (5); the score covers only the mutants tested.",
+            runner.markdown({"pricing_amounts": module}, None),
+        )
+        self.assertEqual(runner.result_label({**module, "blocking": False}), "incomplete (report only)")
+        with (
+            patch.object(runner, "stage", return_value=Path("/stage")),
+            patch.object(runner, "mutmut", return_value=None),
+            patch.object(runner, "statuses", return_value=results("pricing_amounts", not_checked=3)),
+            self.assertRaisesRegex(SystemExit, "before any mutant was tested"),
+        ):
+            runner.main(["--module", "pricing_amounts", "--time-budget", "1"])
+
+    def test_the_budget_stops_mutmut_and_its_workers(self):
+        original = runner.subprocess.Popen
+        # A parent that starts a worker of its own, as mutmut does, and outlives the budget.
+        slow = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); time.sleep(60)"
+
+        def stand_in(command, **options):
+            return original([sys.executable, "-c", slow], **options)
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(runner, "environment", return_value=dict(os.environ)),
+            patch.object(runner.subprocess, "Popen", side_effect=stand_in),
+        ):
+            started = time.monotonic()
+            self.assertIsNone(runner.mutmut(Path(folder), "run", budget=1))
+            self.assertLess(time.monotonic() - started, 20, "the worker holding the output pipes was stopped too")
 
     def test_an_unknown_group_is_refused(self):
         with self.assertRaises(SystemExit):

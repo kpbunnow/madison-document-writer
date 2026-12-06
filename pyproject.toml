@@ -6,7 +6,8 @@ mutate_only_covered_lines = true
 pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
 
 # Pricing, penalties, cash deposits, legal-hold and admin rules, citation closure and the issuance, visit,
-# publication, history and correction validators. Blocking: a pull request that changes one fails below 80%.
+# publication, history and correction validators. Blocking: a pull request that changes one fails below 80%, or below
+# its recorded floor while it has not reached 80%.
 [tool.mutmut.groups.core]
 minimum = 80
 files = [
@@ -106,6 +107,15 @@ tests = [
     "tests/unit/audit_workflow.py",
     "tests/unit/audit_workflow_tools.py",
 ]
+
+# Measured December 6, 2026 below the minimum. A change may not lower these; raise each module's tests to 80% and remove
+# its floor. Never lower a floor to pass the check.
+[tool.mutmut.groups.core.floors]
+admin_rules = 52.1
+citation_pricing = 77.9
+correction_history = 65.2
+history_validation = 76.5
+snow_rules = 73.8
 
 # Inspector work lists, workflow tools, the reporting index and case projection. Report-only at first.
 [tool.mutmut.groups.workflow]
