@@ -40,7 +40,6 @@ Active workspace/history and integrity snapshots intentionally retain data neede
 
 Current release/helper identity, independently versioned stored formats, approved legal/print content, issued history, locks, dependency pins and publication trust remain unchanged. Full exact-head GitHub checks still govern merge. No release is assigned, packaged or deployed.
 
-
 ## Timed workspace and Reports diagnostic
 
 `node tools/soak_workspace.cjs --minutes 120 --sizes 5,50,500 --output /workspace/new-soak-folder`
@@ -58,3 +57,21 @@ assertions. Timed diagnostics are separate from merge/release evidence. Progress
 `passed: false`; only a completed workload, passing assertions and unchanged source inputs can mark it passed.
 A failed/interrupted run is not reused or overwritten. Timings reflect this synthetic Linux workload and any
 concurrent development CPU load; they do not establish City/SMB/native throughput or publication acceptance.
+
+The extended peer also repeats the retained production import scenarios (Official Notice, Citation and refused
+Compliance) in a long-lived isolated page, with cancellation/restoration, axe and post-GC resource checks. A single
+Python HTTP helper stays alive across all sizes. Each checkpoint creates a fresh disposable synthetic share and
+anchor context, publishes the retained two-document fixture through the actual store, retries the committed save
+through HTTP without changing history, and renders a PDF with pinned Chromium through the actual renderer. A simulated
+share filing interruption queues the original locally; HTTP retry must transfer identical receipt/bytes without a
+second render, and conflicting source must leave the original untouched. Only the diagnostic executable wrapper
+receives container flags; the production renderer and its resource restrictions are unchanged. Original fixtures
+and all prior assertions remain. Linux descriptors, threads, child processes, live Python allocation, RSS and
+checkpoint durations are recorded. No renderer child may remain; descriptors/threads and post-GC allocation must
+remain bounded. RSS is reported separately, not confused with live allocation or Windows handles.
+
+The helper is persistent, but each synthetic share is a fresh independent scenario removed after verification;
+this is not a two-workstation/SMB test or continuous growth of one issued case. Repeated report/import/helper work
+runs between Writer cycles, serially. Exact source head, clean status, complete tracked paths and all tracked hashes
+are rechecked before reporting success. `audit_soak_evidence.js` exercises that actual completion guard on a disposable
+Git repository. Long-duration diagnostics remain separate from the required full gate and City/native acceptance.

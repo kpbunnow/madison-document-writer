@@ -1097,6 +1097,26 @@
       "suites": [
         "audit_checked_contracts.js"
       ]
+    },
+    {
+      "id": "soak-evidence-current-head",
+      "category": "recovery",
+      "file": "tools/soak_workspace.cjs",
+      "find": "  assert.equal(git([\"rev-parse\", \"HEAD\"]).trim(), source.commit, \"diagnostic source commit changed\");",
+      "replace": "  void source.commit;",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-complete-paths",
+      "category": "recovery",
+      "file": "tools/soak_workspace.cjs",
+      "find": "Object.keys(source.inputs),",
+      "replace": "git([\"ls-files\", \"-z\"]).split(\"\\0\").filter(Boolean),",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
     }
   ]
 }

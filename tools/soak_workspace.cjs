@@ -10,6 +10,15 @@ const assert = require("node:assert/strict"),
 const ROOT = path.resolve(__dirname, ".."),
   sha = (data) => crypto.createHash("sha256").update(data).digest("hex");
 
+function verifySource(root, source) {
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  assert.equal(git(["rev-parse", "HEAD"]).trim(), source.commit, "diagnostic source commit changed");
+  assert.equal(git(["status", "--porcelain"]).trim(), "", "diagnostic source is no longer clean");
+  assert.deepEqual(git(["ls-files", "-z"]).split("\0").filter(Boolean), Object.keys(source.inputs), "diagnostic tracked paths changed");
+  for (const [name, digest] of Object.entries(source.inputs))
+    assert.equal(sha(fs.readFileSync(path.join(root, name))), digest, "diagnostic input changed: " + name);
+}
+
 function options(args) {
   const { values } = parseArgs({
     args,
@@ -53,6 +62,9 @@ async function run(config) {
       [
         "tools/soak_workspace.cjs",
         "tools/soak_reports.cjs",
+        "tools/soak_peers.cjs",
+        "tools/soak_helper.py",
+        "tests/browser/browser_r50_import.js",
         "tests/browser/browser_long_session.js",
         "tests/fixtures/built_bundle.cjs",
         "package-lock.json",
@@ -87,13 +99,15 @@ async function run(config) {
           : '{"error":"Synthetic disconnected helper"}',
     );
   });
-  let browser;
+  let browser, helper;
   try {
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(0, "127.0.0.1", resolve);
     });
     browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    helper = require("./soak_peers.cjs").helperPeer(ROOT, config.output, chromium.executablePath());
+    report.helperSamples = helper.samples;
     report.runtime = { node: process.version, chromium: browser.version(), platform: process.platform, arch: process.arch };
     const host = { url: () => "http://127.0.0.1:" + server.address().port + "/" };
     for (const caseCount of config.sizes) {
@@ -101,49 +115,55 @@ async function run(config) {
       fs.mkdirSync(folder);
       const phase = { caseCount, passed: false, samples: [] };
       report.phases.push(phase);
+      const axe = async (page) => {
+        await page.addScriptTag({ content: fs.readFileSync(require.resolve("axe-core"), "utf8") });
+        const result = await page.evaluate(async () =>
+          window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } }),
+        );
+        assert.equal(result.violations.length, 0, JSON.stringify(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.length }))));
+      };
       const reportPeer = await require("./soak_reports.cjs")(browser, host.url(), folder, caseCount);
+      const imports = await require("./soak_peers.cjs").importPeer(browser, host.url(), folder, axe);
+      phase.importSamples = imports.samples;
       let result;
       try {
-        result = await workflow(
-          browser,
-          host,
-          folder,
-          async (page) => {
-            await page.addScriptTag({ content: fs.readFileSync(require.resolve("axe-core"), "utf8") });
-            const axe = await page.evaluate(async () =>
-              window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } }),
+        result = await workflow(browser, host, folder, axe, {
+          caseCount,
+          durationMs: (config.minutes * 60000) / config.sizes.length,
+          paceMs: config.paceMs,
+          async checkpoint(cycles) {
+            await reportPeer.checkpoint(cycles);
+            await imports.checkpoint(cycles);
+            await helper.checkpoint(caseCount);
+          },
+          onSample(sample) {
+            phase.samples.push(sample);
+            phase.reportsSamples = reportPeer.samples;
+            write();
+            process.stdout.write(
+              JSON.stringify({
+                caseCount,
+                cycles: sample.cycles,
+                heapBytes: sample.heapBytes,
+                listeners: sample.jsEventListeners,
+                elapsedSeconds: Math.round((Date.now() - started) / 1000),
+              }) + "\n",
             );
-            assert.equal(axe.violations.length, 0, JSON.stringify(axe.violations.map((v) => ({ id: v.id, nodes: v.nodes.length }))));
           },
-          {
-            caseCount,
-            durationMs: (config.minutes * 60000) / config.sizes.length,
-            paceMs: config.paceMs,
-            checkpoint: reportPeer.checkpoint,
-            onSample(sample) {
-              phase.samples.push(sample);
-              phase.reportsSamples = reportPeer.samples;
-              write();
-              process.stdout.write(
-                JSON.stringify({
-                  caseCount,
-                  cycles: sample.cycles,
-                  heapBytes: sample.heapBytes,
-                  listeners: sample.jsEventListeners,
-                  elapsedSeconds: Math.round((Date.now() - started) / 1000),
-                }) + "\n",
-              );
-            },
-          },
-        );
+        });
       } finally {
-        phase.reports = await reportPeer.close(!!result);
+        try {
+          phase.reports = await reportPeer.close(!!result);
+        } finally {
+          phase.imports = await imports.close(!!result);
+        }
       }
       Object.assign(phase, result);
       write();
     }
-    for (const [name, digest] of Object.entries(inputs))
-      assert.equal(sha(fs.readFileSync(path.join(ROOT, name))), digest, "diagnostic input changed: " + name);
+    report.helper = await helper.close();
+    helper = null;
+    verifySource(ROOT, report.source);
     assert.ok(Date.now() - started >= config.minutes * 60000);
     report.passed = true;
     report.status = "completed";
@@ -155,12 +175,19 @@ async function run(config) {
     report.elapsedMs = Date.now() - started;
     report.completed = new Date().toISOString();
     write();
-    if (browser) await browser.close();
-    await new Promise((resolve) => server.close(resolve));
+    try {
+      if (helper) await helper.close(false);
+    } finally {
+      try {
+        if (browser) await browser.close();
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
+      }
+    }
   }
   return report;
 }
-module.exports = { options };
+module.exports = { options, verifySource };
 if (require.main === module)
   run(options(process.argv.slice(2))).catch((error) => {
     console.error(error);

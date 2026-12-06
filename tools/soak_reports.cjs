@@ -27,6 +27,21 @@ module.exports = async function reportsPhase(browser, base, folder, caseCount) {
     citations: [],
     referrals: [],
   }));
+  await context.addInitScript(() => {
+    const urls = new Set(),
+      create = URL.createObjectURL.bind(URL),
+      revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (...args) => {
+      const url = create(...args);
+      urls.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      urls.delete(url);
+      revoke(url);
+    };
+    window.soakObjectURLs = () => urls.size;
+  });
   page.on("pageerror", (error) => errors.push(error.message));
   await context.route("**/reporting/**", (route) => {
     reads++;
@@ -48,6 +63,7 @@ module.exports = async function reportsPhase(browser, base, folder, caseCount) {
     await client.send("Performance.enable");
     async function checkpoint(cycles) {
       // Repeated failure/retry through the actual loader must preserve the previous model and recover exactly.
+      const started = performance.now();
       const before = await page.evaluate(() => JSON.stringify(ReportsState.S.M.cases.map((c) => c.number)));
       fail = true;
       await page.evaluate(() => loadAll(false));
@@ -73,13 +89,25 @@ module.exports = async function reportsPhase(browser, base, folder, caseCount) {
       await page.evaluate(() => exportReportCSV());
       const file = await download;
       await file.saveAs(path.join(folder, "reports-latest.csv"));
-      assert.ok(fs.statSync(path.join(folder, "reports-latest.csv")).size > 0);
+      const csv = fs.readFileSync(path.join(folder, "reports-latest.csv"), "utf8");
+      assert.ok(
+        csv.includes('"All areas","' + caseCount + '","' + caseCount + '","0","0","0","0"'),
+        "export must retain the exact synthetic open-case counts",
+      );
       exports++;
       await client.send("HeapProfiler.collectGarbage");
       await client.send("HeapProfiler.collectGarbage");
       const dom = await client.send("Memory.getDOMCounters"),
         metrics = await client.send("Performance.getMetrics");
-      samples.push({ cycles, ...dom, heapBytes: metrics.metrics.find((m) => m.name === "JSHeapUsedSize").value, reads, exports });
+      samples.push({
+        cycles,
+        operationMs: performance.now() - started,
+        objectURLs: await page.evaluate(() => window.soakObjectURLs()),
+        ...dom,
+        heapBytes: metrics.metrics.find((m) => m.name === "JSHeapUsedSize").value,
+        reads,
+        exports,
+      });
       assert.deepEqual(errors, []);
     }
     return {
@@ -91,6 +119,11 @@ module.exports = async function reportsPhase(browser, base, folder, caseCount) {
           const first = samples[0],
             last = samples.at(-1);
           assert.ok(first && last, "Reports must actually execute");
+          assert.ok(
+            samples.every((s) => s.objectURLs <= 3),
+            "report object URLs must stay bounded during export",
+          );
+          await page.waitForFunction(() => window.soakObjectURLs() === 0, null, { timeout: 6000 });
           assert.ok(last.nodes <= first.nodes + 100, "Reports DOM must plateau");
           assert.ok(last.documents <= first.documents + 1, "Reports documents must plateau");
           assert.ok(last.jsEventListeners <= first.jsEventListeners + 12, "Reports listeners must plateau");
