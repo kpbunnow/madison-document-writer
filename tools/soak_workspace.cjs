@@ -19,6 +19,21 @@ function verifySource(root, source) {
     assert.equal(sha(fs.readFileSync(path.join(root, name))), digest, "diagnostic input changed: " + name);
 }
 
+async function finishReport(report, started, write, cleanup) {
+  try {
+    await cleanup();
+  } catch (error) {
+    report.passed = false;
+    report.status = "failed";
+    report.cleanupError = String(error.stack || error);
+    throw error;
+  } finally {
+    report.elapsedMs = Date.now() - started;
+    report.completed = new Date().toISOString();
+    write();
+  }
+}
+
 function options(args) {
   const { values } = parseArgs({
     args,
@@ -163,7 +178,6 @@ async function run(config) {
     }
     report.helper = await helper.close();
     helper = null;
-    verifySource(ROOT, report.source);
     assert.ok(Date.now() - started >= config.minutes * 60000);
     report.passed = true;
     report.status = "completed";
@@ -172,22 +186,22 @@ async function run(config) {
     report.error = String(error.stack || error);
     throw error;
   } finally {
-    report.elapsedMs = Date.now() - started;
-    report.completed = new Date().toISOString();
-    write();
-    try {
-      if (helper) await helper.close(false);
-    } finally {
+    await finishReport(report, started, write, async () => {
       try {
-        if (browser) await browser.close();
+        if (helper) await helper.close(false);
       } finally {
-        await new Promise((resolve) => server.close(resolve));
+        try {
+          if (browser) await browser.close();
+        } finally {
+          await new Promise((resolve) => server.close(resolve));
+        }
       }
-    }
+      verifySource(ROOT, report.source);
+    });
   }
   return report;
 }
-module.exports = { options, verifySource };
+module.exports = { options, verifySource, finishReport };
 if (require.main === module)
   run(options(process.argv.slice(2))).catch((error) => {
     console.error(error);

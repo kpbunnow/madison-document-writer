@@ -1117,6 +1117,26 @@
       "suites": [
         "audit_soak_evidence.js"
       ]
+    },
+    {
+      "id": "soak-evidence-exited-parent-cleanup",
+      "category": "recovery",
+      "file": "tools/soak_peers.cjs",
+      "find": "        await stopOwned();",
+      "replace": "        if (child.exitCode === null) await stopOwned();",
+      "suites": [
+        "audit_soak_peer_cleanup.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-cleanup-failure-receipt",
+      "category": "assurance evidence",
+      "file": "tools/soak_workspace.cjs",
+      "find": "    report.passed = false;",
+      "replace": "    report.passed = true;",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
     }
   ]
 }

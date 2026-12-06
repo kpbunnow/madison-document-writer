@@ -76,3 +76,11 @@ this is not a two-workstation/SMB test or continuous growth of one issued case. 
 runs between Writer cycles, serially. Exact source head, clean status, complete tracked paths and all tracked hashes
 are rechecked before reporting success. `audit_soak_evidence.js` exercises that actual completion guard on a disposable
 Git repository. Long-duration diagnostics remain separate from the required full gate and City/native acceptance.
+
+Independent review reproduced the exited-parent cleanup gap and the successful-receipt-before-browser-close gap.
+The controlled descendant regression derives from that reviewer's fixture and checks both normal termination and
+signal-resistant escalation without a browser. Cleanup checks the owned group/session and captured process start
+time before signaling; a changed process identity refuses cleanup. Completed receipts are written only after
+helper/browser/server cleanup and final source verification; cleanup failure records `passed: false`. These are
+diagnostic corrections, not claims of production helper defects. Separate source-hashed reviewer probes are retained
+with the dated assurance evidence.

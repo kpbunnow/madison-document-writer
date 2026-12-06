@@ -5,7 +5,7 @@ const assert = require("node:assert/strict"),
   path = require("node:path"),
   crypto = require("node:crypto"),
   { execFileSync } = require("node:child_process"),
-  { verifySource } = require("../../tools/soak_workspace.cjs");
+  { verifySource, finishReport } = require("../../tools/soak_workspace.cjs");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "dw-soak-source-")),
   git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }),
   hash = (data) => crypto.createHash("sha256").update(data).digest("hex");
@@ -35,3 +35,41 @@ try {
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
+
+(async () => {
+  const failed = { passed: true, status: "completed" },
+    writes = [];
+  await assert.rejects(
+    finishReport(
+      failed,
+      Date.now(),
+      () => writes.push(structuredClone(failed)),
+      async () => {
+        assert.equal(writes.length, 0, "no final receipt before cleanup");
+        throw Error("controlled browser close failure");
+      },
+    ),
+    /controlled browser close failure/,
+  );
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].passed, false);
+  assert.equal(writes[0].status, "failed");
+  assert.match(writes[0].cleanupError, /controlled browser close failure/);
+  const passed = { passed: true, status: "completed" },
+    completed = [];
+  await finishReport(
+    passed,
+    Date.now(),
+    () => completed.push(structuredClone(passed)),
+    async () => {
+      assert.equal(completed.length, 0);
+    },
+  );
+  assert.equal(completed.length, 1);
+  assert.equal(completed[0].passed, true);
+  assert.ok(completed[0].completed);
+  console.log("PASS soak finalization: cleanup failure records refusal; success is written only after cleanup");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

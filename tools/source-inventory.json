@@ -1387,6 +1387,7 @@
     "tests/unit/audit_snow_snapshot_rules.py",
     "tests/unit/audit_soak_evidence.js",
     "tests/unit/audit_soak_helper.py",
+    "tests/unit/audit_soak_peer_cleanup.js",
     "tests/unit/audit_sort_due.js",
     "tests/unit/audit_special_field_rules.py",
     "tests/unit/audit_special_publication_rules.py",
