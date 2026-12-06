@@ -424,6 +424,8 @@ def browser_drill(out):
         env={**os.environ, "DW_WINDOWS_OUTPUT": str(target), "PYTHON": sys.executable},
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     elapsed = round((time.perf_counter() - start) * 1000, 1)
     try:
