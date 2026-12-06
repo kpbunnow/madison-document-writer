@@ -40,7 +40,7 @@ import run unmutated code, so its mutants could not be killed and its lines woul
 own clean run of the selected tests must pass first; when it does not, the runner reports no score and fails (`did not
 complete a trustworthy run`). The original files are never edited.
 
-## Groups and the pull-request check
+## Groups and analysis cadence
 
 `[tool.mutmut]` in `pyproject.toml` holds mutmut's settings (`mutate_only_covered_lines = true`) and the groups. Each
 group names its modules, the suites that exercise them, a minimum score and whether it blocks. Each module is scored
@@ -68,29 +68,39 @@ Not mutated:
   integrity property suites, where a generated mutant of a hash input mostly yields noise.
 - The policy compiler, `tools/` and `helper/vendor/`.
 
-`.github/workflows/mutation-testing.yml` runs for a pull request that changes a grouped module, one of the groups'
-suites, `pyproject.toml`, the runner or the workflow. It has three jobs:
+`.github/workflows/mutation-testing.yml` runs weekly (Monday 06:31 UTC, subject to GitHub scheduling delays)
+and on demand through Actions → Mutation testing → Run workflow. It does **not** run on pull-request pushes.
+The scheduled run selects every module in both groups; manual runs default to the same complete catalog and may
+select `core`, `workflow`, or one module. Select the branch to analyze in GitHub's Run workflow interface. Each job
+checks out the same resolved `github.sha`; a manual result verifies only that commit and selected scope.
 
-1. **Select modules** runs `tools/run_mutmut.py --list-modules --changed-from <base>`.
-2. **Mutate** runs once per selected module, in parallel (`fail-fast: false`). Each job installs the frozen dependencies,
-   makes a test build and runs `--module <name> --time-budget 150` within a 180-minute job limit, and keeps its JSON
-   report as an artifact.
-3. **Mutation score** combines the module reports (`--combine`) and makes the decision. It runs even when a module job
-   fails or times out, and fails when a selected module has no report.
+1. **Select modules** validates the chosen group/module through the existing runner. Scheduled runs select all19.
+2. **Mutate** runs once per selected module, in parallel (`fail-fast: false`). Each job installs frozen dependencies,
+   makes a test build and runs `--module <name> --time-budget 150` within the unchanged 180-minute job limit.
+3. **Mutation score** combines the source/run-bound reports and makes the decision. It runs after module failures
+   and fails on missing, duplicated, inconsistent or mismatched reports. Original exact-count thresholds and floors
+   remain unchanged. Scheduled and manual runs of different scope have separate concurrency groups.
 
-The selection:
+Core failures remain failures of the mutation analysis. Report-only modules remain labeled below-minimum or
+incomplete when applicable; a successful workflow does not mean every module met a numeric target. Artifacts and
+summaries retain every not-killed mutant and the actual scope. No result is reused as approval for another source.
 
-- a changed grouped module is mutated;
-- a changed suite selects every module of each group that lists it, because weakening a test changes no module;
-- a changed configuration, workflow, runner, evidence owner or frozen tool/build input selects every group;
-- anything else reports "nothing to mutate".
+The tradeoff is explicit: newly surviving generated mutants can be discovered after an ordinary PR merges. A failed
+weekly Core analysis needs prompt triage and a focused correction, not a lowered floor. Run focused mutation analysis
+on the exact candidate before merging changes to a critical rule, its detection assertions, or mutation scoring/
+evidence policy when mutation detection is part of that change's acceptance. Targeted ordinary tests and the full
+exact-head GitHub gate, PR format, CodeQL and applicable Windows checks still apply to every development PR.
+Do not make the scheduled-only **Mutation score** context a required PR check.
 
-The check fails when a selected blocking module scores below what it needs, when its run is not trustworthy, or when it
-is incomplete (the time budget ran out with mutants untested). A report-only module is shown with its score, "below
-minimum (report only)" or "incomplete (report only)", and never fails the check. The Markdown summary, with one row per
-module and every mutant not killed, is the job summary of each module job and of the combined decision; the JSON
-reports are retained artifacts. The workflow is read-only (`contents: read`) and does not comment on the pull request.
-`tests/unit/audit_run_mutmut.py` keeps the workflow's trigger paths equal to the configured groups.
+The fast runner, receipt, public-boundary and workflow regressions remain in the Full gate on every PR. They test
+selection, exact thresholds, refusal and evidence binding without launching the expensive mutation engine. The
+cadence regression executes manual selection, including invalid and shell-like inputs. This changes when the deep
+analysis runs, not its catalog, thresholds or test content.
+
+For local focused analysis, `--changed-from` still selects a changed module, every affected group's modules when its
+tests change, or the whole catalog when a runner/workflow/configuration/frozen/build input changes. Unknown or
+out-of-group manual modules are refused. Changing a test can weaken detection without changing production source,
+so local changed-input selection remains conservative.
 
 When a mutant survives, add a test that fails on it, or record it below as equivalent. Do not lower a minimum or a
 floor, drop a module or narrow a group's tests to pass the check.

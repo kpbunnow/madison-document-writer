@@ -16,12 +16,12 @@ Use release-neutral filenames and titles for active modules and living guides. `
 
 These names serve distinct roles and stay stable:
 
-| Role | Name |
-| --- | --- |
-| Product | Madison Building Inspection Document Writer |
-| Repository | kpbunnow/madison-document-writer |
-| Private npm package | madison-building-inspection-document-writer |
-| Desktop shortcut | Document Writer.lnk |
+| Role                    | Name                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| Product                 | Madison Building Inspection Document Writer                                        |
+| Repository              | kpbunnow/madison-document-writer                                                   |
+| Private npm package     | madison-building-inspection-document-writer                                        |
+| Desktop shortcut        | Document Writer.lnk                                                                |
 | Internal referral types | `referral` = Referral for Prosecution; `referralUpdate` = Update for Case Referral |
 
 Persisted document/report IDs, JSON keys, event names, operational folders and installed filenames are compatibility contracts. Do not rename them for appearance. Compliance history does not itself make a case referred. Compare frontend/helper rule mirrors with contract tests, including every shareable report ID.
@@ -80,21 +80,29 @@ Use [the integration-batch procedure](INTEGRATION-BATCHES.md) to deliver approve
 6. The automatic Full gate on the resulting main commit may continue asynchronously. Report its link and pending status without claiming it passed. Investigate failures when reported and fix forward through a new PR; do not rewrite main or use an unverified main run as release evidence.
 7. Do not force-push to or delete main. Emergency changes still use a PR and the full gate. Release assignment, packaging, deployment and City/native acceptance require their existing separate authorization.
 
-The owner chose the private free GitHub plan on October 24, 2026, when protection APIs reported that an upgrade or public repository was required. That historical observation does not establish current protection. On October 28, the branch API reports `main.protected: true`; the current integration token cannot read classic protection details (HTTP 403), and the applicable rules endpoint returns no rules. Do not infer that protection is absent, claim its detailed configuration was verified, or weaken it. The integration procedure uses the existing required check names and does not require removing branch protection.
+The repository is public (verified through the repository API on December 6, 2026). The current integration session receives HTTP403 when reading classic branch-protection details; visibility does not establish permission to inspect or change those settings. Earlier dated observations and an independently supplied settings assessment are provenance, not a current read-back of server enforcement. Do not infer protection is absent or claim detailed settings were independently verified. Read back any authorized settings changes through an account with the appropriate access; never bypass protection to deliver development work.
 
 Where server configuration is accessible, require PRs, resolved conversations, **Full gate**, **PR format** and an up-to-date merge candidate; prevent force pushes and deletion. Verify enforcement by reading it back. Server approval requirements remain in force alongside the owner's authorization policy.
+
+## Current delivery priorities
+
+1. Finish the already-reviewed #660 corrections through their exact-head checks before starting another broad review.
+2. Keep ordinary development feedback bounded: targeted checks while editing, then the complete exact-head GitHub gate. Run generated mutation analysis weekly/on demand under [MUTATION-TESTING.md](MUTATION-TESTING.md), retaining its catalog and exact-count policy. Never label old or partial analysis as current approval.
+3. Backlog items6 and7 have implementation/evidence in [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md); close demonstrated gaps rather than repeat completed protocol reviews or long soaks without a relevant source change. Item9 is a source-bound assessment, not another refactor prerequisite. Preserve dated measurements and disclose below-target or unmeasured coverage.
+4. Native City, printing and Outlook acceptance remain separately recorded work. Item5's new native Windows/SMB interruption exercises remain on owner hold. Existing Windows CI continues; synthetic checks do not close native acceptance.
+5. New verification machinery must address a concrete failure and state its runtime/maintenance cost. Consolidate duplicate guidance incrementally without changing legal/history/security rules or repeatedly rewriting completed reports.
 
 ## Independent version identities
 
 version.json is authoritative. `tools/version_schema.py` validates actual dates, canonical labels, matching release/helper dates, a positive helper build and positive format versions before build/synchronization. npm identities must still agree.
 
-| Field | Rule |
-| --- | --- |
-| release | `YYYY-MM-DD Rnn`, actual date and positive assigned release number |
-| helperVersion | `YYYY.MM.DD.<helperBuild>` |
-| helperBuild | Independent positive integer, advanced for changed published deployment bytes |
-| authoringVersion | New authored format only; preserve historical renderer cutoffs and issued versions |
-| caseSchema / summaryVersion / backupVersion | Change only their own compatibility contract with reader/migration/parity tests |
+| Field                                       | Rule                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| release                                     | `YYYY-MM-DD Rnn`, actual date and positive assigned release number                 |
+| helperVersion                               | `YYYY.MM.DD.<helperBuild>`                                                         |
+| helperBuild                                 | Independent positive integer, advanced for changed published deployment bytes      |
+| authoringVersion                            | New authored format only; preserve historical renderer cutoffs and issued versions |
+| caseSchema / summaryVersion / backupVersion | Change only their own compatibility contract with reader/migration/parity tests    |
 
 R87 with helper build 88 is the current assigned release (R86, build 87, R85, build 86, R84, build 85, R83, build 84, R82, build 83, R81, build 82, R80, build 81, R79, build 80, R78, build 79, R77, build 78, R76, build 77, R75, build 76, R74, build 75, R73, build 74, R72, build 73, R71, build 72, R70, build 71, R69, build 70, R68, build 69, R67, build 68, R66, build 67, R65, build 66, R64, build 65, and R63, build 64, preceded it; the development label R62, build 63, was never published). New ordinary documents use authoring 16; scoped orders retain 13. Constants such as historical authoring 12/13/14/15/16 are capabilities, not values to globally replace during a release bump. The independently pinned per-family test expectations remain separate from application implementation.
 

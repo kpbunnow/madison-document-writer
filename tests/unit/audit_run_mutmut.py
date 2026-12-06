@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -46,11 +47,17 @@ class Configuration(unittest.TestCase):
         for excluded in ("helper/server.py", "helper/store_files.py", "helper/helper_logging.py", "helper/case_lookup.py"):
             self.assertFalse(any(excluded in g["files"] for g in groups.values()), excluded)
 
-    def test_the_workflow_runs_for_exactly_the_grouped_files_their_tests_and_the_run_inputs(self):
+    def test_the_workflow_runs_weekly_and_on_demand_without_a_pull_request_trigger(self):
         workflow = yaml.load((ROOT / ".github/workflows/mutation-testing.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         _, groups = runner.configuration()
-        expected = {p for g in groups.values() for p in g["files"] + g["tests"]} | set(runner.RUN_INPUTS)
-        self.assertEqual(set(workflow["on"]["pull_request"]["paths"]), expected | {".github/workflows/mutation-testing.yml"})
+        self.assertEqual(set(workflow["on"]), {"schedule", "workflow_dispatch"})
+        self.assertEqual(workflow["on"]["schedule"], [{"cron": "31 6 * * 1"}])
+        inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["group"]["options"], ["all", *groups])
+        self.assertEqual(inputs["group"]["default"], "all")
+        self.assertEqual(inputs["module"]["default"], "")
+        expected = {p for g in groups.values() for p in g["files"]}
+        self.assertEqual(set(runner.selected_files(groups, {".github/workflows/mutation-testing.yml"})), expected)
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         jobs = workflow["jobs"]
         commands = {name: "\n".join(step.get("run", "") for step in job["steps"]) for name, job in jobs.items()}
@@ -60,7 +67,13 @@ class Configuration(unittest.TestCase):
             checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
             self.assertEqual(checkout["with"]["fetch-depth"], "0", f"{name}: the base commit must be present")
             self.assertEqual(checkout["with"]["persist-credentials"], "false")
-        self.assertIn('--list-modules --changed-from "$BASE_SHA"', commands["select"])
+        self.assertIn("args=(--list-modules)", commands["select"])
+        self.assertIn('args+=(--group "$GROUP")', commands["select"])
+        self.assertIn('args+=(--module "$MODULE")', commands["select"])
+        self.assertNotIn("--changed-from", commands["select"])
+        for job in jobs.values():
+            checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+            self.assertEqual(checkout["with"]["ref"], "${{ github.sha }}")
         self.assertEqual(jobs["mutate"]["strategy"]["matrix"]["module"], "${{ fromJSON(needs.select.outputs.modules) }}")
         self.assertEqual(jobs["mutate"]["strategy"]["fail-fast"], "false", "every module reports, even after one fails")
         self.assertIn('--module "$MODULE"', commands["mutate"])
@@ -69,6 +82,38 @@ class Configuration(unittest.TestCase):
         self.assertIn('--expect "$MODULES"', commands["report"])
         self.assertIn('--summary "$GITHUB_STEP_SUMMARY"', commands["report"])
         self.assertIn("always()", jobs["report"]["if"], "the decision is made even when a module job fails or times out")
+
+    def test_manual_selection_preserves_scope_and_treats_inputs_as_data(self):
+        workflow = yaml.load((ROOT / ".github/workflows/mutation-testing.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        command = next(s["run"] for s in workflow["jobs"]["select"]["steps"] if s.get("id") == "select")
+        _, groups = runner.configuration()
+        all_modules = {Path(p).stem for g in groups.values() for p in g["files"]}
+        with tempfile.TemporaryDirectory() as folder:
+            output, marker = Path(folder) / "output", Path(folder) / "must-not-execute"
+            cases = [
+                ("all", "", all_modules),
+                ("core", "", {Path(p).stem for p in groups["core"]["files"]}),
+                ("workflow", "", {Path(p).stem for p in groups["workflow"]["files"]}),
+                ("all", "snow_rules", {"snow_rules"}),
+                ("core", "projection_rows", None),
+                ("all", "$(touch " + str(marker) + ")", None),
+            ]
+            for group, module, expected in cases:
+                with self.subTest(group=group, module=module):
+                    output.write_text("", encoding="utf-8")
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", command],
+                        cwd=ROOT,
+                        env={**os.environ, "GROUP": group, "MODULE": module, "GITHUB_OUTPUT": str(output)},
+                        capture_output=True,
+                        encoding="utf-8",
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode == 0, expected is not None, result.stdout + result.stderr)
+                    if expected is not None:
+                        selected = json.loads(output.read_text(encoding="utf-8").split("modules=", 1)[1])
+                        self.assertEqual(set(selected), expected)
+                    self.assertFalse(marker.exists(), "manual input must never execute as shell syntax")
 
     def test_floors_record_modules_below_the_minimum_only(self):
         _, groups = runner.configuration()
