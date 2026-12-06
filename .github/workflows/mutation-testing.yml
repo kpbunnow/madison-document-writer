@@ -1,0 +1,239 @@
+name: Mutation testing
+
+# Generated mutants (mutmut) for the helper's business rules. The runner selects the grouped modules a pull request
+# changes, or every module of a group whose tests, configuration or runner changed; each selected module is mutated in
+# its own job, and one report job combines them and decides. See docs/developer/MUTATION-TESTING.md.
+# The paths below are the groups' files and tests in pyproject.toml; tests/unit/audit_run_mutmut.py keeps them equal.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mutation-testing.yml'
+      - 'helper/admin_rules.py'
+      - 'helper/case_projection.py'
+      - 'helper/cash_validation.py'
+      - 'helper/citation_disposition.py'
+      - 'helper/citation_pricing.py'
+      - 'helper/correction_history.py'
+      - 'helper/history_validation.py'
+      - 'helper/inspector_cases.py'
+      - 'helper/issuance_validation.py'
+      - 'helper/pricing_amounts.py'
+      - 'helper/pricing_validation.py'
+      - 'helper/projection_rows.py'
+      - 'helper/projection_values.py'
+      - 'helper/publication_validation.py'
+      - 'helper/reporting_index.py'
+      - 'helper/snow_rules.py'
+      - 'helper/special_documents.py'
+      - 'helper/visit_validation.py'
+      - 'helper/workflow_helper.py'
+      - 'pyproject.toml'
+      - 'tests/unit/audit_authoring.py'
+      - 'tests/unit/audit_authoring_rules.py'
+      - 'tests/unit/audit_backup_write_rules.py'
+      - 'tests/unit/audit_case_projection.py'
+      - 'tests/unit/audit_case_projection_phases.py'
+      - 'tests/unit/audit_case_restart.py'
+      - 'tests/unit/audit_case_save_phases.py'
+      - 'tests/unit/audit_case_shape_parity.py'
+      - 'tests/unit/audit_catalog_publication_rules.py'
+      - 'tests/unit/audit_catalog_review_rules.py'
+      - 'tests/unit/audit_citation_base_rules.py'
+      - 'tests/unit/audit_citation_disposition_rules.py'
+      - 'tests/unit/audit_citation_history_rules.py'
+      - 'tests/unit/audit_citation_number_uniqueness.py'
+      - 'tests/unit/audit_citation_only_closure.py'
+      - 'tests/unit/audit_citation_pricing_rules.py'
+      - 'tests/unit/audit_code_review_helper.py'
+      - 'tests/unit/audit_deposit_amount_rules.py'
+      - 'tests/unit/audit_due_date_rules_helper.py'
+      - 'tests/unit/audit_filename_policy.py'
+      - 'tests/unit/audit_helper_input_shapes.py'
+      - 'tests/unit/audit_helper_route_refusals.py'
+      - 'tests/unit/audit_helper_scale_reads.py'
+      - 'tests/unit/audit_history_rules.py'
+      - 'tests/unit/audit_integrity_shape_rules.py'
+      - 'tests/unit/audit_issuance_group_rules.py'
+      - 'tests/unit/audit_mcr_helper_validation.py'
+      - 'tests/unit/audit_pdf_post_rules.py'
+      - 'tests/unit/audit_pdf_publication.py'
+      - 'tests/unit/audit_pinned_controls.py'
+      - 'tests/unit/audit_policy_compilation_rules.py'
+      - 'tests/unit/audit_policy_mirrors.py'
+      - 'tests/unit/audit_pricing_boundaries.py'
+      - 'tests/unit/audit_projection_work.py'
+      - 'tests/unit/audit_publication_owner.py'
+      - 'tests/unit/audit_publication_rules.py'
+      - 'tests/unit/audit_r21_helper.py'
+      - 'tests/unit/audit_r22_helper.py'
+      - 'tests/unit/audit_r25_helper.py'
+      - 'tests/unit/audit_r26_helper.py'
+      - 'tests/unit/audit_r28_helper.py'
+      - 'tests/unit/audit_r30_helper.py'
+      - 'tests/unit/audit_r31_integrity.py'
+      - 'tests/unit/audit_r31_policy.py'
+      - 'tests/unit/audit_r32_integrity.py'
+      - 'tests/unit/audit_r32_minor.py'
+      - 'tests/unit/audit_r32_pricing.py'
+      - 'tests/unit/audit_r33_admin.py'
+      - 'tests/unit/audit_r33_core.py'
+      - 'tests/unit/audit_r33_snow.py'
+      - 'tests/unit/audit_r34.py'
+      - 'tests/unit/audit_r40_build.py'
+      - 'tests/unit/audit_r40_pdf.py'
+      - 'tests/unit/audit_r40_storage.py'
+      - 'tests/unit/audit_r49_readiness.py'
+      - 'tests/unit/audit_r50_connections.py'
+      - 'tests/unit/audit_r50_low_security.py'
+      - 'tests/unit/audit_r50_renderer.py'
+      - 'tests/unit/audit_r59_import_reuse.py'
+      - 'tests/unit/audit_r61_best_interest.py'
+      - 'tests/unit/audit_r62_extensions_helper.py'
+      - 'tests/unit/audit_reinspection_notice_helper.py'
+      - 'tests/unit/audit_report_projection.py'
+      - 'tests/unit/audit_reporting_inputs.py'
+      - 'tests/unit/audit_review_r12.py'
+      - 'tests/unit/audit_safety.py'
+      - 'tests/unit/audit_shared_folder_damage.py'
+      - 'tests/unit/audit_shared_records_route_rules.py'
+      - 'tests/unit/audit_snow_snapshot_rules.py'
+      - 'tests/unit/audit_special_field_rules.py'
+      - 'tests/unit/audit_special_publication_rules.py'
+      - 'tests/unit/audit_startup_registry.py'
+      - 'tests/unit/audit_storage_fault_messages.py'
+      - 'tests/unit/audit_store_validation_phases.py'
+      - 'tests/unit/audit_summary_lock_name.py'
+      - 'tests/unit/audit_utf8_io.py'
+      - 'tests/unit/audit_violator_pricing.py'
+      - 'tests/unit/audit_visit_validation_rules.py'
+      - 'tests/unit/audit_weights_measures.py'
+      - 'tests/unit/audit_workflow.py'
+      - 'tests/unit/audit_workflow_tools.py'
+      - 'tools/run_mutmut.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: Select modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Select the changed business rules
+        id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            modules=$(python tools/run_mutmut.py --list-modules --changed-from "$BASE_SHA")
+          else
+            modules=$(python tools/run_mutmut.py --list-modules)
+          fi
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "Selected: $modules"
+
+  mutate:
+    name: Mutate ${{ matrix.module }}
+    needs: select
+    if: needs.select.outputs.modules != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.select.outputs.modules) }}
+    env:
+      TZ: America/Chicago
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+          cache: pip
+          cache-dependency-path: |
+            requirements-bootstrap.txt
+            requirements-dev.txt
+      - name: Install frozen dependencies
+        run: |
+          npm ci
+          python -m pip install --require-hashes -r requirements-bootstrap.txt
+          python -c "import pip; assert pip.__version__ == '26.3', pip.__version__"
+          python -m pip install --require-hashes -r requirements-dev.txt
+      - name: Test build
+        run: DW_TEST_BUILD=1 python tools/build.py
+      - name: Mutate the module
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          mkdir -p build/mutmut-report
+          python tools/run_mutmut.py --module "$MODULE" --time-budget 150 --summary "$GITHUB_STEP_SUMMARY" --json "build/mutmut-report/$MODULE.json"
+      - name: Retain the module report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.module }}-${{ github.run_attempt }}
+          path: build/mutmut-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  report:
+    name: Mutation score
+    needs: [select, mutate]
+    if: always() && needs.select.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Collect the module reports
+        if: needs.select.outputs.modules != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-*-${{ github.run_attempt }}
+          path: build/mutmut-reports/
+          merge-multiple: true
+      - name: Combine and decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODULES: ${{ needs.select.outputs.modules }}
+        run: |
+          mkdir -p build/mutmut-reports
+          python tools/run_mutmut.py --combine build/mutmut-reports --expect "$MODULES" ${BASE_SHA:+--changed-from "$BASE_SHA"} --summary "$GITHUB_STEP_SUMMARY" --json build/mutmut-report.json
