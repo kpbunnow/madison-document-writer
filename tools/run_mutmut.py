@@ -19,12 +19,18 @@ The import path for the run puts the mutated `src/` first and never contains the
 processes see only the staged, unmutated `src/`. mutmut's own
 clean run must pass before any mutant is tried, and a forced-fail run must fail.
 
-Each group in `[tool.mutmut.groups]` names its files, the unit tests that exercise them and a minimum score. The score
-is killed / (killed + survived + timed out + suspicious). Mutants on lines no selected test executes are reported
-separately and not scored (`mutate_only_covered_lines`). A group with `blocking = false` is scored and reported but never
-fails the run. `--changed-from REF` limits the run to grouped files changed
-since REF, plus every file of a group whose selected tests changed; a changed configuration or runner selects every group. The summary is Markdown (`--summary`) and JSON (`--json`); the exit code is 1 when a group is below its
-minimum or a run is not trustworthy.
+Each group in `[tool.mutmut.groups]` names its files, the unit tests that exercise them, a minimum score and whether it
+blocks. The score is killed / (killed + survived + timed out + suspicious), per module. Mutants on lines no selected
+test executes are not created (`mutate_only_covered_lines`). A blocking group's module fails below the group minimum, or
+below its recorded floor (`floors`) while it has not reached the minimum yet; a floor only records the measured score
+and is removed once the module reaches the minimum. A group with `blocking = false` is scored and reported but never
+fails the run.
+
+`--changed-from REF` selects the grouped modules changed since REF, plus every module of a group whose selected tests
+changed; a changed configuration or runner selects every module. `--module` narrows the run to named modules and
+`--list-modules` prints the selection as JSON, so CI can mutate each module in its own job; `--combine` merges those
+jobs' JSON reports and fails when a selected module has none. The summary is Markdown (`--summary`) and JSON (`--json`);
+the exit code is 1 when a blocking module is below what it needs or a run is not trustworthy.
 
 Requires mutmut and pytest from requirements-dev.txt and a test build (`DW_TEST_BUILD=1 python tools/build.py`).
 """
@@ -50,6 +56,33 @@ DETECTED = ("killed", "caught by type check", "segfault")
 UNDETECTED = ("survived", "timeout", "suspicious")
 UNCOVERED = "no tests"  # no selected test executes the line: reported, not scored
 RUN_INPUTS = ("pyproject.toml", "tools/run_mutmut.py")
+GUARD = "guard"  # staged folder holding the pytest plugin below
+GUARD_PLUGIN = '''"""Fails the pytest session when a helper module was imported from anywhere but the mutated src/.
+
+A suite that puts another copy of the helper on the import path (the repository's helper/, say) would make every later
+import run unmutated code: its mutants could not be killed and its lines would drop out of the covered set. mutmut then
+reports the run as untrustworthy instead of scoring it.
+"""
+
+import sys
+from pathlib import Path
+
+MODULES = {modules!r}
+ALLOWED = Path({allowed!r})
+
+
+def pytest_sessionfinish(session, exitstatus):
+    wrong = sorted(
+        f"{{name}} from {{module.__file__}}"
+        for name in MODULES
+        if (module := sys.modules.get(name)) is not None
+        and getattr(module, "__file__", None)
+        and not Path(module.__file__).resolve().is_relative_to(ALLOWED)
+    )
+    if wrong:
+        print("\\nhelper modules imported from outside the mutated src/: " + "; ".join(wrong), file=sys.stderr)
+        session.exitstatus = 1
+'''
 
 
 def configuration(root=ROOT):
@@ -68,6 +101,13 @@ def configuration(root=ROOT):
                 raise ValueError(f"group {name}: every entry in {key} must be an existing repository file")
         if not all(p.startswith("helper/") and p.endswith(".py") for p in group["files"]):
             raise ValueError(f"group {name}: mutated files must be helper modules")
+        floors = group.get("floors", {})
+        modules = {Path(p).stem for p in group["files"]}
+        for module, floor in floors.items():
+            if module not in modules:
+                raise ValueError(f"group {name}: floor for {module}, which the group does not mutate")
+            if not isinstance(floor, (int, float)) or not 0 < floor < group["minimum"]:
+                raise ValueError(f"group {name}: the floor for {module} must be below the minimum; remove it once reached")
     claimed = [p for group in groups.values() for p in group["files"]]
     if len(claimed) != len(set(claimed)):
         raise ValueError("a helper module belongs to more than one group")
@@ -100,7 +140,13 @@ def stage(table, files, tests, root=ROOT, target=STAGE):
         (target / name).symlink_to(root / name)
     (target / RESULTS).mkdir()
     (target / RESULTS / ".keep").write_text("", encoding="utf-8")
+    modules = sorted(Path(name).stem for name in manifest["deploy"] if "/" not in name and name.endswith(".py"))
+    (target / GUARD).mkdir()
+    (target / GUARD / "mutmut_guard.py").write_text(
+        GUARD_PLUGIN.format(modules=modules, allowed=str((target / "mutants/src").resolve())), encoding="utf-8"
+    )
     settings = {k: v for k, v in table.items() if k != "groups"}
+    settings["pytest_add_cli_args"] = [*table.get("pytest_add_cli_args", []), "-p", "mutmut_guard"]
     settings.update(
         source_paths=["src"],
         only_mutate=[staged_name(p) for p in files],
@@ -117,7 +163,7 @@ def environment(target):
     mutants = target / "mutants"
     # Last: the staged, unmutated helper, for suites that start a Python child process. mutmut puts the mutated copy
     # first in its own process only, so a child runs the original code and can never kill a mutant.
-    path = os.pathsep.join([*(str(target / p) for p in IMPORT_PATH), str(target / "src")])
+    path = os.pathsep.join([str(target / GUARD), *(str(target / p) for p in IMPORT_PATH), str(target / "src")])
     return {**os.environ, "PYTHONPATH": path, "DW_REPO_ROOT": str(mutants), "TZ": "America/Chicago", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
@@ -145,61 +191,88 @@ def module_of(name):
     return name.split(".x_", 1)[0].split(".xǁ", 1)[0]
 
 
-def group_scores(groups, results, files):
-    """Per group: counts by status, scored total and score, for the files actually run."""
+def required_score(group, module):
+    """A module's recorded floor while it is below the group minimum, otherwise the minimum."""
+    return group.get("floors", {}).get(module, group["minimum"])
+
+
+def module_scores(groups, results, files):
+    """Per mutated module: counts by status, scored total, score, the score it needs and whether it passed."""
     by_module = {}
     for name, status in results.items():
         by_module.setdefault(module_of(name), {}).setdefault(status, []).append(name)
     report = {}
     for group_name, group in groups.items():
-        counts, survivors = {}, []
         for path in group["files"]:
             if path not in files:
                 continue
-            for status, names in by_module.get(Path(path).stem, {}).items():
-                counts[status] = counts.get(status, 0) + len(names)
-                if status not in DETECTED:
-                    survivors += [(status, n) for n in names]
-        detected = sum(counts.get(s, 0) for s in DETECTED)
-        scored = detected + sum(counts.get(s, 0) for s in UNDETECTED)
-        unexpected = sorted(set(counts) - set(DETECTED) - set(UNDETECTED) - {UNCOVERED})
-        score = round(100 * detected / scored, 1) if scored else None
-        report[group_name] = {
-            "minimum": group["minimum"],
-            "blocking": group.get("blocking", True),
-            "counts": dict(sorted(counts.items())),
-            "scored": scored,
-            "score": score,
-            "passed": score is not None and score >= group["minimum"] and not unexpected,
-            "unexpectedStatuses": unexpected,
-            "notKilled": sorted(survivors),
-            "files": [p for p in group["files"] if p in files],
-        }
-    return {k: v for k, v in report.items() if v["files"]}
+            module = Path(path).stem
+            found = by_module.get(module, {})
+            counts = {status: len(names) for status, names in sorted(found.items())}
+            detected = sum(counts.get(s, 0) for s in DETECTED)
+            scored = detected + sum(counts.get(s, 0) for s in UNDETECTED)
+            unexpected = sorted(set(counts) - set(DETECTED) - set(UNDETECTED) - {UNCOVERED})
+            score = round(100 * detected / scored, 1) if scored else None
+            required = required_score(group, module)
+            report[module] = {
+                "group": group_name,
+                "blocking": group.get("blocking", True),
+                "minimum": group["minimum"],
+                "required": required,
+                "counts": counts,
+                "scored": scored,
+                "score": score,
+                # No scored mutant (no selected test executes the module) is not a pass.
+                "passed": not unexpected and score is not None and score >= required,
+                "unexpectedStatuses": unexpected,
+                "notKilled": sorted((s, n) for s, names in found.items() if s not in DETECTED for n in names),
+            }
+    return report
 
 
-def markdown(report, base):
+def verdict(modules):
+    return all(m["passed"] or not m["blocking"] for m in modules.values())
+
+
+def result_label(m):
+    if m["passed"]:
+        return "pass"
+    return "**FAIL**" if m["blocking"] else "below minimum (report only)"
+
+
+def markdown(modules, base):
     lines = ["## Mutation testing (mutmut)", ""]
     lines.append(f"Scope: {'changes since `' + base + '`' if base else 'every grouped helper module'}.")
-    lines += ["", "| Group | Files | Killed | Survived | Timed out | Suspicious | Not covered | Score | Minimum | Result |"]
-    lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
-    for name, g in report.items():
-        c = g["counts"]
-        score = "—" if g["score"] is None else f"{g['score']}%"
-        result = "pass" if g["passed"] else "**FAIL**" if g["blocking"] else "below minimum (report only)"
+    lines += ["", "| Module | Group | Killed | Survived | Timed out | Suspicious | Not covered | Score | Required | Result |"]
+    lines.append("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
+    totals = {}
+    for name, m in sorted(modules.items(), key=lambda item: (item[1]["group"], item[0])):
+        c = m["counts"]
+        detected = sum(c.get(s, 0) for s in DETECTED)
+        score = "—" if m["score"] is None else f"{m['score']}%"
+        required = f"{m['required']}%" + (" (recorded floor)" if m["required"] != m["minimum"] else "")
         lines.append(
-            f"| {name} | {len(g['files'])} | {sum(c.get(s, 0) for s in DETECTED)} | {c.get('survived', 0)} | {c.get('timeout', 0)} | "
-            f"{c.get('suspicious', 0)} | {c.get('no tests', 0)} | {score} | {g['minimum']}% | {result} |"
+            f"| `{name}` | {m['group']} | {detected} | {c.get('survived', 0)} | {c.get('timeout', 0)} | "
+            f"{c.get('suspicious', 0)} | {c.get('no tests', 0)} | {score} | {required} | {result_label(m)} |"
         )
-    for name, g in report.items():
-        if g["unexpectedStatuses"]:
-            lines += ["", f"{name}: incomplete run, statuses {', '.join(g['unexpectedStatuses'])}; the score is not trusted."]
-        shown = [n for s, n in g["notKilled"] if s != UNCOVERED]
+        total = totals.setdefault(m["group"], [0, 0])
+        total[0] += detected
+        total[1] += m["scored"]
+    lines.append("")
+    for group, (detected, scored) in totals.items():
+        lines.append(f"- {group}: {detected} of {scored} scored mutants killed ({round(100 * detected / scored, 1) if scored else '—'}%).")
+    for name, m in sorted(modules.items()):
+        if m["unexpectedStatuses"]:
+            lines += ["", f"`{name}`: incomplete run, statuses {', '.join(m['unexpectedStatuses'])}; the score is not trusted."]
+        shown = [n for s, n in m["notKilled"] if s != UNCOVERED]
         if shown:
             lines += ["", f"<details><summary>{name}: {len(shown)} mutants not killed</summary>", ""]
             lines += [f"- `{n}`" for n in shown[:200]]
             lines += ["", "Inspect one with `python tools/run_mutmut.py --show NAME`.", "</details>"]
     return "\n".join(lines) + "\n"
+
+
+NOTHING = "## Mutation testing (mutmut)\n\nNo grouped helper module changed; nothing to mutate.\n"
 
 
 def selected_files(groups, changed):
@@ -215,10 +288,44 @@ def changed_files(base, root=ROOT):
     return {line.strip() for line in result.stdout.splitlines() if line.strip()}
 
 
+def write(path, text):
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def publish(modules, base, args):
+    """Print and write the summary and JSON report; the exit code is the gate decision."""
+    passed = verdict(modules)
+    text = markdown(modules, base) if modules else NOTHING
+    print(text)
+    write(args.summary, text)
+    write(args.json, json.dumps({"passed": passed, "base": base, "modules": modules}, indent=2) + "\n")
+    return 0 if passed else 1
+
+
+def combine(folder, expected):
+    """Merge the per-module JSON reports of a sharded run. A selected module without a report did not finish a
+    trustworthy run (a refused clean run, a time-out or a cancelled job) and fails the run."""
+    modules, base = {}, None
+    for path in sorted(Path(folder).rglob("*.json")):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        base = report.get("base") or base
+        modules.update(report["modules"])
+    missing = sorted(set(expected) - set(modules))
+    if missing:
+        raise SystemExit("no trustworthy mutation result for: " + ", ".join(missing))
+    return {k: v for k, v in modules.items() if k in expected}, base
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--group", action="append", help="run only this group (repeatable)")
+    parser.add_argument("--module", action="append", help="run only this grouped module, by name (repeatable)")
     parser.add_argument("--changed-from", metavar="REF", help="run only grouped helper modules changed since REF")
+    parser.add_argument("--list-modules", action="store_true", help="print the selected modules as JSON and exit")
+    parser.add_argument("--combine", type=Path, metavar="DIR", help="merge the JSON reports under DIR instead of running")
+    parser.add_argument("--expect", default="[]", help="with --combine: the JSON list of modules that must have a report")
     parser.add_argument("--summary", type=Path, help="write the Markdown summary here")
     parser.add_argument("--json", type=Path, help="write the JSON report here")
     parser.add_argument("--show", metavar="MUTANT", help="print one mutant's diff from the last run and exit")
@@ -228,6 +335,9 @@ def main(argv=None):
         result = mutmut(STAGE, "show", args.show)
         print(result.stdout or result.stderr)
         return result.returncode
+    if args.combine:
+        modules, base = combine(args.combine, json.loads(args.expect))
+        return publish(modules, args.changed_from or base, args)
     table, groups = configuration()
     if args.group:
         unknown = set(args.group) - set(groups)
@@ -237,32 +347,23 @@ def main(argv=None):
     files = [p for g in groups.values() for p in g["files"]]
     if args.changed_from:
         files = selected_files(groups, changed_files(args.changed_from))
-    if not files:
-        text = "## Mutation testing (mutmut)\n\nNo grouped helper module changed; nothing to mutate.\n"
-        print(text)
-        if args.summary:
-            args.summary.write_text(text, encoding="utf-8")
-        if args.json:
-            args.json.write_text(json.dumps({"passed": True, "groups": {}}, indent=2) + "\n", encoding="utf-8")
+    if args.module:
+        unknown = set(args.module) - {Path(p).stem for g in groups.values() for p in g["files"]}
+        if unknown:
+            parser.error("not a grouped module: " + ", ".join(sorted(unknown)))
+        files = [p for p in files if Path(p).stem in args.module]
+    if args.list_modules:
+        print(json.dumps([Path(p).stem for p in files]))
         return 0
+    if not files:
+        return publish({}, args.changed_from, args)
     tests = sorted({t for g in groups.values() if set(g["files"]) & set(files) for t in g["tests"]})
     target = stage(table, files, tests)
     run = mutmut(target, "run", *(["--max-children", str(args.max_children)] if args.max_children else []))
-    output = run.stdout[-4000:] + run.stderr[-4000:]
     if run.returncode:
-        print(output)
+        print(run.stdout[-4000:] + run.stderr[-4000:])
         raise SystemExit("mutmut did not complete a trustworthy run (clean or forced-fail run failed); no score is reported")
-    report = group_scores(groups, statuses(target), set(files))
-    passed = bool(report) and all(g["passed"] or not g["blocking"] for g in report.values())
-    text = markdown(report, args.changed_from)
-    print(text)
-    if args.summary:
-        args.summary.parent.mkdir(parents=True, exist_ok=True)
-        args.summary.write_text(text, encoding="utf-8")
-    if args.json:
-        args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps({"passed": passed, "base": args.changed_from, "groups": report}, indent=2) + "\n", encoding="utf-8")
-    return 0 if passed else 1
+    return publish(module_scores(groups, statuses(target), set(files)), args.changed_from, args)
 
 
 if __name__ == "__main__":

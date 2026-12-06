@@ -1,7 +1,8 @@
 name: Mutation testing
 
-# Generated mutants (mutmut) for the helper's business rules. The runner mutates only the grouped modules a pull request
-# changes, or every module of a group whose tests, configuration or runner changed; see docs/developer/MUTATION-TESTING.md.
+# Generated mutants (mutmut) for the helper's business rules. The runner selects the grouped modules a pull request
+# changes, or every module of a group whose tests, configuration or runner changed; each selected module is mutated in
+# its own job, and one report job combines them and decides. See docs/developer/MUTATION-TESTING.md.
 # The paths below are the groups' files and tests in pyproject.toml; tests/unit/audit_run_mutmut.py keeps them equal.
 on:
   pull_request:
@@ -88,7 +89,6 @@ on:
       - 'tests/unit/audit_r59_import_reuse.py'
       - 'tests/unit/audit_r61_best_interest.py'
       - 'tests/unit/audit_r62_extensions_helper.py'
-      - 'tests/unit/audit_recovery_drill.py'
       - 'tests/unit/audit_reinspection_notice_helper.py'
       - 'tests/unit/audit_report_projection.py'
       - 'tests/unit/audit_reporting_inputs.py'
@@ -120,10 +120,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mutation:
-    name: Mutation score
+  select:
+    name: Select modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Select the changed business rules
+        id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            modules=$(python tools/run_mutmut.py --list-modules --changed-from "$BASE_SHA")
+          else
+            modules=$(python tools/run_mutmut.py --list-modules)
+          fi
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "Selected: $modules"
+
+  mutate:
+    name: Mutate ${{ matrix.module }}
+    needs: select
+    if: needs.select.outputs.modules != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.select.outputs.modules) }}
     env:
       TZ: America/Chicago
       PYTHONDONTWRITEBYTECODE: '1'
@@ -155,21 +191,49 @@ jobs:
           python -m pip install --require-hashes -r requirements-dev.txt
       - name: Test build
         run: DW_TEST_BUILD=1 python tools/build.py
-      - name: Mutate the changed business rules
+      - name: Mutate the module
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODULE: ${{ matrix.module }}
         run: |
           mkdir -p build/mutmut-report
-          if [ -n "$BASE_SHA" ]; then
-            python tools/run_mutmut.py --changed-from "$BASE_SHA" --summary "$GITHUB_STEP_SUMMARY" --json build/mutmut-report/report.json
-          else
-            python tools/run_mutmut.py --summary "$GITHUB_STEP_SUMMARY" --json build/mutmut-report/report.json
-          fi
-      - name: Retain the mutation report
+          python tools/run_mutmut.py --module "$MODULE" --summary "$GITHUB_STEP_SUMMARY" --json "build/mutmut-report/$MODULE.json"
+      - name: Retain the module report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+          name: mutation-${{ matrix.module }}-${{ github.run_attempt }}
           path: build/mutmut-report/
           retention-days: 14
           if-no-files-found: ignore
+
+  report:
+    name: Mutation score
+    needs: [select, mutate]
+    if: always() && needs.select.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Collect the module reports
+        if: needs.select.outputs.modules != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-*-${{ github.run_attempt }}
+          path: build/mutmut-reports/
+          merge-multiple: true
+      - name: Combine and decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODULES: ${{ needs.select.outputs.modules }}
+        run: |
+          mkdir -p build/mutmut-reports
+          python tools/run_mutmut.py --combine build/mutmut-reports --expect "$MODULES" ${BASE_SHA:+--changed-from "$BASE_SHA"} --summary "$GITHUB_STEP_SUMMARY" --json build/mutmut-report.json
