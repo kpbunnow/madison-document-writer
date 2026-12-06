@@ -78,6 +78,11 @@ def npm_components(root):
             continue
         name = key.split("node_modules/")[-1]
         algorithm, _, digest = entry.get("integrity", "").partition("-")
+        if algorithm not in ("sha256", "sha384", "sha512") or not digest:
+            raise ValueError("Missing or unsupported npm registry integrity: " + key)
+        raw_digest = base64.b64decode(digest, validate=True)
+        if len(raw_digest) != hashlib.new(algorithm).digest_size:
+            raise ValueError("Invalid npm registry integrity length: " + key)
         component = {
             "type": "library",
             "bom-ref": "npm:" + key,
@@ -90,7 +95,7 @@ def npm_components(root):
             ),
         }
         if digest:
-            component["hashes"] = [{"alg": algorithm.upper().replace("SHA", "SHA-"), "content": base64.b64decode(digest).hex()}]
+            component["hashes"] = [{"alg": algorithm.upper().replace("SHA", "SHA-"), "content": raw_digest.hex()}]
         if entry.get("license"):
             component["licenses"] = [{"expression": entry["license"]}]
         if entry.get("resolved"):
@@ -345,6 +350,25 @@ def problems(bom, root=ROOT):
         "helper imports a module the runtime lock does not cover: " + m for m in helper_third_party_imports(root) if normalized(m) not in locked
     ]
     found += ["browser module imports a package: " + m for m in browser_package_imports(root)]
+    return found + inventory_consistency(bom, document(root))
+
+
+def inventory_consistency(bom, expected):
+    """Check values and non-lockfile entries too; an existing reference alone is not a consistency check."""
+    refs = {c["bom-ref"]: c for c in bom["components"]}
+    wanted = {c["bom-ref"]: c for c in expected["components"]}
+    found = ["duplicate component references"] if len(refs) != len(bom["components"]) else []
+    for ref, component in wanted.items():
+        if ref in refs and refs[ref] != component:
+            found.append("component differs from current inputs: " + ref)
+        elif ref not in refs and not ref.startswith(("npm:", "pypi:", "asset:", "vendored:")):
+            found.append("component missing: " + ref)
+    found += ["unexpected component: " + ref for ref in sorted(refs.keys() - wanted.keys())]
+    found += [
+        "document metadata differs from current inputs: " + key
+        for key in ("bomFormat", "specVersion", "version", "serialNumber", "metadata")
+        if bom.get(key) != expected[key]
+    ]
     return found
 
 

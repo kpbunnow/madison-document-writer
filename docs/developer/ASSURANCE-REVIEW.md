@@ -44,3 +44,25 @@ remains mandatory on the submitted exact head; its actual result belongs to the 
 
 These are engineering checks using synthetic data. They do not establish City/native/staff/legal acceptance, a
 whole-program security certificate, or protection against a malicious account already able to rewrite protected data.
+
+
+## Item 8 follow-up review
+
+The owner implemented item 8 in #658. Review retained the isolated recovery drill, all sixteen helper assertions,
+all seven device-form scenarios, frozen identities and hashes, and the deterministic 201-component inventory.
+The review found diagnostic evidence gaps and corrected them in the same PR:
+
+- SBOM checks previously accepted altered component versions/hashes, duplicate references and omitted Chromium.
+  They now compare every current component and metadata field, retaining the existing missing-input diagnostics.
+  Missing/invalid npm registry digests stop generation rather than yielding an unhashed package component.
+- The browser wrapper previously trusted a passed flag and exit code without checking the full scenario set or
+  source/runtime identity. The caller now removes prior results before starting, supplies a fresh invocation ID,
+  and requires that ID, the exact source digest/commit/clean status, page hashes, format/version, browser version,
+  portable mode and all seven distinct passing scenarios. Existing child-side invalidation is retained.
+- The complete drill records its source and input digest, checks them again after the workload, and atomically
+  writes an incomplete result before work starts. Interruption cannot leave a prior passed report as the current run.
+
+`audit_assurance_evidence.py` exercises tampered/missing/duplicate inventory values, invalid registry hashes,
+zero-exit without fresh output, wrong run/source/runtime/mode/version/scenario metadata and interruption after a
+prior passing report. The existing SBOM and recovery drill assertions remain unchanged. Item 5 stays on hold;
+mandatory Windows CI and the explicitly portable device-form harness do not close that hold.

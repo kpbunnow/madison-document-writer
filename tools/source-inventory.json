@@ -955,6 +955,7 @@
     "tests/unit/audit_architecture_guards.py",
     "tests/unit/audit_archive.py",
     "tests/unit/audit_artifact_operation_rules.py",
+    "tests/unit/audit_assurance_evidence.py",
     "tests/unit/audit_authoring.js",
     "tests/unit/audit_authoring.py",
     "tests/unit/audit_authoring_rules.py",

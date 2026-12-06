@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 for part in ("helper", "tools", "policy", "tests/unit", "tests/fixtures", "build/generated", "tests/windows"):
@@ -44,6 +45,7 @@ import draft_backups  # noqa: E402
 import integrity_anchors  # noqa: E402
 import server  # noqa: E402
 from interruption_recovery import NAME, append_request, fixture  # noqa: E402
+from release_evidence import fingerprint, source_provenance  # noqa: E402
 
 FORMAT = "madison-recovery-drill"
 CASE_DIR = "Case JSON Files"
@@ -414,14 +416,54 @@ class Drill:
         self.timings["total"] = round((time.perf_counter() - started) * 1000, 1)
 
 
+BROWSER_SCENARIOS = (
+    "committed-draft-notes-import-walk-and-held-save-survive-browser-termination",
+    "uncommitted-IndexedDB-write-rolls-back-after-browser-termination",
+    "browser-and-helper-restart-retains-work-until-explicit-clear-confirmation",
+    "actual-IndexedDB-abort-preserves-prior-bytes-and-retry-commits",
+    "failed-required-read-blocks-editing-and-restart-restores-original-work",
+    "held-save-reconnects-to-real-helper-without-duplicate-issuance",
+    "downloaded-workspace-backup-restores-and-survives-subsequent-crash",
+)
+
+
+def browser_result_matches(report, run_id, source, runtime):
+    if not isinstance(report, dict):
+        return False
+    checks = report.get("checks")
+    if not isinstance(checks, list) or any(
+        not isinstance(check, dict) or check.get("passed") is not True or not isinstance(check.get("scenario"), str) for check in checks
+    ):
+        return False
+    return (
+        report.get("passed") is True
+        and report.get("format") == "madison-browser-recovery"
+        and report.get("version") == 1
+        and isinstance(report.get("browserVersion"), str)
+        and bool(report.get("browserVersion"))
+        and report.get("mode") == "portable-not-Windows-evidence"
+        and sorted(check.get("scenario", "") for check in checks) == sorted(BROWSER_SCENARIOS)
+        and report.get("drillRun") == run_id
+        and report.get("sourceCommit") == source["sourceCommit"]
+        and report.get("sourceInputsSha256") == source["verifiedInputsSha256"]
+        and report.get("sourceClean") == source["sourceClean"]
+        and report.get("runtimeHashes") == runtime
+    )
+
+
 def browser_drill(out):
-    """The device-side forms against the production page and real helper (requires a production build)."""
+    """Accept only fresh, complete device-form results from this exact source/runtime and invocation."""
     target = Path(out).parent / "browser"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "browser.json").unlink(missing_ok=True)
+    run_id = uuid.uuid4().hex
+    source = source_provenance(ROOT, fingerprint(ROOT))
+    runtime = {name: sha((ROOT / "build/dist" / name).read_bytes()) for name in ("madison-document-writer.html", "madison-reports.html")}
     start = time.perf_counter()
     result = subprocess.run(
         ["node", str(ROOT / "tests/windows/browser_recovery.cjs"), "--portable"],
         cwd=ROOT,
-        env={**os.environ, "DW_WINDOWS_OUTPUT": str(target), "PYTHON": sys.executable},
+        env={**os.environ, "DW_WINDOWS_OUTPUT": str(target), "PYTHON": sys.executable, "DW_RECOVERY_DRILL_RUN": run_id},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -431,16 +473,34 @@ def browser_drill(out):
     try:
         report = json.loads((target / "browser.json").read_text(encoding="utf-8"))
     except OSError, ValueError:
-        report = {"passed": False}
+        report = {}
+    valid = browser_result_matches(report, run_id, source, runtime)
+    if not isinstance(report, dict):
+        report = {}
     return {
-        "passed": result.returncode == 0 and report.get("passed") is True,
+        "passed": result.returncode == 0 and valid,
         "mode": report.get("mode"),
         "checks": report.get("checks", []),
         "workspaceRestoreMs": report.get("workspaceRestoreMs"),
         "elapsedMs": elapsed,
         "browserVersion": report.get("browserVersion"),
-        "error": result.stderr[-2000:] if result.returncode else "",
+        "source": source,
+        "runtimeHashes": runtime,
+        "drillRun": run_id,
+        "error": result.stderr[-2000:] if result.returncode else "" if valid else "Missing, incomplete or mismatched browser evidence",
     }
+
+
+def write_drill_report(out, report):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".drill-", suffix=".json", dir=out.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(report, stream, indent=2, ensure_ascii=False)
+            stream.write("\n")
+        os.replace(temporary, out)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def main(argv=None):
@@ -452,7 +512,12 @@ def main(argv=None):
     if args.cases < 1:
         parser.error("--cases must be at least 1")
     out = Path(args.out).resolve()
+    inputs = fingerprint(ROOT)
+    source = source_provenance(ROOT, inputs)
     report = {
+        "runId": uuid.uuid4().hex,
+        "status": "running",
+        "source": source,
         "format": FORMAT,
         "version": 1,
         "mode": "portable-synthetic-not-acceptance",
@@ -462,6 +527,7 @@ def main(argv=None):
         "passed": False,
         "limits": LIMITS,
     }
+    write_drill_report(out, report)
     with tempfile.TemporaryDirectory(prefix="dw-recovery-drill-") as work:
         drill = Drill(work, args.cases)
         try:
@@ -486,8 +552,11 @@ def main(argv=None):
     if args.browser:
         report["browser"] = browser_drill(out)
         report["passed"] = report["passed"] and report["browser"]["passed"]
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if fingerprint(ROOT) != inputs or source_provenance(ROOT, inputs) != source:
+        report["passed"] = False
+        report["error"] = "Source/runtime changed during the recovery drill; repeat from unchanged inputs"
+    report["status"] = "completed" if report["passed"] else "failed"
+    write_drill_report(out, report)
     print(("PASS" if report["passed"] else "FAIL") + f" recovery drill: {len(report.get('checks', []))} checks, record {out}")
     return 0 if report["passed"] else 1
 

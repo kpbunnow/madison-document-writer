@@ -41,6 +41,8 @@ const report = {
   passed: false,
   platform: process.platform,
   sourceCommit: originalSource.sourceCommit,
+  sourceInputsSha256: originalSource.verifiedInputsSha256,
+  drillRun: process.env.DW_RECOVERY_DRILL_RUN || null,
   sourceClean: originalSource.sourceClean,
   runtimeHashes,
   identity: { run: process.env.GITHUB_RUN_ID || "local", attempt: process.env.GITHUB_RUN_ATTEMPT || "1" },
