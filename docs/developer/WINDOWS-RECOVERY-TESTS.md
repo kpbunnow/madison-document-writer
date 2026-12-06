@@ -21,6 +21,8 @@ The artifact contains individual filesystem and browser results plus `combined.j
 
 For local harness development, `--portable` runs supported process and browser scenarios on the current OS. It omits Windows handle/SMB scenarios, explicitly labels its output as not Windows evidence, and cannot produce the passing native combined receipt.
 
+Each browser check records `ms`, the time its scenario took, and the browser report records `workspaceRestoreMs`, the time the page took to restore a downloaded workspace backup. These are timings for the [recovery drill](RECOVERY-DRILL-2026-12-05.md) (`tools/recovery_drill.py --browser`, which runs this harness with `--portable`). They are not pass criteria.
+
 ## Cases
 
 The filesystem harness stops child processes at barriers around real production operations, then forcibly terminates them. This bypasses Python exception/finally cleanup, rather than representing a process crash by throwing an exception.

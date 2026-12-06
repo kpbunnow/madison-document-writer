@@ -46,14 +46,16 @@ The behavior for these is unchanged:
 - Extra fields and record content: left open.
 - The existing case-identifier refusal: unchanged.
 
-Retained integrity records stay opaque to draft persistence. The record-integrity owner verifies them, as its owner
-suite pins.
+Retained integrity records stay opaque to draft persistence. Since PR #657 the record-integrity owner checks them
+before anything is applied (`validateRestore`), so a damaged value is refused whole like the other parts. The same
+change requires a document draft's `items` to be a list of records.
 
 ## Verification
 
 - `tests/unit/audit_draft_restore_checks.js` covers:
-  - Twenty-four damaged variants, each refused with the workspace and the stored value unchanged and nothing restored or
-    rendered.
+  - Twenty-eight damaged variants, each refused with the workspace and the stored value unchanged and nothing restored
+    or rendered. Twenty-four come from this change; PR #657 added three damaged integrity values and a document draft
+    whose items are not records.
   - The real producer's `draftBundle()` output: accepted, and restored in full.
   - Legacy and absent parts.
   - The record counter.
@@ -68,7 +70,5 @@ suite pins.
 - `draft_persistence.js` itself is not in the strict list. Its stored value is still untyped where it is applied, and
   legacy cases restored without a number do not meet the workspace's case contract (`number: string`). Typing it
   honestly needs a reader that returns narrowed parts, not annotations.
-- A retained integrity value that is not a list still fails inside the integrity owner, after the earlier parts have
-  been applied. Startup then stays failed and refuses to save, as it did before.
 - A stored case whose number matches a different case already in the workspace is still skipped, and its drafts keep
   their original case identity. Mapping them to the matching case is a separate decision.
