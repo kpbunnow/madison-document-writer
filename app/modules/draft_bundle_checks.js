@@ -14,6 +14,10 @@ const hasId = (value) => isRecord(value) && typeof value.id === "string" && !!va
 /** @param {unknown} value */
 const optionalRecord = (value) => !value || isRecord(value);
 
+/** Citation maps are nullable dictionaries, including plain objects from another realm.
+ * @param {unknown} value */
+const draftMapRestorable = (value) => value == null || (isRecord(value) && Object.prototype.toString.call(value) === "[object Object]");
+
 /** @param {unknown} value */
 const draftRestoreScalar = (value) => value == null || ["string", "number", "boolean"].includes(typeof value);
 
@@ -23,8 +27,8 @@ const draftItemRestorable = (value) => isRecord(value) && draftRestoreScalar(val
 /** @param {unknown} value */
 const draftRecordRestorable = (value) =>
   hasId(value) &&
-  optionalRecord(value.cits) &&
-  optionalRecord(value.depositRequests) &&
+  draftMapRestorable(value.cits) &&
+  draftMapRestorable(value.depositRequests) &&
   (value.items == null || (Array.isArray(value.items) && value.items.every(draftItemRestorable)));
 
 /** @param {unknown} list */

@@ -85,6 +85,9 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
   const cited = { id: "d1", caseId: "c1", draft: true, importRule: { cite: false }, items: [{ id: "0", cite: true }] };
   damaged["a damaged document draft"].push(
     { docs: [{ ...cited, cits: "abc" }] },
+    { docs: [{ ...cited, items: [{ id: "length", cite: true }], cits: "" }] },
+    { docs: [{ ...cited, items: [{ id: "length", cite: true }], depositRequests: "" }] },
+    { docs: [{ ...cited, items: [{ id: "lastIndex", cite: true }], cits: /damaged/ }] },
     { docs: [{ ...cited, depositRequests: "abc" }] },
     { docs: [{ ...cited, items: [{ id: { toString: null }, cite: true }], cits: {} }] },
   );

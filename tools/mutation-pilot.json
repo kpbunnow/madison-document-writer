@@ -1001,7 +1001,7 @@
       "id": "draft-restore-citation-map",
       "category": "device draft restore",
       "file": "app/modules/draft_bundle_checks.js",
-      "find": "  optionalRecord(value.cits) &&",
+      "find": "  draftMapRestorable(value.cits) &&",
       "replace": "  true &&",
       "suites": [
         "audit_draft_restore_checks.js"
@@ -1011,7 +1011,7 @@
       "id": "draft-restore-deposit-map",
       "category": "device draft restore",
       "file": "app/modules/draft_bundle_checks.js",
-      "find": "  optionalRecord(value.depositRequests) &&",
+      "find": "  draftMapRestorable(value.depositRequests) &&",
       "replace": "  true &&",
       "suites": [
         "audit_draft_restore_checks.js"

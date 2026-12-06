@@ -83,7 +83,7 @@ preflight now checks those consumed values and canonical serializability before 
 classification runs inside the integrity verifier's existing refusal boundary, so a canonical but malformed schema
 produces an invalid/read-only verdict rather than an uncaught conversion error. Failed cryptographic chains remain
 restorable read-only; ordinary legacy Unicode and absent parts keep their prior behavior. The expanded existing
-suite checks 52 cases, including the real integrity owner, without changing its prior assertions or frozen peers.
+suite checks 55 cases, including the real integrity owner, without changing its prior assertions or frozen peers.
 
 [THREAT-MODEL.md](THREAT-MODEL.md) maps actual controls to tests and distinguishes the independently reproduced
 request-layer peer gap from a native exploit claim. The new six-test HTTP/file/log suite passes. A post-crash

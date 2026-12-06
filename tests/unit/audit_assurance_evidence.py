@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import audit_sbom as sbom_fixtures
 import recovery_drill
 from release_evidence import fingerprint, source_provenance
 import sbom
@@ -74,6 +75,16 @@ class InventoryEvidence(unittest.TestCase):
             probe.unlink()
             (root / "app/assets/shared.js").write_text('import "asset-package";', encoding="utf-8")
             self.assertEqual(sbom.browser_package_imports(root), ["asset-package"])
+
+    def test_unresolved_import_fails_the_public_inventory_check(self):
+        fixture = sbom_fixtures.Gaps("test_the_copy_starts_clean")
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        (fixture.root / "app/modules/probe.js").write_text("export const load = (name) => import(name);", encoding="utf-8")
+        self.assertEqual(
+            fixture.problems(),
+            ["browser module has an unresolved import: app/modules/probe.js: dynamic import"],
+        )
 
 
 BROWSER_SCENARIOS = [
