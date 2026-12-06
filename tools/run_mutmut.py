@@ -88,6 +88,24 @@ def pytest_sessionfinish(session, exitstatus):
 '''
 
 
+def check_group(name, group, root):
+    if not isinstance(group.get("minimum"), (int, float)) or not 0 < group["minimum"] <= 100:
+        raise ValueError(f"group {name}: minimum must be a percentage")
+    if not isinstance(group.get("blocking", True), bool):
+        raise TypeError(f"group {name}: blocking must be true or false")
+    for key in ("files", "tests"):
+        if not group.get(key) or not all(isinstance(p, str) and (root / p).is_file() for p in group[key]):
+            raise ValueError(f"group {name}: every entry in {key} must be an existing repository file")
+    if not all(p.startswith("helper/") and p.endswith(".py") for p in group["files"]):
+        raise ValueError(f"group {name}: mutated files must be helper modules")
+    modules = {Path(p).stem for p in group["files"]}
+    for module, floor in group.get("floors", {}).items():
+        if module not in modules:
+            raise ValueError(f"group {name}: floor for {module}, which the group does not mutate")
+        if not isinstance(floor, (int, float)) or not 0 < floor < group["minimum"]:
+            raise ValueError(f"group {name}: the floor for {module} must be below the minimum; remove it once reached")
+
+
 def configuration(root=ROOT):
     """The root [tool.mutmut] table and its groups, checked for the fields this runner relies on."""
     table = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
@@ -95,22 +113,7 @@ def configuration(root=ROOT):
     if not isinstance(groups, dict) or not groups:
         raise ValueError("[tool.mutmut.groups] must name at least one group")
     for name, group in groups.items():
-        if not isinstance(group.get("minimum"), (int, float)) or not 0 < group["minimum"] <= 100:
-            raise ValueError(f"group {name}: minimum must be a percentage")
-        if not isinstance(group.get("blocking", True), bool):
-            raise TypeError(f"group {name}: blocking must be true or false")
-        for key in ("files", "tests"):
-            if not group.get(key) or not all(isinstance(p, str) and (root / p).is_file() for p in group[key]):
-                raise ValueError(f"group {name}: every entry in {key} must be an existing repository file")
-        if not all(p.startswith("helper/") and p.endswith(".py") for p in group["files"]):
-            raise ValueError(f"group {name}: mutated files must be helper modules")
-        floors = group.get("floors", {})
-        modules = {Path(p).stem for p in group["files"]}
-        for module, floor in floors.items():
-            if module not in modules:
-                raise ValueError(f"group {name}: floor for {module}, which the group does not mutate")
-            if not isinstance(floor, (int, float)) or not 0 < floor < group["minimum"]:
-                raise ValueError(f"group {name}: the floor for {module} must be below the minimum; remove it once reached")
+        check_group(name, group, root)
     claimed = [p for group in groups.values() for p in group["files"]]
     if len(claimed) != len(set(claimed)):
         raise ValueError("a helper module belongs to more than one group")
@@ -341,6 +344,38 @@ def combine(folder, expected):
     return {k: v for k, v in modules.items() if k in expected}, base
 
 
+def selection(groups, args, parser):
+    """The groups and files a run covers: --group, then --changed-from, then --module."""
+    if args.group:
+        unknown = set(args.group) - set(groups)
+        if unknown:
+            parser.error("unknown group: " + ", ".join(sorted(unknown)))
+        groups = {k: v for k, v in groups.items() if k in args.group}
+    files = [p for g in groups.values() for p in g["files"]]
+    if args.changed_from:
+        files = selected_files(groups, changed_files(args.changed_from))
+    if args.module:
+        unknown = set(args.module) - {Path(p).stem for g in groups.values() for p in g["files"]}
+        if unknown:
+            parser.error("not a grouped module: " + ", ".join(sorted(unknown)))
+        files = [p for p in files if Path(p).stem in args.module]
+    return groups, files
+
+
+def run(target, args):
+    """Run mutmut in the stage and return each mutant's status, or stop when the run cannot be trusted."""
+    budget = args.time_budget * 60 if args.time_budget else None
+    result = mutmut(target, "run", *(["--max-children", str(args.max_children)] if args.max_children else []), budget=budget)
+    if result is not None and result.returncode:
+        print(result.stdout[-4000:] + result.stderr[-4000:])
+        raise SystemExit("mutmut did not complete a trustworthy run (clean or forced-fail run failed); no score is reported")
+    found = statuses(target)
+    if result is None and not set(found.values()) - {"not checked", UNCOVERED}:
+        # mutmut tests mutants only after its clean and forced-fail runs succeed; none tested means neither is known.
+        raise SystemExit("the time budget ran out before any mutant was tested; no score is reported")
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--group", action="append", help="run only this group (repeatable)")
@@ -368,35 +403,14 @@ def main(argv=None):
         modules, base = combine(args.combine, json.loads(args.expect))
         return publish(modules, args.changed_from or base, args)
     table, groups = configuration()
-    if args.group:
-        unknown = set(args.group) - set(groups)
-        if unknown:
-            parser.error("unknown group: " + ", ".join(sorted(unknown)))
-        groups = {k: v for k, v in groups.items() if k in args.group}
-    files = [p for g in groups.values() for p in g["files"]]
-    if args.changed_from:
-        files = selected_files(groups, changed_files(args.changed_from))
-    if args.module:
-        unknown = set(args.module) - {Path(p).stem for g in groups.values() for p in g["files"]}
-        if unknown:
-            parser.error("not a grouped module: " + ", ".join(sorted(unknown)))
-        files = [p for p in files if Path(p).stem in args.module]
+    groups, files = selection(groups, args, parser)
     if args.list_modules:
         print(json.dumps([Path(p).stem for p in files]))
         return 0
     if not files:
         return publish({}, args.changed_from, args)
     tests = sorted({t for g in groups.values() if set(g["files"]) & set(files) for t in g["tests"]})
-    target = stage(table, files, tests)
-    budget = args.time_budget * 60 if args.time_budget else None
-    run = mutmut(target, "run", *(["--max-children", str(args.max_children)] if args.max_children else []), budget=budget)
-    if run is not None and run.returncode:
-        print(run.stdout[-4000:] + run.stderr[-4000:])
-        raise SystemExit("mutmut did not complete a trustworthy run (clean or forced-fail run failed); no score is reported")
-    found = statuses(target)
-    if run is None and not set(found.values()) - {"not checked", UNCOVERED}:
-        # mutmut tests mutants only after its clean and forced-fail runs succeed; none tested means neither is known.
-        raise SystemExit("the time budget ran out before any mutant was tested; no score is reported")
+    found = run(stage(table, files, tests), args)
     return publish(module_scores(groups, found, set(files)), args.changed_from, args)
 
 
