@@ -512,6 +512,8 @@ def main(argv=None):
     if args.cases < 1:
         parser.error("--cases must be at least 1")
     out = Path(args.out).resolve()
+    if out.is_relative_to(ROOT) and not out.is_relative_to(ROOT / "build"):
+        parser.error("--out must be under build/ or in an isolated folder outside the source checkout")
     inputs = fingerprint(ROOT)
     source = source_provenance(ROOT, inputs)
     report = {

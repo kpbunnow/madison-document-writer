@@ -996,6 +996,147 @@
         "audit_desktop_exit.py",
         "audit_critical_decisions.py"
       ]
+    },
+    {
+      "id": "draft-restore-citation-map",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "  draftMapRestorable(value.cits) &&",
+      "replace": "  true &&",
+      "suites": [
+        "audit_draft_restore_checks.js"
+      ]
+    },
+    {
+      "id": "draft-restore-deposit-map",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "  draftMapRestorable(value.depositRequests) &&",
+      "replace": "  true &&",
+      "suites": [
+        "audit_draft_restore_checks.js"
+      ]
+    },
+    {
+      "id": "draft-restore-history-scalars",
+      "category": "device draft restore",
+      "file": "app/modules/draft_bundle_checks.js",
+      "find": "draftRestoreScalar(value.id) && draftRestoreScalar(value.at)",
+      "replace": "true",
+      "suites": [
+        "audit_draft_restore_checks.js"
+      ]
+    },
+    {
+      "id": "draft-restore-canonical-preflight",
+      "category": "device draft restore",
+      "file": "app/modules/record_integrity.js",
+      "find": "    for (const file of values || []) canonicalJSON(file);",
+      "replace": "    for (const file of []) canonicalJSON(file);",
+      "suites": [
+        "audit_draft_restore_checks.js"
+      ]
+    },
+    {
+      "id": "draft-restore-verifier-classification",
+      "category": "device draft restore",
+      "file": "app/modules/record_integrity.js",
+      "find": "  const walk = { record, last: \"\" };\n  try {\n    if ((record.schema || record.version || 1) < 5) return legacyIntegrityStatus(record);",
+      "replace": "  if ((record.schema || record.version || 1) < 5) return legacyIntegrityStatus(record);\n  const walk = { record, last: \"\" };\n  try {",
+      "suites": [
+        "audit_draft_restore_checks.js"
+      ]
+    },
+    {
+      "id": "sbom-import-expression",
+      "category": "assurance evidence",
+      "file": "tools/browser_imports.cjs",
+      "find": "else if (node.type === \"ImportExpression\") add(node.source, \"dynamic import\");",
+      "replace": "else if (false && node.type === \"ImportExpression\") add(node.source, \"dynamic import\");",
+      "suites": [
+        "audit_assurance_evidence.py",
+        "audit_sbom.py"
+      ]
+    },
+    {
+      "id": "sbom-consistency-values",
+      "category": "assurance evidence",
+      "file": "tools/sbom.py",
+      "find": "return found + inventory_consistency(bom, _document(root, browser))",
+      "replace": "return found",
+      "suites": [
+        "audit_assurance_evidence.py"
+      ]
+    },
+    {
+      "id": "recovery-evidence-invocation",
+      "category": "assurance evidence",
+      "file": "tools/recovery_drill.py",
+      "find": "        and report.get(\"drillRun\") == run_id",
+      "replace": "        and True",
+      "suites": [
+        "audit_assurance_evidence.py"
+      ]
+    },
+    {
+      "id": "recovery-evidence-incomplete-invalidation",
+      "category": "assurance evidence",
+      "file": "tools/recovery_drill.py",
+      "find": "    write_drill_report(out, report)\n    with tempfile.TemporaryDirectory",
+      "replace": "    with tempfile.TemporaryDirectory",
+      "suites": [
+        "audit_assurance_evidence.py"
+      ]
+    },
+    {
+      "id": "state-valid-writable-imports",
+      "category": "checked state boundary",
+      "file": "app/modules/imports_state.js",
+      "find": "/** Frozen accessor shape; setters still write the current backing store.\n * @type {Pick<import(\"./state.js\").WriterStore, \"ACC_SELECTION_SERIAL\" | \"LOOKUP_BUSY\" | \"LOOKUP_CONTROLLER\" | \"LOOKUP_ERROR\" | \"LOOKUP_SERIAL\">} */",
+      "replace": "",
+      "suites": [
+        "audit_checked_contracts.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-current-head",
+      "category": "recovery",
+      "file": "tools/soak_workspace.cjs",
+      "find": "  assert.equal(git([\"rev-parse\", \"HEAD\"]).trim(), source.commit, \"diagnostic source commit changed\");",
+      "replace": "  void source.commit;",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-complete-paths",
+      "category": "recovery",
+      "file": "tools/soak_workspace.cjs",
+      "find": "Object.keys(source.inputs),",
+      "replace": "git([\"ls-files\", \"-z\"]).split(\"\\0\").filter(Boolean),",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-exited-parent-cleanup",
+      "category": "recovery",
+      "file": "tools/soak_peers.cjs",
+      "find": "        await stopOwned();",
+      "replace": "        if (child.exitCode === null) await stopOwned();",
+      "suites": [
+        "audit_soak_peer_cleanup.js"
+      ]
+    },
+    {
+      "id": "soak-evidence-cleanup-failure-receipt",
+      "category": "assurance evidence",
+      "file": "tools/soak_workspace.cjs",
+      "find": "    report.passed = false;",
+      "replace": "    report.passed = true;",
+      "suites": [
+        "audit_soak_evidence.js"
+      ]
     }
   ]
 }

@@ -39,3 +39,48 @@ Feature registration uses a per-target WeakMap guard; constructor-owned listener
 Active workspace/history and integrity snapshots intentionally retain data needed for editing, recovery and verification; this change does not evict authority or private work to make a memory number smaller. Successful print/download blob URLs deliberately retain their existing finite lifetimes. A large burst can therefore use temporary memory until cleanup; this review does not claim zero memory use or native viewer/plugin stability.
 
 Current release/helper identity, independently versioned stored formats, approved legal/print content, issued history, locks, dependency pins and publication trust remain unchanged. Full exact-head GitHub checks still govern merge. No release is assigned, packaged or deployed.
+
+## Timed workspace and Reports diagnostic
+
+`node tools/soak_workspace.cjs --minutes 120 --sizes 5,50,500 --output /workspace/new-soak-folder`
+requires a clean committed checkout and a fresh output directory. It builds production pages itself, captures all
+tracked source hashes, both page hashes and the pinned runtime, then runs the existing edit/preview/review/return/save
+workflow serially for at least forty minutes per size. Only two private drafts are edited; all selected cases remain
+in the workspace and survive device saving. Each phase keeps a Reports page alive alongside Writer, repeatedly
+fails/retries its actual loader, renders every catalog report and exports actual CSV from synthetic read-only data.
+No City or operational case/PDF folder is connected. Existing resource bounds, exact single-edit assertions and
+final save/reload checks remain. Reports has its own post-GC DOM/listener/heap bounds. `--minutes 0 --pace-ms 0`
+is a short harness check (at least 120 cycles per size), not a two-hour result.
+
+The existing gate still runs its original default 120-cycle workflow, with no added soak deadline or skipped
+assertions. Timed diagnostics are separate from merge/release evidence. Progress is written atomically with
+`passed: false`; only a completed workload, passing assertions and unchanged source inputs can mark it passed.
+A failed/interrupted run is not reused or overwritten. Timings reflect this synthetic Linux workload and any
+concurrent development CPU load; they do not establish City/SMB/native throughput or publication acceptance.
+
+The extended peer also repeats the retained production import scenarios (Official Notice, Citation and refused
+Compliance) in a long-lived isolated page, with lookup cancellation calls/restoration, axe and post-GC resource checks. This does not add a held-response
+cancellation assertion; the existing stale-response suites remain separate evidence. A single
+Python HTTP helper stays alive across all sizes. Each checkpoint creates a fresh disposable synthetic share and
+anchor context, publishes the retained two-document fixture through the actual store, retries the committed save
+through HTTP without changing history, and renders a PDF with pinned Chromium through the actual renderer. A simulated
+share filing interruption queues the original locally; HTTP retry must transfer identical receipt/bytes without a
+second render, and conflicting source must leave the original untouched. Only the diagnostic executable wrapper
+receives container flags; the production renderer and its resource restrictions are unchanged. Original fixtures
+and all prior assertions remain. Linux descriptors, threads, child processes, live Python allocation, RSS and
+checkpoint durations are recorded. No direct renderer child may remain; this counter alone does not prove the absence of orphaned descendants. Descriptors/threads and post-GC allocation must remain bounded. Failure cleanup terminates only the diagnostic
+helper's isolated process group with bounded TERM/KILL waits. RSS is reported separately, not confused with live allocation or Windows handles.
+
+The helper is persistent, but each synthetic share is a fresh independent scenario removed after verification;
+this is not a two-workstation/SMB test or continuous growth of one issued case. Repeated report/import/helper work
+runs between Writer cycles, serially. Exact source head, clean status, complete tracked paths and all tracked hashes
+are rechecked before reporting success. `audit_soak_evidence.js` exercises that actual completion guard on a disposable
+Git repository. Long-duration diagnostics remain separate from the required full gate and City/native acceptance.
+
+Independent review reproduced the exited-parent cleanup gap and the successful-receipt-before-browser-close gap.
+The controlled descendant regression derives from that reviewer's fixture and checks both normal termination and
+signal-resistant escalation without a browser. Cleanup checks the owned group/session and captured process start
+time before signaling; a changed process identity refuses cleanup. Completed receipts are written only after
+helper/browser/server cleanup and final source verification; cleanup failure records `passed: false`. These are
+diagnostic corrections, not claims of production helper defects. Separate source-hashed reviewer probes are retained
+with the dated assurance evidence.

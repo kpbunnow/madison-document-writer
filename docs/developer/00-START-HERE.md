@@ -9,6 +9,7 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | [01-ARCHITECTURE.md](01-ARCHITECTURE.md) | Runtime, modules, import, documents and authoring versions, helper storage, PDFs, security, installation and build |
 | [02-CODE-MAP.md](02-CODE-MAP.md) | Which module owns what |
 | [MAINTAINABILITY-ASSESSMENT.md](MAINTAINABILITY-ASSESSMENT.md) | Current independent strict 90/100 assessment, historical snapshots and remaining evidence limits |
+| [THREAT-MODEL.md](THREAT-MODEL.md) | Security boundaries, actual negative tests and open transport/deployment risks |
 | [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md) | Current follow-up review, confirmed corrections and item 5 hold |
 | [TYPE-CHECKING.md](TYPE-CHECKING.md), [REMAINING-IMPROVEMENTS.md](REMAINING-IMPROVEMENTS.md) | Current checked interface cohorts and the remaining maintainability, robustness and security backlog |
 | [MODULE-CLEANUP.md](MODULE-CLEANUP.md) | Authorized cleanup increments, dependency boundaries and completion criteria |

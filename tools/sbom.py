@@ -29,6 +29,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import subprocess
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -290,19 +291,33 @@ def helper_third_party_imports(root):
     return sorted(found)
 
 
-def browser_package_imports(root):
-    """Module specifiers that are not relative paths, in static imports and re-exports and in dynamic imports."""
-    pattern = re.compile(
-        r"""(?m)^\s*(?:import|export)\b[^;'"`]*?\bfrom\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)"""
+def browser_import_inventory(root):
+    """Inspect real JavaScript syntax, including comments/templates and unresolved dynamic references."""
+    result = subprocess.run(
+        ["node", str(ROOT / "tools/browser_imports.cjs"), str(root)],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+        timeout=30,
     )
-    specifiers = {
-        next(g for g in m if g) for p in sorted((root / "app/modules").glob("*.js")) for m in pattern.findall(p.read_text(encoding="utf-8"))
-    }
-    return sorted(s for s in specifiers if not s.startswith(("./", "../")))
+    data = json.loads(result.stdout)
+    if not isinstance(data, dict) or any(
+        not isinstance(data.get(k), list) or any(not isinstance(s, str) for s in data[k]) for k in ("packages", "unresolved")
+    ):
+        raise ValueError("Browser import inventory returned incomplete data")
+    return data
+
+
+def browser_package_imports(root, inventory=None):
+    return (browser_import_inventory(root) if inventory is None else inventory)["packages"]
 
 
 # ---------------------------------------------------------------- document
 def document(root=ROOT):
+    return _document(root, browser_import_inventory(root))
+
+
+def _document(root, browser):
     version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
     components = npm_components(root) + python_components(root) + vendored_components(root) + asset_components(root) + runtime_components(root)
     body = {
@@ -313,7 +328,8 @@ def document(root=ROOT):
             "component": {"type": "application", "bom-ref": "madison-document-writer", "name": "madison-document-writer", "version": version},
             "properties": prop(
                 helperThirdPartyImports=" ".join(helper_third_party_imports(root)),
-                browserPackageImports=" ".join(browser_package_imports(root)) or "none",
+                browserPackageImports=" ".join(browser_package_imports(root, browser)) or "none",
+                **({"browserUnresolvedImports": " | ".join(browser["unresolved"])} if browser["unresolved"] else {}),
             ),
         },
         "components": components,
@@ -349,8 +365,10 @@ def problems(bom, root=ROOT):
     found += [
         "helper imports a module the runtime lock does not cover: " + m for m in helper_third_party_imports(root) if normalized(m) not in locked
     ]
-    found += ["browser module imports a package: " + m for m in browser_package_imports(root)]
-    return found + inventory_consistency(bom, document(root))
+    browser = browser_import_inventory(root)
+    found += ["browser module imports a package: " + m for m in browser_package_imports(root, browser)]
+    found += ["browser module has an unresolved import: " + m for m in browser["unresolved"]]
+    return found + inventory_consistency(bom, _document(root, browser))
 
 
 def inventory_consistency(bom, expected):

@@ -66,3 +66,26 @@ The review found diagnostic evidence gaps and corrected them in the same PR:
 zero-exit without fresh output, wrong run/source/runtime/mode/version/scenario metadata and interruption after a
 prior passing report. The existing SBOM and recovery drill assertions remain unchanged. Item 5 stays on hold;
 mandatory Windows CI and the explicitly portable device-form harness do not close that hold.
+
+Independent review additionally reproduced valid JavaScript imports missed by the regex reachability scan (a leading
+comment, same-line statement and a dynamic template literal). `tools/browser_imports.cjs` now uses the existing pinned
+Acorn parser without evaluating inspected code. It scans modules and JavaScript assets, includes static re-exports,
+literal dynamic imports and require calls, ignores import-like strings/comments, and reports unresolved dynamic
+references instead of treating them as inventoried. The old public API and assertions remain; new syntax cases cover
+this independent finding. This is a static import inventory, not proof of all possible runtime code execution.
+
+
+## Independent residual-restore corrections and item 6
+
+Independent source-bound probes reproduced further partial in-memory restores using string citation/deposit maps,
+non-scalar item/history keys or timestamps, and unpaired Unicode in retained integrity values. The follow-up
+preflight now checks those consumed values and canonical serializability before context/history changes. Legacy
+classification runs inside the integrity verifier's existing refusal boundary, so a canonical but malformed schema
+produces an invalid/read-only verdict rather than an uncaught conversion error. Failed cryptographic chains remain
+restorable read-only; ordinary legacy Unicode and absent parts keep their prior behavior. The expanded existing
+suite checks 55 cases, including the real integrity owner, without changing its prior assertions or frozen peers.
+
+[THREAT-MODEL.md](THREAT-MODEL.md) maps actual controls to tests and distinguishes the independently reproduced
+request-layer peer gap from a native exploit claim. The new six-test HTTP/file/log suite passes. A post-crash
+replacement of the HTTP origin remains an explicit architecture/deployment risk; a rushed proof preflight is not
+reported as full closure. Item 5 stays on hold. Independent AI review is separate from human/City acceptance.

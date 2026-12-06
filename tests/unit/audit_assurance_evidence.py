@@ -1,6 +1,8 @@
 """Source-bound assurance evidence rejects drift, stale or incomplete success claims."""
 
 import copy
+import contextlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import audit_sbom as sbom_fixtures
 import recovery_drill
 from release_evidence import fingerprint, source_provenance
 import sbom
@@ -44,6 +47,44 @@ class InventoryEvidence(unittest.TestCase):
                 (Path(folder) / "package-lock.json").write_text(json.dumps({"packages": {"node_modules/example": entry}}), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     sbom.npm_components(Path(folder))
+
+    def test_all_supported_import_syntax_is_inventory_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "app/modules").mkdir(parents=True)
+            (root / "app/assets").mkdir()
+            probe = root / "app/modules/probe.js"
+            forms = [
+                "import value from 'unlisted-package';",
+                "/* label */ import value from 'unlisted-package';",
+                "export const load = () => import(`unlisted-package`);",
+                "const prefix = 1; import value from 'unlisted-package';",
+                "export { value } from 'unlisted-package';",
+                "const value = require('unlisted-package');",
+            ]
+            for source in forms:
+                with self.subTest(source=source):
+                    probe.write_text(source, encoding="utf-8")
+                    self.assertEqual(sbom.browser_package_imports(root), ["unlisted-package"])
+            probe.write_text('const text = `import("not-an-import")`; // import("also-not-import")\n', encoding="utf-8")
+            self.assertEqual(sbom.browser_package_imports(root), [])
+            probe.write_text("export const load = (name) => import(name);", encoding="utf-8")
+            inventory = sbom.browser_import_inventory(root)
+            self.assertEqual(inventory["packages"], [])
+            self.assertTrue(inventory["unresolved"], "unresolved dynamic references cannot be silently treated as inventoried")
+            probe.unlink()
+            (root / "app/assets/shared.js").write_text('import "asset-package";', encoding="utf-8")
+            self.assertEqual(sbom.browser_package_imports(root), ["asset-package"])
+
+    def test_unresolved_import_fails_the_public_inventory_check(self):
+        fixture = sbom_fixtures.Gaps("test_the_copy_starts_clean")
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        (fixture.root / "app/modules/probe.js").write_text("export const load = (name) => import(name);", encoding="utf-8")
+        self.assertEqual(
+            fixture.problems(),
+            ["browser module has an unresolved import: app/modules/probe.js: dynamic import"],
+        )
 
 
 BROWSER_SCENARIOS = [
@@ -107,6 +148,16 @@ class BrowserEvidence(unittest.TestCase):
             report = json.loads(out.read_text(encoding="utf-8"))
             self.assertFalse(report["passed"])
             self.assertEqual(report["status"], "running")
+
+    def test_output_cannot_overwrite_source_or_invalidate_its_own_source_receipt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            protected = root / "version.json"
+            protected.write_text('{"identity":"synthetic-source"}', encoding="utf-8")
+            with patch.object(recovery_drill, "ROOT", root), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    recovery_drill.main(["--out", str(protected), "--cases", "1"])
+            self.assertEqual(protected.read_text(encoding="utf-8"), '{"identity":"synthetic-source"}')
 
     def test_wrong_source_runtime_run_mode_or_scenario_set_is_refused(self):
         mutations = {

@@ -133,9 +133,9 @@ async function checkContext(walk, record, chain) {
 }
 
 export async function verifyIntegrity(record) {
-  if ((record.schema || record.version || 1) < 5) return legacyIntegrityStatus(record);
   const walk = { record, last: "" };
   try {
+    if ((record.schema || record.version || 1) < 5) return legacyIntegrityStatus(record);
     const chain = record.integrity;
     const failure =
       (await checkGenesis(walk, record)) ||
@@ -226,8 +226,14 @@ async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, 
 
 // Validate the restore envelope before callers install context/history; cryptographic verification remains below.
 function validateIntegrityRestore(values) {
-  if (values && !(Array.isArray(values) && values.every((file) => file !== null && typeof file === "object" && !Array.isArray(file))))
+  try {
+    if (values && !(Array.isArray(values) && values.every((file) => file !== null && typeof file === "object" && !Array.isArray(file))))
+      throw new Error("Invalid integrity restore envelope");
+    // Caching the verified record requires canonical JSON too; refuse unusable retained values before context changes.
+    for (const file of values || []) canonicalJSON(file);
+  } catch {
     throw new Error("Saved workspace contains damaged integrity records. Stored data has been kept for recovery.");
+  }
 }
 
 async function restoreIntegrityRecords(values, stillCurrent, verify, context) {

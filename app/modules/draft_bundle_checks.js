@@ -14,11 +14,32 @@ const hasId = (value) => isRecord(value) && typeof value.id === "string" && !!va
 /** @param {unknown} value */
 const optionalRecord = (value) => !value || isRecord(value);
 
+/** Citation maps are nullable dictionaries, including plain objects from another realm.
+ * @param {unknown} value */
+const draftMapRestorable = (value) => value == null || (isRecord(value) && Object.prototype.toString.call(value) === "[object Object]");
+
+/** @param {unknown} value */
+const draftRestoreScalar = (value) => value == null || ["string", "number", "boolean"].includes(typeof value);
+
+/** @param {unknown} value */
+const draftItemRestorable = (value) => isRecord(value) && draftRestoreScalar(value.id);
+
+/** @param {unknown} value */
+const draftRecordRestorable = (value) =>
+  hasId(value) &&
+  draftMapRestorable(value.cits) &&
+  draftMapRestorable(value.depositRequests) &&
+  (value.items == null || (Array.isArray(value.items) && value.items.every(draftItemRestorable)));
+
 /** @param {unknown} list */
-const recordsWithIds = (list) =>
-  !list ||
-  (Array.isArray(list) &&
-    list.every((value) => hasId(value) && (value.items == null || (Array.isArray(value.items) && value.items.every(isRecord)))));
+const recordsWithIds = (list) => !list || (Array.isArray(list) && list.every(draftRecordRestorable));
+
+/** Only entries with an identity are restored; their keys and times must be safe to index/compare.
+ * @param {unknown} value */
+const draftHistoryRestorable = (value) => !isRecord(value) || !value.id || (draftRestoreScalar(value.id) && draftRestoreScalar(value.at));
+
+/** @param {unknown} list */
+const draftHistoryList = (list) => !list || (Array.isArray(list) && list.every(draftHistoryRestorable));
 
 /** @param {unknown} work */
 function workValid(work) {
@@ -46,7 +67,7 @@ function contextFault(b) {
 /** @param {Record<string, unknown>} b @returns {string} */
 function recordsFault(b) {
   const events = b.events;
-  if (events && !(isRecord(events) && Object.values(events).every((list) => !list || Array.isArray(list)))) return "a damaged case history";
+  if (events && !(isRecord(events) && Object.values(events).every(draftHistoryList))) return "a damaged case history";
   if (!recordsWithIds(b.docs)) return "a damaged document draft";
   if (!recordsWithIds(b.reinsp)) return "a damaged reinspection draft";
   return "";

@@ -46,7 +46,11 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
   function owner(stored, effects = {}) {
     return api.createDraftPersistence({
       idbGet: async () => stored,
-      recordIntegrity: { restore: async () => effects.restore?.(), snapshot: () => [], validateRestore: api.initRecordIntegrity({}).validateRestore },
+      recordIntegrity: effects.integrity || {
+        restore: async () => effects.restore?.(),
+        snapshot: () => [],
+        validateRestore: api.initRecordIntegrity({}).validateRestore,
+      },
       project: () => effects.project?.(),
       render: () => effects.render?.(),
       toast: (text) => effects.toast?.(text),
@@ -77,6 +81,28 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
     "a damaged reinspection draft": [{ reinsp: [null] }, { reinsp: "text" }],
     "an invalid case identifier": [{ cases: [null] }, { cases: [{ id: "" }] }],
   };
+  // Independent review: each value is consumed during cleanup, indexing, sorting or canonical proof caching.
+  const cited = { id: "d1", caseId: "c1", draft: true, importRule: { cite: false }, items: [{ id: "0", cite: true }] };
+  damaged["a damaged document draft"].push(
+    { docs: [{ ...cited, cits: "abc" }] },
+    { docs: [{ ...cited, items: [{ id: "length", cite: true }], cits: "" }] },
+    { docs: [{ ...cited, items: [{ id: "length", cite: true }], depositRequests: "" }] },
+    { docs: [{ ...cited, items: [{ id: "lastIndex", cite: true }], cits: /damaged/ }] },
+    { docs: [{ ...cited, depositRequests: "abc" }] },
+    { docs: [{ ...cited, items: [{ id: { toString: null }, cite: true }], cits: {} }] },
+  );
+  damaged["a damaged case history"].push(
+    {
+      events: {
+        c1: [
+          { id: "e1", at: { toString: null } },
+          { id: "e2", at: "2026-12-02" },
+        ],
+      },
+    },
+    { events: { c1: [{ id: { toString: null }, at: "2026-12-02" }] } },
+  );
+  damaged["damaged integrity records"].push({ integrityRecords: [{ schema: 4, case: { number: "QA-2" }, note: String.fromCharCode(0xd800) }] });
   for (const [fault, variants] of Object.entries(damaged))
     for (const change of variants) {
       reset();
@@ -124,6 +150,23 @@ const { entries } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/checked-js
   assert.deepEqual(s.SAVE_CHECKPOINTS, produced.checkpoints);
   assert.deepEqual(toasts, ["2 unfinished drafts restored from this machine"]);
   checks++;
+
+  // Real integrity owner: malformed classification and failed chains remain read-only; ordinary legacy Unicode works.
+  for (const [schema, expected] of [
+    [{ toString: null }, false],
+    [5, false],
+    [4, true],
+  ]) {
+    reset();
+    const integrity = api.initRecordIntegrity({ store: s, kase: (id) => s.CASES.find((k) => k.id === id) }),
+      file = { schema, case: { id: "c1", number: "QA-2" }, events: [], note: "José — retained." };
+    await owner({ ...healthy(), integrityRecords: [file] }, { integrity }).restoreDrafts();
+    assert.equal(integrity.status("QA-2").valid, expected);
+    assert.equal(integrity.blocked("c1"), !expected, "a failed cryptographic/metadata verdict is retained read-only");
+    assert.equal(s.DOCS[0].id, "d1");
+    assert.deepEqual(integrity.snapshot(), [file]);
+    checks++;
+  }
 
   // Legacy and absent parts keep their existing meaning.
   for (const value of [undefined, null, "text", 5, []]) {
