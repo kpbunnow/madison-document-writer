@@ -59,7 +59,8 @@ A failed/interrupted run is not reused or overwritten. Timings reflect this synt
 concurrent development CPU load; they do not establish City/SMB/native throughput or publication acceptance.
 
 The extended peer also repeats the retained production import scenarios (Official Notice, Citation and refused
-Compliance) in a long-lived isolated page, with cancellation/restoration, axe and post-GC resource checks. A single
+Compliance) in a long-lived isolated page, with lookup cancellation calls/restoration, axe and post-GC resource checks. This does not add a held-response
+cancellation assertion; the existing stale-response suites remain separate evidence. A single
 Python HTTP helper stays alive across all sizes. Each checkpoint creates a fresh disposable synthetic share and
 anchor context, publishes the retained two-document fixture through the actual store, retries the committed save
 through HTTP without changing history, and renders a PDF with pinned Chromium through the actual renderer. A simulated
@@ -67,8 +68,8 @@ share filing interruption queues the original locally; HTTP retry must transfer 
 second render, and conflicting source must leave the original untouched. Only the diagnostic executable wrapper
 receives container flags; the production renderer and its resource restrictions are unchanged. Original fixtures
 and all prior assertions remain. Linux descriptors, threads, child processes, live Python allocation, RSS and
-checkpoint durations are recorded. No renderer child may remain; descriptors/threads and post-GC allocation must
-remain bounded. RSS is reported separately, not confused with live allocation or Windows handles.
+checkpoint durations are recorded. No direct renderer child may remain; this counter alone does not prove the absence of orphaned descendants. Descriptors/threads and post-GC allocation must remain bounded. Failure cleanup terminates only the diagnostic
+helper's isolated process group with bounded TERM/KILL waits. RSS is reported separately, not confused with live allocation or Windows handles.
 
 The helper is persistent, but each synthetic share is a fresh independent scenario removed after verification;
 this is not a two-workstation/SMB test or continuous growth of one issued case. Repeated report/import/helper work

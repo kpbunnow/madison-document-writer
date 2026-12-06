@@ -17,7 +17,28 @@ function helperPeer(root, folder, chrome) {
   fs.closeSync(log);
   let failed;
   child.on("error", (error) => (failed = error));
+  child.stdin.on("error", (error) => (failed = error));
   const exited = new Promise((resolve) => child.once("close", (code) => resolve(code)));
+  async function waitExit(ms) {
+    let timer;
+    try {
+      return await Promise.race([
+        exited,
+        new Promise((_, reject) => (timer = setTimeout(() => reject(Error("Diagnostic helper did not exit")), ms))),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function signalOwned(signal) {
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, signal);
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
+  }
   async function request(data) {
     if (failed) throw failed;
     assert.equal(child.exitCode, null, "diagnostic helper exited early");
@@ -48,7 +69,7 @@ function helperPeer(root, folder, chrome) {
         const result = await request({ close: true });
         assert.equal(result.closed, true);
         child.stdin.end();
-        assert.equal(await exited, 0);
+        assert.equal(await waitExit(10000), 0);
         const first = samples[0],
           last = samples.at(-1);
         assert.ok(first && last, "the persistent helper must actually run");
@@ -56,14 +77,15 @@ function helperPeer(root, folder, chrome) {
         assert.ok(last.pythonLiveBytes <= first.pythonLiveBytes + 8 * 1024 * 1024, "helper allocations must plateau after GC");
         return { passed: true, samples };
       } finally {
-        if (child.exitCode === null && child.pid) {
+        if (child.exitCode === null) {
+          signalOwned("SIGTERM");
           try {
-            process.kill(-child.pid, "SIGTERM");
-          } catch (error) {
-            if (error.code !== "ESRCH") throw error;
+            await waitExit(5000);
+          } catch {
+            signalOwned("SIGKILL");
+            await waitExit(5000);
           }
         }
-        await exited;
       }
     },
   };

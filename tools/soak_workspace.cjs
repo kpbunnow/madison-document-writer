@@ -116,7 +116,7 @@ async function run(config) {
       const phase = { caseCount, passed: false, samples: [] };
       report.phases.push(phase);
       const axe = async (page) => {
-        await page.addScriptTag({ content: fs.readFileSync(require.resolve("axe-core"), "utf8") });
+        if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: fs.readFileSync(require.resolve("axe-core"), "utf8") });
         const result = await page.evaluate(async () =>
           window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } }),
         );
