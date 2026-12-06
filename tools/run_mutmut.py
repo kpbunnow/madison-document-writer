@@ -42,6 +42,7 @@ STAGE = ROOT / "build/mutmut"
 LINKED = ("tests", "tools", "policy", "app", "docs", "helper", "version.json", "package.json", "CHANGELOG.md")
 GENERATED = "build/generated"
 BUILT = (GENERATED, "build/dist")  # test-build inputs and the built page some suites open
+RESULTS = "build/test-results"  # suites write corpora here; a private folder, never the repository's
 IMPORT_PATH = ("tools", "policy", "tests/unit", "tests/fixtures", GENERATED)
 # mutmut's statuses (mutmut.stats.status_by_exit_code). A segfault or a type-check rejection is a detected mutant.
 DETECTED = ("killed", "caught by type check", "segfault")
@@ -96,12 +97,14 @@ def stage(table, files, tests, root=ROOT, target=STAGE):
     (target / "build").mkdir()
     for name in BUILT:
         (target / name).symlink_to(root / name)
+    (target / RESULTS).mkdir()
+    (target / RESULTS / ".keep").write_text("", encoding="utf-8")
     settings = {k: v for k, v in table.items() if k != "groups"}
     settings.update(
         source_paths=["src"],
         only_mutate=[staged_name(p) for p in files],
         pytest_add_cli_args_test_selection=list(tests),
-        also_copy=[n for n in LINKED if n != "tests"] + list(BUILT),
+        also_copy=[n for n in LINKED if n != "tests"] + [*BUILT, RESULTS],
     )
     (target / "pyproject.toml").write_text("[tool.mutmut]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in settings.items()), encoding="utf-8")
     return target

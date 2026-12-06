@@ -156,6 +156,9 @@ class Staging(unittest.TestCase):
             self.assertFalse((target / "src/rule.py").is_symlink(), "mutants are written to a copy, never the repository")
             for name in (*runner.LINKED, *runner.BUILT):
                 self.assertTrue((target / name).is_symlink(), name)
+            self.assertTrue((target / runner.RESULTS).is_dir())
+            self.assertFalse((target / runner.RESULTS).is_symlink(), "suites must not write into the repository's results")
+            self.assertFalse((root / runner.RESULTS).exists())
             settings = tomllib.loads((target / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
             self.assertEqual(settings["source_paths"], ["src"])
             self.assertEqual(settings["only_mutate"], ["src/rule.py"])
