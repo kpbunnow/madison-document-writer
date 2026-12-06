@@ -135,7 +135,8 @@ FULL_BASELINE
   `citation_pricing` and `reporting_index` into a traced namespace and compare the order of their internal calls with a
   frozen reference; mutmut's trampolines replace those calls, so their clean run fails once those modules are mutated.
   Both still run in every gate.
-- `audit_helper_shared_rules.py` is not selected. mutmut runs every selected suite in one pytest process, where it reads
-  `server.PORT` after other suites have moved it; the gate runs each suite in its own process. It tests `server.py`,
-  which is not mutated.
+- `audit_helper_shared_rules.py`, `audit_malformed_input_rules.py` and `audit_public_errors_rules.py` are not selected.
+  mutmut runs every selected suite in one pytest process, where they read server state (such as `server.PORT`) that
+  other suites leave changed; the gate runs each suite in its own process. They test `server.py`, which is not mutated.
+  With them left out, the selected suites pass together in one process.
 - A score is the strength of the selected suites against these mutation operators; it does not prove the rules correct.
