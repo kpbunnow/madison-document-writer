@@ -1,0 +1,8 @@
+[tool.mutmut]
+mutate_only_covered_lines = true
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
+
+[tool.mutmut.groups.core]
+minimum = 80
+files = ["helper/pricing_amounts.py", "helper/cash_validation.py", "helper/citation_disposition.py"]
+tests = ["tests/unit/audit_citation_pricing_rules.py", "tests/unit/audit_citation_base_rules.py", "tests/unit/audit_calculation_phases.py", "tests/unit/audit_pinned_controls.py", "tests/unit/audit_pricing_boundaries.py", "tests/unit/audit_r32_pricing.py", "tests/unit/audit_r30_helper.py", "tests/unit/audit_r31_policy.py", "tests/unit/audit_r34.py", "tests/unit/audit_weights_measures.py", "tests/unit/audit_policy_mirrors.py", "tests/unit/audit_store_validation_phases.py", "tests/unit/audit_r33_snow.py", "tests/unit/audit_r32_minor.py", "tests/unit/audit_due_date_rules_helper.py", "tests/unit/audit_citation_only_closure.py"]
