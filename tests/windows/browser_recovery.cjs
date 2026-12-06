@@ -41,6 +41,8 @@ const report = {
   passed: false,
   platform: process.platform,
   sourceCommit: originalSource.sourceCommit,
+  sourceInputsSha256: originalSource.verifiedInputsSha256,
+  drillRun: process.env.DW_RECOVERY_DRILL_RUN || null,
   sourceClean: originalSource.sourceClean,
   runtimeHashes,
   identity: { run: process.env.GITHUB_RUN_ID || "local", attempt: process.env.GITHUB_RUN_ATTEMPT || "1" },
@@ -59,7 +61,11 @@ let combined,
   failRead = false;
 const profile = path.join(work, "chromium-profile");
 const privateSession = path.join(work, "profile", "MadisonDocWriter", ".helper-session.json");
-const check = (scenario) => report.checks.push({ scenario, passed: true });
+let mark = Date.now();
+const check = (scenario) => {
+  report.checks.push({ scenario, passed: true, ms: Date.now() - mark }); // elapsed for this scenario, for the recovery drill
+  mark = Date.now();
+};
 async function stopHelper() {
   if (!helper || helper.exitCode !== null) return;
   const stopped = new Promise((resolve) => helper.once("exit", resolve));
@@ -181,6 +187,7 @@ async function snapshot(page) {
   base = "http://127.0.0.1:" + port;
   await startHelper(port);
   let page = await open();
+  mark = Date.now();
   await page.evaluate(
     async ({ queued, name }) => {
       WriterState.CASES = [
@@ -302,7 +309,9 @@ async function snapshot(page) {
   context = null;
   const restoredProfile = path.join(work, "restored-profile");
   page = await open(restoredProfile);
+  const restoreStarted = Date.now();
   assert.equal(await page.evaluate((value) => restoreWorkspaceBackup(value), backup), true);
+  report.workspaceRestoreMs = Date.now() - restoreStarted;
   assert.deepEqual(await snapshot(page), expected);
   await crashBrowser();
   page = await open(restoredProfile);
