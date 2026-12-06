@@ -32,12 +32,12 @@ from recovery_drill import CASE_DIR, NAME, Drill
 def resources():
     """Actual Linux descriptors/RSS and live Python allocation; never Windows handle evidence."""
     gc.collect()
-    status = Path("/proc/self/status").read_text()
+    status = Path("/proc/self/status").read_text(encoding="utf-8")
     rss = next(line.split()[1] for line in status.splitlines() if line.startswith("VmRSS:"))
     children = []
     for task in Path("/proc/self/task").iterdir():
         try:
-            children.extend((task / "children").read_text().split())
+            children.extend((task / "children").read_text(encoding="utf-8").split())
         except FileNotFoundError:
             pass
     return {
@@ -61,7 +61,7 @@ class Peer:
         self.work = Path(self.temp.name)
         # Only the diagnostic executable wrapper receives Linux container flags. Production renderer stays unchanged.
         self.wrapper = self.work / "chromium"
-        self.wrapper.write_text("#!/bin/sh\nexec " + self.shell_quote(chrome) + ' --no-sandbox --disable-dev-shm-usage "$@"\n')
+        self.wrapper.write_text("#!/bin/sh\nexec " + self.shell_quote(chrome) + ' --no-sandbox --disable-dev-shm-usage "$@"\n', encoding="utf-8")
         self.wrapper.chmod(0o700)
         self.count = 0
         tracemalloc.start()
