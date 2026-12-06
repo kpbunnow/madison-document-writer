@@ -22,13 +22,9 @@ authorization; guarded automation must enforce the development standard and cann
 bypass protection.
 
 Before submitting a development PR, run targeted local checks for the changed
-behavior and record their actual results. A local full gate is optional; GitHub's
-Full gate and PR format must pass on the exact current head of the PR merged into main.
-Approved, related review PRs may use one integration PR under
-`docs/developer/INTEGRATION-BATCHES.md`; constituent PRs do not need repeated full gates
-after each main advance. Include current main and review the full combined scope.
-The automatic post-merge main gate may continue asynchronously; report it as pending and investigate
-failures when reported, fixing forward through a new PR. See DEVELOPMENT-STANDARD.md.
+behavior and record their actual results. A local full gate is optional. GitHub's
+Full gate and PR format must pass on the exact current head merged into main; the
+merge, integration-batch and post-merge rules are in DEVELOPMENT-STANDARD.md.
 
 Run the existing full gate before proposing a release. Keep measured browser runs
 serial. Packaging requires current passing evidence for the exact source and runtime;

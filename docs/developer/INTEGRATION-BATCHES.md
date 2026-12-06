@@ -38,4 +38,4 @@ The automatic full gate on the resulting main commit may run asynchronously. Rep
 
 ## Existing GitHub protection
 
-Keep existing required checks and branch protection. An integration PR runs the same Full gate and PR format as a direct PR, so this procedure does not require weaker server rules. Where protection settings cannot be inspected, report that limitation; do not claim enforcement was verified or work around a server refusal. DEVELOPMENT-STANDARD.md records the current observed protection status.
+An integration PR runs the same required checks as a direct PR and needs no weaker server rules. Deliver it with an ordinary merge commit; squash or rebase would break the member-ancestry checks above. The current protection settings and how to report them are in [DEVELOPMENT-STANDARD.md](DEVELOPMENT-STANDARD.md#merge-policy-and-approved-integration-batches).

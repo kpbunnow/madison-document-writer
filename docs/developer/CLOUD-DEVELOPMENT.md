@@ -45,7 +45,7 @@ for the synthetic local baseline tests.
 
 ## Verification and checkpoints
 
-Before a development PR, run targeted local checks for the changed behavior and record actual outcomes. A local full-gate or baseline run is optional. GitHub's Full gate and PR format must pass on the exact head of the PR merged into main. Approved, related review PRs may share one integration PR under INTEGRATION-BATCHES.md; constituent PRs do not need repeated full gates as main advances. Automatic main verification may continue asynchronously after merge; report pending status/run link and investigate failures when reported.
+Before a development PR, run targeted local checks for the changed behavior and record actual outcomes. A local full-gate run is optional. The merge rules (exact-head Full gate, integration batches, post-merge follow-up) are in [DEVELOPMENT-STANDARD.md](DEVELOPMENT-STANDARD.md#verification-and-merge-review).
 
 For a full local verification or release-evidence run:
 

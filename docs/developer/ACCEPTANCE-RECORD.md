@@ -199,7 +199,7 @@ All items below remain OPEN. They apply to R58, the release that first packages 
 
 ## Writer workflow and screen consistency (R59)
 
-All items below remain OPEN. Automated Chromium checks do not establish staff, legal or native acceptance. See docs/developer/R59-REVIEW.md.
+All items below remain OPEN. Automated Chromium checks do not establish staff, legal or native acceptance. See docs/history/R59-REVIEW.md.
 
 | ID | Required City check | Status | Evidence and signoff |
 | --- | --- | --- | --- |
