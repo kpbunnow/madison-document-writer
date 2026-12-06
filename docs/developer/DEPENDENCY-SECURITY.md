@@ -4,6 +4,67 @@ Living record of dependency security reviews, advisory applicability and monitor
 commit it started from. Release and helper identities are unchanged by dependency maintenance until a release is
 separately assigned.
 
+## 2026-12-05 SBOM, reachability and provenance review
+
+Starting main: `8b73ed6258768d7d6cf078ec5ae81319e17f13de`. This is item 8 of the December 5 remaining-improvements
+backlog, dependency half. No dependency is changed by this review.
+
+**SBOM.** `python tools/sbom.py --check` writes a deterministic CycloneDX 1.6 document to
+`build/sbom/madison-document-writer.cdx.json` (ignored by Git) and fails when the inventory is incomplete or
+inconsistent. `tests/unit/audit_sbom.py` runs that check in every gate. The document has 201 components:
+
+| Use           | Count | Contents                                                                                                                                                                                |
+| ------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deployed`    |    13 | The four runtime-lock requirements and their four vendored wheels; vendored rfc8785 source; Leaflet 1.9.4 script and styles; the language-access font; CPython 3.14.10 |
+| `development` |   180 | Every npm lockfile package (161); requirements-bootstrap and requirements-dev; Node.js 24.22.3; Chromium 159.0.8154.6 (revision 1255) driven by Playwright 1.65.2 |
+| `analysis`    |     5 | tools/analysis-requirements.txt                                                                                                                                                       |
+| `platform`    |     3 | Windows, Edge or Chrome, Outlook: City-provided and not pinned here                                                                                                                    |
+
+Every npm entry carries its registry SHA-512, and every Python requirement carries the hashes its manifest requires.
+Every vendored file carries its SHA-256.
+
+**Actual reachable use.** These results are measured by the SBOM check, not assumed:
+
+- The helper imports exactly two third-party modules, `rfc8785` and `usaddress`. Both are in the runtime lock, and
+  `usaddress` brings `python-crfsuite` and `probableparsing`.
+- No browser module imports a package. 1,251 import specifiers were read, and all are relative.
+- The page therefore ships no npm code. The only third-party code in the bundle is vendored Leaflet.
+- Every vendored wheel's SHA-256 is one the runtime lock allows, and every runtime requirement has its wheel.
+
+**Advisories.** `npm audit` (lockfile, Node 24.22.3 / npm 11.19.1) reports 0 vulnerabilities across 161
+packages. `tools/check_dependency_advisories.py` reports no findings and no unavailable source. This time the
+Dependabot alerts **were read**, with the session's GitHub token: 0 open, and 0 in any state. Without a token the tool
+still says "not read", never "clean".
+
+**Provenance.**
+
+| Item                                                    | Check                                                               | Result                                                                                                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4 vendored wheels                                       | SHA-256 against PyPI's published digest for the same filename       | All four match. None is yanked. Upload dates: probableparsing 2016-12-19, rfc8785 2024-09-27, usaddress 2025-08-07, python-crfsuite (cp314 win_amd64) 2025-12-23             |
+| Vendored rfc8785 source                                 | Byte comparison with the files inside the vendored wheel            | `__init__.py`, `_impl.py`, `py.typed` and LICENSE are identical                                                                                                             |
+| `app/assets/leaflet.js`                                 | Byte comparison with `dist/leaflet.js` in the npm 1.9.4 tarball     | Identical. The tarball's SHA-512 equals the registry's published integrity. 1.9.4 is the current `latest` release                                                           |
+| `app/assets/leaflet.css`                                | The same comparison                                                 | **Four declarations differ.** Three `url(images/…)` backgrounds and the legacy VML `behavior` are set to `none`, so the offline page requests no file that is not shipped. The SBOM records this as a local modification |
+| `LEAFLET-LICENSE.txt`                                   | Comparison with the tarball's LICENSE                               | Identical                                                                                                                                                                   |
+| npm registry signatures (`npm audit signatures`)        | Sigstore/TUF verification                                           | **Not checked: HTTP 403.** The container's network policy refuses the TUF metadata fetch. This is not a pass                                                                |
+| Build provenance (SLSA attestations) for npm and PyPI   | —                                                                   | Not checked. It needs the same Sigstore infrastructure                                                                                                                      |
+
+**Supported versions.**
+
+- **Runtime lock.** All four runtime packages and pip 26.3 are the latest releases.
+- **CPython.** 3.14.10 is the newest stable 3.14 patch.
+- **Node.js.** 24.23.0 exists. It is not marked as a security release, so 24.22.3 stays until a release-maintenance
+  change.
+- **npm.** Every direct development dependency is current except prettier (3.10.1, latest 3.10.2). That is a
+  formatting tool and a patch release with no advisory. It is left for a dependency PR with its own exact-head gate,
+  because a formatter update can change formatting checks.
+- **Python development and analysis.** These are behind: hypothesis, mypy (1.19.1, latest 2.4.1 — a major version),
+  mypy_extensions, pathspec, typing_extensions, librt, mando and coverage. Dependabot's open PR #651 covers five of them
+  (hypothesis, mypy-extensions, typing-extensions, librt, coverage). It needs the usual exact-head full gate. The mypy
+  major upgrade needs its own review of the checked Python cohort. None of these is deployed, and none has an advisory.
+
+Packaging and deployment remain separately authorized release work. This review changes no lockfile and no installed
+file.
+
 ## 2026-12-05 review
 
 Starting main: `aea46d12b195c5c518261d47db4793e98694c97b`.
