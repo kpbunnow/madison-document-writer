@@ -278,12 +278,14 @@ class Main(unittest.TestCase):
 
     def test_module_reports_are_combined_and_a_missing_one_fails(self):
         scored = Scoring.GROUPS
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, patch.object(runner, "configuration", return_value=({}, scored)):
             reports = Path(folder) / "reports"
             reports.mkdir()
             for module, found in (("rule", results("rule", killed=9, survived=1)), ("other", results("other", survived=1))):
                 report = runner.module_scores(scored, found, {f"helper/{module}.py"})
-                (reports / f"{module}.json").write_text(json.dumps({"passed": True, "base": None, "modules": report}), encoding="utf-8")
+                (reports / f"{module}.json").write_text(
+                    json.dumps(runner.evidence.envelope(report, "abc123", runner.verdict(report), runner.evidence.context(ROOT))), encoding="utf-8"
+                )
             summary = Path(folder) / "summary.md"
             arguments = ["--combine", str(reports), "--changed-from", "abc123", "--summary", str(summary)]
             with patch("builtins.print"):
@@ -295,7 +297,15 @@ class Main(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "no trustworthy mutation result for: fee"):
                 runner.main([*arguments, "--expect", '["rule", "fee"]'])
             (reports / "rule.json").write_text(
-                json.dumps({"modules": runner.module_scores(scored, results("rule", killed=1, survived=9), {"helper/rule.py"})}), encoding="utf-8"
+                json.dumps(
+                    runner.evidence.envelope(
+                        runner.module_scores(scored, results("rule", killed=1, survived=9), {"helper/rule.py"}),
+                        "abc123",
+                        False,
+                        runner.evidence.context(ROOT),
+                    )
+                ),
+                encoding="utf-8",
             )
             with patch("builtins.print"):
                 self.assertEqual(runner.main([*arguments, "--expect", '["rule"]']), 1)
@@ -331,6 +341,7 @@ class Main(unittest.TestCase):
         ):
             runner.main(["--module", "pricing_amounts", "--time-budget", "1"])
 
+    @unittest.skipUnless(os.name == "posix", "mutmut workers require POSIX; Linux CI exercises process-group termination")
     def test_the_budget_stops_mutmut_and_its_workers(self):
         original = runner.subprocess.Popen
         # A parent that starts a worker of its own, as mutmut does, and outlives the budget.

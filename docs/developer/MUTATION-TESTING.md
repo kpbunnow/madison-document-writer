@@ -12,11 +12,15 @@ cannot mutate; the hand-seeded pilot (`tools/mutation_pilot.py`) still covers se
 ```
 pip install --require-hashes -r requirements-dev.txt   # mutmut, pytest and their pinned dependencies
 DW_TEST_BUILD=1 python tools/build.py
-python tools/run_mutmut.py [--group core] [--module snow_rules] [--changed-from origin/main] [--time-budget 150] [--summary out.md] [--json out.json]
+python tools/run_mutmut.py [--group core] [--module snow_rules] [--changed-from origin/main] [--time-budget 150] [--summary build/mutmut-summary.md] [--json build/mutmut-report.json]
 python tools/run_mutmut.py --list-modules --changed-from origin/main    # the selection, as JSON
 python tools/run_mutmut.py --combine reports/ --expect '["snow_rules"]'  # merge per-module JSON reports and decide
 python tools/run_mutmut.py --show cash_validation.x__legacy_entry__mutmut_3   # one mutant's change, from the last run
 ```
+
+Actual mutmut execution requires POSIX/Linux (including WSL); native Windows execution is refused before spawning.
+Pure configuration/receipt checks remain separate from engine execution. The process-group timeout regression runs
+on POSIX; this is not native Windows acceptance.
 
 Run it through the runner, not `mutmut run` at the repository root. The helper's modules are flat (tests
 `import citation_pricing`), and mutmut 3 names a mutant by its path below `.`, `src/` or `source/`. At the root, a
@@ -47,10 +51,10 @@ A blocking module fails below the group minimum. A core module measured below 80
 until its tests reach 80%. Then the floor is removed and the module needs 80%. A floor may only rise or be removed; it is
 never lowered to pass the check, and the configuration refuses a floor at or above the minimum.
 
-| Group | Minimum | Blocking | Modules |
-| --- | ---: | --- | --- |
-| `core` | 80%, or the module's floor while below 80% | Yes | `citation_pricing`, `pricing_amounts`, `pricing_validation`, `cash_validation` (pricing, penalties, deposits); `snow_rules`, `admin_rules`, `citation_disposition` (legal-hold, administrative and closure rules); `issuance_validation`, `visit_validation`, `publication_validation`, `history_validation`, `correction_history` (issued-record validation) |
-| `workflow` | 70% | No (report-only at first) | `inspector_cases`, `workflow_helper`, `reporting_index`, `projection_rows`, `projection_values`, `case_projection`, `special_documents` |
+| Group      |                                    Minimum | Blocking                  | Modules                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | -----------------------------------------: | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`     | 80%, or the module's floor while below 80% | Yes                       | `citation_pricing`, `pricing_amounts`, `pricing_validation`, `cash_validation` (pricing, penalties, deposits); `snow_rules`, `admin_rules`, `citation_disposition` (legal-hold, administrative and closure rules); `issuance_validation`, `visit_validation`, `publication_validation`, `history_validation`, `correction_history` (issued-record validation) |
+| `workflow` |                                        70% | No (report-only at first) | `inspector_cases`, `workflow_helper`, `reporting_index`, `projection_rows`, `projection_values`, `case_projection`, `special_documents`                                                                                                                                                                                                                       |
 
 Not mutated:
 
@@ -78,7 +82,7 @@ The selection:
 
 - a changed grouped module is mutated;
 - a changed suite selects every module of each group that lists it, because weakening a test changes no module;
-- a changed `pyproject.toml` or runner selects every group;
+- a changed configuration, workflow, runner, evidence owner or frozen tool/build input selects every group;
 - anything else reports "nothing to mutate".
 
 The check fails when a selected blocking module scores below what it needs, when its run is not trustworthy, or when it
@@ -100,12 +104,12 @@ Starting main: `aa1f5a4`. mutmut 3.10.0, pytest 9.2.0, Python 3.14.10, synthetic
 The first run selected the Python suites that exercise pricing and closure (16 suites). The new suites
 `audit_deposit_amount_rules.py` and `audit_citation_disposition_rules.py` were added for the second.
 
-| Module | Mutants | Before | After |
-| --- | ---: | ---: | ---: |
-| `pricing_amounts.py` | 313 | 91.4% (27 survived) | 98.4% (5) |
-| `cash_validation.py` | 508 | 90.9% (46) | 97.2% (14) |
-| `citation_disposition.py` | 405 | 71.5% (115) | 100% (0) |
-| All three | 1,226 | 84.6% (188) | 98.5% (19) |
+| Module                    | Mutants |              Before |      After |
+| ------------------------- | ------: | ------------------: | ---------: |
+| `pricing_amounts.py`      |     313 | 91.4% (27 survived) |  98.4% (5) |
+| `cash_validation.py`      |     508 |          90.9% (46) | 97.2% (14) |
+| `citation_disposition.py` |     405 |         71.5% (115) |   100% (0) |
+| All three                 |   1,226 |         84.6% (188) | 98.5% (19) |
 
 Weak assertions the survivors showed:
 
@@ -130,15 +134,15 @@ Weak assertions the survivors showed:
 
 The 19 that still survive are equivalent mutants; no input can tell them apart from the original:
 
-| Mutants | Why they are equivalent |
-| --- | --- |
-| `cash_validation`: default `authoringVersion` 0 changed to 1 (5) | Every threshold is 5, 6 or 8; 0 and 1 are both below all of them |
-| `cash_validation`: recital default `""` changed to `"XXXX"` or `None` (5) | Read only after the recital is known to contain "1st", or the default contains no `$`, "1st" or "2nd" |
-| `cash_validation`: `allowZeroBaseDeposits` default `False` changed to `None` (2) | `not None` equals `not False` |
-| `cash_validation`: fallback tier default (2) | Fallback entries are built with tiers |
-| `pricing_amounts`: `float("inf")` changed to `float("INF")` (1) | The same value |
-| `pricing_amounts`: the `"mandatory"` spelling (2) | A mandatory entry has no measurements and no measured kind, so it reaches `None` either way |
-| `pricing_amounts`: `policy()` delegate arguments (2) | `citation_pricing.policy()` takes no arguments |
+| Mutants                                                                          | Why they are equivalent                                                                               |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `cash_validation`: default `authoringVersion` 0 changed to 1 (5)                 | Every threshold is 5, 6 or 8; 0 and 1 are both below all of them                                      |
+| `cash_validation`: recital default `""` changed to `"XXXX"` or `None` (5)        | Read only after the recital is known to contain "1st", or the default contains no `$`, "1st" or "2nd" |
+| `cash_validation`: `allowZeroBaseDeposits` default `False` changed to `None` (2) | `not None` equals `not False`                                                                         |
+| `cash_validation`: fallback tier default (2)                                     | Fallback entries are built with tiers                                                                 |
+| `pricing_amounts`: `float("inf")` changed to `float("INF")` (1)                  | The same value                                                                                        |
+| `pricing_amounts`: the `"mandatory"` spelling (2)                                | A mandatory entry has no measurements and no measured kind, so it reaches `None` either way           |
+| `pricing_amounts`: `policy()` delegate arguments (2)                             | `citation_pricing.policy()` takes no arguments                                                        |
 
 ### Full baseline
 
@@ -146,27 +150,27 @@ Every grouped module on `aa1f5a4` plus this change, run locally in three serial 
 `--group`), combined with `--combine`. The guard plugin passed in each batch. Core took 39 and 19 minutes; the workflow
 batch reached the 2-hour local limit with the three projection modules partly tested.
 
-| Module | Group | Killed | Survived | Timed out | Score | Result |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| `citation_disposition` | core | 405 | 0 | 0 | 100.0% | pass |
-| `pricing_amounts` | core | 308 | 5 | 0 | 98.4% | pass |
-| `cash_validation` | core | 494 | 14 | 0 | 97.2% | pass |
-| `issuance_validation` | core | 316 | 18 | 0 | 94.6% | pass |
-| `visit_validation` | core | 557 | 90 | 0 | 86.1% | pass |
-| `pricing_validation` | core | 609 | 135 | 0 | 81.9% | pass |
-| `publication_validation` | core | 734 | 174 | 0 | 80.8% | pass |
-| `citation_pricing` | core | 808 | 229 | 0 | 77.9% | floor 77.9% |
-| `history_validation` | core | 663 | 204 | 0 | 76.5% | floor 76.5% |
-| `snow_rules` | core | 568 | 202 | 0 | 73.8% | floor 73.8% |
-| `correction_history` | core | 261 | 139 | 0 | 65.2% | floor 65.2% |
-| `admin_rules` | core | 197 | 181 | 0 | 52.1% | floor 52.1% |
-| `special_documents` | workflow | 764 | 190 | 0 | 80.1% | pass |
-| `reporting_index` | workflow | 223 | 64 | 0 | 77.7% | pass |
-| `inspector_cases` | workflow | 137 | 63 | 0 | 68.5% | below 70% (report only) |
-| `workflow_helper` | workflow | 109 | 60 | 0 | 64.5% | below 70% (report only) |
-| `projection_rows` | workflow | 399 | 66 | 0 | 85.8% | partial: 465 of 2,477 tested |
-| `case_projection` | workflow | 249 | 62 | 0 | 80.1% | partial: 311 of 1,879 tested |
-| `projection_values` | workflow | 13 | 29 | 2 | 29.5% | partial: 44 of 172 tested |
+| Module                   | Group    | Killed | Survived | Timed out |  Score | Result                       |
+| ------------------------ | -------- | -----: | -------: | --------: | -----: | ---------------------------- |
+| `citation_disposition`   | core     |    405 |        0 |         0 | 100.0% | pass                         |
+| `pricing_amounts`        | core     |    308 |        5 |         0 |  98.4% | pass                         |
+| `cash_validation`        | core     |    494 |       14 |         0 |  97.2% | pass                         |
+| `issuance_validation`    | core     |    316 |       18 |         0 |  94.6% | pass                         |
+| `visit_validation`       | core     |    557 |       90 |         0 |  86.1% | pass                         |
+| `pricing_validation`     | core     |    609 |      135 |         0 |  81.9% | pass                         |
+| `publication_validation` | core     |    734 |      174 |         0 |  80.8% | pass                         |
+| `citation_pricing`       | core     |    808 |      229 |         0 |  77.9% | floor 77.9%                  |
+| `history_validation`     | core     |    663 |      204 |         0 |  76.5% | floor 76.5%                  |
+| `snow_rules`             | core     |    568 |      202 |         0 |  73.8% | floor 73.8%                  |
+| `correction_history`     | core     |    261 |      139 |         0 |  65.2% | floor 65.2%                  |
+| `admin_rules`            | core     |    197 |      181 |         0 |  52.1% | floor 52.1%                  |
+| `special_documents`      | workflow |    764 |      190 |         0 |  80.1% | pass                         |
+| `reporting_index`        | workflow |    223 |       64 |         0 |  77.7% | pass                         |
+| `inspector_cases`        | workflow |    137 |       63 |         0 |  68.5% | below 70% (report only)      |
+| `workflow_helper`        | workflow |    109 |       60 |         0 |  64.5% | below 70% (report only)      |
+| `projection_rows`        | workflow |    399 |       66 |         0 |  85.8% | partial: 465 of 2,477 tested |
+| `case_projection`        | workflow |    249 |       62 |         0 |  80.1% | partial: 311 of 1,879 tested |
+| `projection_values`      | workflow |     13 |       29 |         2 |  29.5% | partial: 44 of 172 tested    |
 
 Core: 5,920 of 7,311 mutants killed (81.0%). Workflow: 1,894 of the 2,430 tested (77.9%). One `inspector_cases` and one
 `reporting_index` mutant had no covering test.
@@ -201,5 +205,26 @@ mutants mutmut tried first, not a measurement of the module.
   `audit_case_containment.py`). mutmut runs every selected suite in one pytest process, where they read server state,
   such as `server.PORT`, that other suites leave changed; the gate runs each suite in its own process. They exercise
   rules through `server.py`, which is not mutated; the store-level suites exercise the same rules directly. Leaving them
-  out can only lower a score. With them left out, the selected suites pass together in one process.
+  out changes the set of covered lines and tested mutants; it can raise or lower the measured score. With them left out, the selected suites pass together in one process.
 - A score is the strength of the selected suites against these mutation operators; it does not prove the rules correct.
+
+## Receipt and threshold review
+
+Thresholds and recorded floors compare exact integer counts to the configured decimal percentage. Rounding is only
+for display: 79.96% does not meet 80%, even when the table displays 80.0%. No floor or minimum is lowered.
+
+Shards carry their exact source commit/clean state, maintained-input/configuration digests, pinned toolchain and
+workflow run/attempt. Each run verifies its source again after testing. Combining requires matching source, run and
+base scope, rejects duplicate modules, validates survivor/count consistency, and recomputes every policy field and
+verdict with the current configuration. A failed rerun invalidates its earlier output before work starts. Generated
+reports belong under build/ or outside maintained source; a combined output cannot be inside its own receipt folder.
+Old receipts without this envelope are historical evidence and cannot approve a new combined run. The two-hour
+Workspace/Reports/helper soak remains separate source-bound evidence, not a generated-mutation or release gate.
+
+The initial baseline table above used display-rounded percentages for acceptance. The corrected gate uses raw
+counts; in particular 568/770 is below the configured 73.8% snow floor and 663/867 is below the 76.5% history floor.
+Those original numbers remain dated evidence. Added public seasonal-content and history explanation boundary tests
+strengthen detection; no threshold is lowered and no equivalent mutant is silently excluded. Policy, fixture and
+vendored/frozen-tool changes also select the complete catalog because they can change what the selected tests detect.
+The receipt binds generated/runtime inputs and the actual staged deployment bytes, not only maintained files. The
+combining job rebuilds the expected inputs with frozen dependencies before validating receipts.

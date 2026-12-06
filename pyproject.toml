@@ -43,6 +43,7 @@ tests = [
     "tests/unit/audit_citation_pricing_rules.py",
     "tests/unit/audit_code_review_helper.py",
     "tests/unit/audit_deposit_amount_rules.py",
+    "tests/unit/audit_mutation_boundary_rules.py",
     "tests/unit/audit_due_date_rules_helper.py",
     "tests/unit/audit_filename_policy.py",
     "tests/unit/audit_helper_input_shapes.py",
