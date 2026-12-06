@@ -49,9 +49,9 @@ Host/Origin/fetch-site values.
 
 | Finding | Status | Evidence |
 | --- | --- | --- |
-| **A. Bootstrap secret reused across launches.** The bootstrap secret is stored in origin storage (`localStorage`) so a tab can reconnect. Before December 6, 2026 every launch reused the same secret. A replacement-served page could read it while the helper was stopped, and that secret then opened a full session on the next launch of the real helper. | **Fixed.** `helper_session.prepare` issues a new secret on every launch; a secret read while the helper is stopped is from a finished launch and is refused. A damaged or shared session file is still refused, not silently replaced. | Reproduced before the fix: a Chromium page from a second server on the same port read the stored value, and `audit_r50_session.py::test_a_bootstrap_secret_from_an_earlier_launch_is_refused` received HTTP 200 for the earlier launch's secret. After the fix it receives 403, and the current launch's secret still returns the current token. The two earlier assertions that the secret survives a restart were deliberately reversed. |
-| **B. An open tab sends its token and request body to a replacement listener.** `helper_transport.authFetch` does not authenticate the peer per request. | **Narrowed, still open.** The token sent is the stopped helper's token and opens nothing on the next launch. The request body (case or draft data) and the replacement's response are not protected. A replacement can return a forged success, so a save could appear confirmed. | Request-layer probe recorded in [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md); not a native exploit demonstration. |
-| **C. A replacement-served page reads origin storage.** IndexedDB drafts and other origin data are readable by any page served at the origin. | **Open, design limit.** No header or token change protects stored data from same-origin code. | Same Chromium reproduction as A. |
+| **A. Bootstrap secret reused across launches.** The bootstrap secret is stored in origin storage (`localStorage`) so a tab can reconnect. Before December 6, 2026 every launch reused the same secret. A replacement-served page could read it while the helper was stopped, and that secret then opened a full session on the next launch of the real helper. | **Fixed for passive theft.** `helper_session.prepare` issues a new secret on every launch; a secret read while the helper is stopped is from a finished launch and is refused. A damaged or shared session file is still refused, not silently replaced. **Not fixed:** code the replacement leaves at the origin, such as a service worker or a long-lived cached response, can run when the real helper returns and read the next launch's token or secret. That case belongs to C. | Reproduced before the fix: a Chromium page from a second server on the same port read the stored value, and `audit_r50_session.py::test_a_bootstrap_secret_from_an_earlier_launch_is_refused` received HTTP 200 for the earlier launch's secret. After the fix it receives 403, and the current launch's secret still returns the current token. The two earlier assertions that the secret survives a restart, and the browser restart scenario that reconnected a tab with the earlier secret, were deliberately changed: the browser scenario now shows the earlier secret refused and recovery after the launcher's new window. Independent AI review (not human or City review) found no other storage path for a surviving secret. |
+| **B. An open tab sends its token and request body to a replacement listener.** `helper_transport.authFetch` does not authenticate the peer per request. | **Still open.** The token sent is the stopped helper's per-process token and opens nothing on the next launch (already true before December 6). The request body (case or draft data) and the replacement's response are not protected. A replacement can return a forged success, so a save could appear confirmed. | Request-layer probe recorded in [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md); not a native exploit demonstration. |
+| **C. A replacement-served page reads or plants origin data.** IndexedDB drafts and other origin data are readable by any page served at the origin, and it can register a service worker or cache responses that outlive it. | **Open, design limit.** No header or token change protects stored data from same-origin code, and the helper does not currently unregister workers or clear the origin cache. | Same Chromium reproduction as A. |
 
 Strong closure of B and C requires a reviewed origin/transport design: for example, authenticated HTTPS with a
 City-approved certificate/private-key lifecycle, or a trusted local application origin and peer-bound channel. Either
@@ -59,8 +59,8 @@ must address profile/storage migration, old-helper refusal, crash/restart/reconn
 behavior, and keep secrets and case bodies off unconfirmed connections. A per-request HMAC or response signature would
 narrow B (forged success would be detected) but not C, and must not be described as full closure. Do not introduce
 custom cryptography, silently downgrade to raw HTTP, invent production keys or change release trust to clear these
-findings. The practical deployment mitigation meanwhile is the account boundary: on a single-user inspector PC with no
-untrusted local processes, the threat assumption does not arise.
+findings. The practical deployment mitigation meanwhile is the account boundary: a single-user inspector PC with no
+untrusted local processes reduces the exposure. It does not remove a hostile process already running as the inspector.
 
 ## Shared folder permissions
 
@@ -69,14 +69,14 @@ other. They do not stop an account that can write the files directly. Protection
 from NTFS/share permissions and the independent anchor, which IT configures and must verify natively; the item 5 hold
 means no new native exercise verifies them here.
 
-| Location | Inspectors need | Protects against a malicious writer by | Program-side check |
-| --- | --- | --- | --- |
-| Deployment program folder | Read and execute only | Write access limited to the release owner | Installer manifest/hash verification |
-| `Case JSON Files` | Read/write for the helper's cases | Nothing beyond account trust: any inspector account can rewrite cases | Per-case integrity chain and registry; changes outside the program are detected when the anchor is intact |
-| `Case JSON Files\_administration` | Read only | Write limited to administrators | Administration routes validate and record changes |
-| `Documents To Be Mailed And Recorded` | Read/write | Nothing beyond account trust | Original PDFs are bound to operation receipts; a re-render never replaces an original |
-| `Reporting GIS` | Read/write | Nothing beyond account trust | Reporting Index is a cache rebuilt from verified cases |
-| Integrity anchor folder | Create/append only; no modify or delete | Append-only ACL; the anchor is the trust root for detecting rollback | Damaged receipts make cases read-only until IT acts |
+| Location | Inspectors need | Protects against a malicious writer by | Program-side check | Status of the permission |
+| --- | --- | --- | --- | --- |
+| Deployment program folder | Read and execute only | Write access limited to the release owner | Installer manifest/hash verification | Documented requirement ([01-ARCHITECTURE.md](01-ARCHITECTURE.md), [04-PITFALLS.md](04-PITFALLS.md)); IT verifies before rollout |
+| `Case JSON Files` | Read/write for the helper's cases | Nothing beyond account trust: any inspector account can rewrite cases | Per-case integrity chain and registry; changes outside the program are detected when the anchor is intact | Required for normal work |
+| `Case JSON Files\_administration` | Read only; administrator accounts read/write | Write limited to administrators | Override receipts are compared with the citation; the snow letter keeps a change history | **Proposed, not yet a documented requirement.** Today the helper writes here as whichever account runs it, so an inspector with write access can create an override receipt: the named administrator is recorded text, not an authenticated identity. With the restriction, the same request from an inspector account fails with an ordinary file error. The City decides whether to restrict it |
+| `Documents To Be Mailed And Recorded` | Read/write | Nothing beyond account trust | Original PDFs are bound to operation receipts; a re-render never replaces an original | Required for normal work |
+| `Reporting GIS` | Read/write | Nothing beyond account trust | Reporting Index is a cache rebuilt from verified cases | Required for normal work |
+| Integrity anchor folder (locally configured by IT) | Create only; no modify or delete | Create-only ACL; the anchor is the trust root for detecting rollback | Damaged receipts make cases read-only until IT acts | Documented requirement; native proof open as [ACCEPTANCE-RECORD.md](ACCEPTANCE-RECORD.md) C6 |
 
 A synthetic permissions test cannot establish these ACLs; record native verification in ACCEPTANCE-RECORD.md.
 

@@ -76,13 +76,14 @@ def prepare(token: str, folder: str | Path | None = None) -> str:
     if path.exists():
         check_private(path)
         value = json.loads(path.read_text(encoding="utf-8"))
-        master = value["bootstrap"]
-        if not isinstance(master, str) or len(master) != 43:
+        previous = value["bootstrap"]
+        if not isinstance(previous, str) or len(previous) != 43:
             raise ValueError("The helper browser session file is invalid; preserve drafts and contact the administrator.")
     # A new bootstrap secret for every launch. While the helper is stopped, another local process can claim the
     # loopback port and serve a page at the same origin, which can read the secret the browser stored. A secret from an
     # earlier launch therefore opens nothing. The launcher's new window stores the current one, so open tabs reconnect
-    # by reloading after the shortcut starts the helper.
+    # by reloading after the shortcut starts the helper. The earlier value is only validated, so a damaged file is
+    # still refused rather than silently replaced. This does not stop code an attacker leaves running at the origin.
     master = secrets.token_urlsafe(32)
     fd, temp = tempfile.mkstemp(prefix=".session-", dir=folder)
     try:
