@@ -131,9 +131,10 @@ FULL_BASELINE
   scored, so a score says nothing about code without tests.
 - Suites that need a browser or a corpus written by a JavaScript suite (`audit_properties_helper.py`), and the two
   performance suites, are not selected.
-- `audit_calculation_phases.py` is not selected. It copies `citation_pricing`'s functions into a traced namespace
-  and compares the order of their internal calls with a frozen reference; mutmut's trampolines replace those calls, so
-  its clean run fails once `citation_pricing` is mutated. It still runs in every gate.
+- `audit_calculation_phases.py` and `audit_index_validation_phases.py` are not selected. They copy the live functions of
+  `citation_pricing` and `reporting_index` into a traced namespace and compare the order of their internal calls with a
+  frozen reference; mutmut's trampolines replace those calls, so their clean run fails once those modules are mutated.
+  Both still run in every gate.
 - `audit_helper_shared_rules.py` is not selected. mutmut runs every selected suite in one pytest process, where it reads
   `server.PORT` after other suites have moved it; the gate runs each suite in its own process. It tests `server.py`,
   which is not mutated.
