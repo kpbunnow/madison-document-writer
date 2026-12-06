@@ -1464,6 +1464,7 @@
     "tests/windows/browser_recovery.cjs",
     "tests/windows/interruption_recovery.py",
     "tools/analysis-requirements.txt",
+    "tools/browser_imports.cjs",
     "tools/browser_suite.cjs",
     "tools/build.py",
     "tools/build_icon.py",
