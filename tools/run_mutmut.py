@@ -15,7 +15,8 @@ This runner stages a mutation root in `build/mutmut/`:
   `mutants/` directory and runs pytest there.
 - A pyproject.toml with the root configuration, translated from `helper/` paths to `src/`.
 
-The import path for the run puts the mutated `src/` first and never contains the original helper folder. mutmut's own
+The import path for the run puts the mutated `src/` first and never contains the original helper folder; child
+processes see only the staged, unmutated `src/`. mutmut's own
 clean run must pass before any mutant is tried, and a forced-fail run must fail.
 
 Each group in `[tool.mutmut.groups]` names its files, the unit tests that exercise them and a minimum score. The score
@@ -114,7 +115,9 @@ def environment(target):
     # The staging links exist before Python starts. mutants/ does not, and an import-path entry that is missing at
     # startup is remembered as missing, so nothing would import from it. None of these entries holds a helper module.
     mutants = target / "mutants"
-    path = os.pathsep.join(str(target / p) for p in IMPORT_PATH)
+    # Last: the staged, unmutated helper, for suites that start a Python child process. mutmut puts the mutated copy
+    # first in its own process only, so a child runs the original code and can never kill a mutant.
+    path = os.pathsep.join([*(str(target / p) for p in IMPORT_PATH), str(target / "src")])
     return {**os.environ, "PYTHONPATH": path, "DW_REPO_ROOT": str(mutants), "TZ": "America/Chicago", "PYTHONDONTWRITEBYTECODE": "1"}
 
 

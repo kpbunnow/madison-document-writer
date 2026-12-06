@@ -179,6 +179,7 @@ class Staging(unittest.TestCase):
         self.assertNotIn("/stage/helper", entries)
         self.assertFalse(any(entry.endswith("/helper") for entry in entries))
         self.assertEqual(environment["DW_REPO_ROOT"], "/stage/mutants")
+        self.assertEqual(entries[-1], "/stage/src", "child processes import the staged, unmutated copy, last")
 
 
 class Main(unittest.TestCase):
