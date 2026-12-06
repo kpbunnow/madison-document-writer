@@ -79,8 +79,11 @@ def prepare(token: str, folder: str | Path | None = None) -> str:
         master = value["bootstrap"]
         if not isinstance(master, str) or len(master) != 43:
             raise ValueError("The helper browser session file is invalid; preserve drafts and contact the administrator.")
-    else:
-        master = secrets.token_urlsafe(32)
+    # A new bootstrap secret for every launch. While the helper is stopped, another local process can claim the
+    # loopback port and serve a page at the same origin, which can read the secret the browser stored. A secret from an
+    # earlier launch therefore opens nothing. The launcher's new window stores the current one, so open tabs reconnect
+    # by reloading after the shortcut starts the helper.
+    master = secrets.token_urlsafe(32)
     fd, temp = tempfile.mkstemp(prefix=".session-", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:

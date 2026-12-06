@@ -36,26 +36,49 @@ external trust roots; neither an ordinary hash nor a cooperative lock replaces t
 | Diagnostics disclose case or secret text | `helper_logging` records allowed operation/status/error classes; HTTP URLs are not request-logged | Actual structured-log payload assertion in `audit_security_boundaries.py` | Operator-visible authorized error messages and diagnostic exports still require sensible handling |
 | Dependency/evidence drift is reported as a clean review | Frozen installs, exact source/runtime gate evidence, SBOM current-value/import checks and fresh recovery results | `audit_sbom.py`, `audit_assurance_evidence.py`, existing gate/source/manifest suites and CodeQL | A static inventory is not arbitrary runtime reachability analysis; unavailable advisory access is not a clean result |
 
-## Qualified open finding: replacement of an abandoned loopback origin
+## Abandoned loopback origin: dispositions
 
-The initial launcher proof and live exclusive port binding are useful controls. An already-open page's
-`helper_transport.authFetch`, however, sends its in-memory token and request body to the HTTP origin without a fresh
-proof tied to that request's peer. If the legitimate helper crashes and another local process can claim that same
-endpoint, a later save could send its token and private body to the replacement listener. The independent probe
-reproduces the request-layer behavior with a replacement fetch callback; it is **not** a cross-account/native
-exploit demonstration. Local port takeover after a crash is the explicit threat assumption.
+**Threat assumption.** The legitimate helper stops or crashes, and another local process (same or another account)
+binds the same loopback port before it restarts. Browser storage belongs to the origin `http://127.0.0.1:<port>`, not
+to the program, so a page served by that process is same-origin with the Writer.
 
-A replacement-served page at the same origin also has browser-origin storage implications: changing only a request
-header does not protect previously stored IndexedDB/localStorage from code served under that origin. A separate
-per-request HMAC preflight would narrow one window but would not eliminate proof-to-request races or authenticate a
-replacement-served page. Do not describe it as full closure.
+**Existing protection.** The launcher proves the helper's identity with a fresh challenge/HMAC before it opens the
+authenticated address; live exclusive binding prevents a second listener while the helper runs; the session token is
+new for every helper process and lives only in page memory; API routes refuse missing/wrong tokens and foreign
+Host/Origin/fetch-site values.
 
-Strong closure requires a reviewed origin/transport design: for example, authenticated HTTPS with a City-approved
-certificate/private-key lifecycle, or a trusted local application origin and peer-bound communication channel.
-Either option must address profile/storage migration, old-helper refusal, crash/restart/reconnect, certificate or
-peer identity renewal and failure behavior. It must keep secrets and case bodies off unconfirmed connections.
-Do not introduce custom cryptography, silently downgrade to raw HTTP, invent production keys or change release trust
-to clear this finding. City/native verification and deployment choices remain pending while item 5 is held.
+| Finding | Status | Evidence |
+| --- | --- | --- |
+| **A. Bootstrap secret reused across launches.** The bootstrap secret is stored in origin storage (`localStorage`) so a tab can reconnect. Before December 6, 2026 every launch reused the same secret. A replacement-served page could read it while the helper was stopped, and that secret then opened a full session on the next launch of the real helper. | **Fixed.** `helper_session.prepare` issues a new secret on every launch; a secret read while the helper is stopped is from a finished launch and is refused. A damaged or shared session file is still refused, not silently replaced. | Reproduced before the fix: a Chromium page from a second server on the same port read the stored value, and `audit_r50_session.py::test_a_bootstrap_secret_from_an_earlier_launch_is_refused` received HTTP 200 for the earlier launch's secret. After the fix it receives 403, and the current launch's secret still returns the current token. The two earlier assertions that the secret survives a restart were deliberately reversed. |
+| **B. An open tab sends its token and request body to a replacement listener.** `helper_transport.authFetch` does not authenticate the peer per request. | **Narrowed, still open.** The token sent is the stopped helper's token and opens nothing on the next launch. The request body (case or draft data) and the replacement's response are not protected. A replacement can return a forged success, so a save could appear confirmed. | Request-layer probe recorded in [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md); not a native exploit demonstration. |
+| **C. A replacement-served page reads origin storage.** IndexedDB drafts and other origin data are readable by any page served at the origin. | **Open, design limit.** No header or token change protects stored data from same-origin code. | Same Chromium reproduction as A. |
+
+Strong closure of B and C requires a reviewed origin/transport design: for example, authenticated HTTPS with a
+City-approved certificate/private-key lifecycle, or a trusted local application origin and peer-bound channel. Either
+must address profile/storage migration, old-helper refusal, crash/restart/reconnect, identity renewal and failure
+behavior, and keep secrets and case bodies off unconfirmed connections. A per-request HMAC or response signature would
+narrow B (forged success would be detected) but not C, and must not be described as full closure. Do not introduce
+custom cryptography, silently downgrade to raw HTTP, invent production keys or change release trust to clear these
+findings. The practical deployment mitigation meanwhile is the account boundary: on a single-user inspector PC with no
+untrusted local processes, the threat assumption does not arise.
+
+## Shared folder permissions
+
+Locks, expected revisions and receipts are **cooperative**: they stop the program's own clients from overwriting each
+other. They do not stop an account that can write the files directly. Protection against a malicious writer comes only
+from NTFS/share permissions and the independent anchor, which IT configures and must verify natively; the item 5 hold
+means no new native exercise verifies them here.
+
+| Location | Inspectors need | Protects against a malicious writer by | Program-side check |
+| --- | --- | --- | --- |
+| Deployment program folder | Read and execute only | Write access limited to the release owner | Installer manifest/hash verification |
+| `Case JSON Files` | Read/write for the helper's cases | Nothing beyond account trust: any inspector account can rewrite cases | Per-case integrity chain and registry; changes outside the program are detected when the anchor is intact |
+| `Case JSON Files\_administration` | Read only | Write limited to administrators | Administration routes validate and record changes |
+| `Documents To Be Mailed And Recorded` | Read/write | Nothing beyond account trust | Original PDFs are bound to operation receipts; a re-render never replaces an original |
+| `Reporting GIS` | Read/write | Nothing beyond account trust | Reporting Index is a cache rebuilt from verified cases |
+| Integrity anchor folder | Create/append only; no modify or delete | Append-only ACL; the anchor is the trust root for detecting rollback | Damaged receipts make cases read-only until IT acts |
+
+A synthetic permissions test cannot establish these ACLs; record native verification in ACCEPTANCE-RECORD.md.
 
 ## Other retained limits and acceptance work
 
