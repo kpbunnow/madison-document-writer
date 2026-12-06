@@ -20,8 +20,9 @@ clean run must pass before any mutant is tried, and a forced-fail run must fail.
 
 Each group in `[tool.mutmut.groups]` names its files, the unit tests that exercise them and a minimum score. The score
 is killed / (killed + survived + timed out + suspicious). Mutants on lines no selected test executes are reported
-separately and not scored (`mutate_only_covered_lines`). `--changed-from REF` limits the run to grouped files changed
-since REF. The summary is Markdown (`--summary`) and JSON (`--json`); the exit code is 1 when a group is below its
+separately and not scored (`mutate_only_covered_lines`). A group with `blocking = false` is scored and reported but never
+fails the run. `--changed-from REF` limits the run to grouped files changed
+since REF, plus every file of a group whose selected tests changed; a changed configuration or runner selects every group. The summary is Markdown (`--summary`) and JSON (`--json`); the exit code is 1 when a group is below its
 minimum or a run is not trustworthy.
 
 Requires mutmut and pytest from requirements-dev.txt and a test build (`DW_TEST_BUILD=1 python tools/build.py`).
@@ -30,11 +31,11 @@ Requires mutmut and pytest from requirements-dev.txt and a test build (`DW_TEST_
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "build/mutmut"
@@ -46,6 +47,7 @@ IMPORT_PATH = ("tools", "policy", "tests/unit", "tests/fixtures", GENERATED)
 DETECTED = ("killed", "caught by type check", "segfault")
 UNDETECTED = ("survived", "timeout", "suspicious")
 UNCOVERED = "no tests"  # no selected test executes the line: reported, not scored
+RUN_INPUTS = ("pyproject.toml", "tools/run_mutmut.py")
 
 
 def configuration(root=ROOT):
@@ -57,6 +59,8 @@ def configuration(root=ROOT):
     for name, group in groups.items():
         if not isinstance(group.get("minimum"), (int, float)) or not 0 < group["minimum"] <= 100:
             raise ValueError(f"group {name}: minimum must be a percentage")
+        if not isinstance(group.get("blocking", True), bool):
+            raise TypeError(f"group {name}: blocking must be true or false")
         for key in ("files", "tests"):
             if not group.get(key) or not all(isinstance(p, str) and (root / p).is_file() for p in group[key]):
                 raise ValueError(f"group {name}: every entry in {key} must be an existing repository file")
@@ -113,7 +117,9 @@ def environment(target):
 
 def mutmut(target, *args):
     command = [sys.executable, "-m", "mutmut", *args]
-    return subprocess.run(command, cwd=target, env=environment(target), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return subprocess.run(
+        command, check=False, cwd=target, env=environment(target), capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
 
 
 def statuses(target):
@@ -154,6 +160,7 @@ def group_scores(groups, results, files):
         score = round(100 * detected / scored, 1) if scored else None
         report[group_name] = {
             "minimum": group["minimum"],
+            "blocking": group.get("blocking", True),
             "counts": dict(sorted(counts.items())),
             "scored": scored,
             "score": score,
@@ -167,15 +174,16 @@ def group_scores(groups, results, files):
 
 def markdown(report, base):
     lines = ["## Mutation testing (mutmut)", ""]
-    lines.append(f"Scope: {'grouped helper modules changed since `' + base + '`' if base else 'every grouped helper module'}.")
+    lines.append(f"Scope: {'changes since `' + base + '`' if base else 'every grouped helper module'}.")
     lines += ["", "| Group | Files | Killed | Survived | Timed out | Suspicious | Not covered | Score | Minimum | Result |"]
     lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
     for name, g in report.items():
         c = g["counts"]
         score = "—" if g["score"] is None else f"{g['score']}%"
+        result = "pass" if g["passed"] else "**FAIL**" if g["blocking"] else "below minimum (report only)"
         lines.append(
             f"| {name} | {len(g['files'])} | {sum(c.get(s, 0) for s in DETECTED)} | {c.get('survived', 0)} | {c.get('timeout', 0)} | "
-            f"{c.get('suspicious', 0)} | {c.get('no tests', 0)} | {score} | {g['minimum']}% | {'pass' if g['passed'] else '**FAIL**'} |"
+            f"{c.get('suspicious', 0)} | {c.get('no tests', 0)} | {score} | {g['minimum']}% | {result} |"
         )
     for name, g in report.items():
         if g["unexpectedStatuses"]:
@@ -186,6 +194,14 @@ def markdown(report, base):
             lines += [f"- `{n}`" for n in shown[:200]]
             lines += ["", "Inspect one with `python tools/run_mutmut.py --show NAME`.", "</details>"]
     return "\n".join(lines) + "\n"
+
+
+def selected_files(groups, changed):
+    """A changed module is mutated. A changed test, configuration or runner can weaken detection without touching a
+    module, so it selects every module of the groups it affects."""
+    if changed & set(RUN_INPUTS):
+        return [p for g in groups.values() for p in g["files"]]
+    return [p for g in groups.values() for p in g["files"] if p in changed or set(g["tests"]) & changed]
 
 
 def changed_files(base, root=ROOT):
@@ -214,8 +230,7 @@ def main(argv=None):
         groups = {k: v for k, v in groups.items() if k in args.group}
     files = [p for g in groups.values() for p in g["files"]]
     if args.changed_from:
-        changed = changed_files(args.changed_from)
-        files = [p for p in files if p in changed]
+        files = selected_files(groups, changed_files(args.changed_from))
     if not files:
         text = "## Mutation testing (mutmut)\n\nNo grouped helper module changed; nothing to mutate.\n"
         print(text)
@@ -232,7 +247,7 @@ def main(argv=None):
         print(output)
         raise SystemExit("mutmut did not complete a trustworthy run (clean or forced-fail run failed); no score is reported")
     report = group_scores(groups, statuses(target), set(files))
-    passed = bool(report) and all(g["passed"] for g in report.values())
+    passed = bool(report) and all(g["passed"] or not g["blocking"] for g in report.values())
     text = markdown(report, args.changed_from)
     print(text)
     if args.summary:

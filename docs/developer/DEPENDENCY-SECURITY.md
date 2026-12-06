@@ -11,12 +11,14 @@ backlog, dependency half. No dependency is changed by this review.
 
 **SBOM.** `python tools/sbom.py --check` writes a deterministic CycloneDX 1.6 document to
 `build/sbom/madison-document-writer.cdx.json` (ignored by Git) and fails when the inventory is incomplete or
-inconsistent. `tests/unit/audit_sbom.py` runs that check in every gate. The document has 201 components:
+inconsistent. `tests/unit/audit_sbom.py` runs that check in every gate. The document had 201 components at this review.
+Adding mutmut, pytest and their 15 dependencies for mutation testing ([MUTATION-TESTING.md](MUTATION-TESTING.md))
+brought it to 218, all development-only:
 
 | Use           | Count | Contents                                                                                                                                                                                |
 | ------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `deployed`    |    13 | The four runtime-lock requirements and their four vendored wheels; vendored rfc8785 source; Leaflet 1.9.4 script and styles; the language-access font; CPython 3.14.10 |
-| `development` |   180 | Every npm lockfile package (161); requirements-bootstrap and requirements-dev; Node.js 24.22.3; Chromium 159.0.8154.6 (revision 1255) driven by Playwright 1.65.2 |
+| `development` |   197 | Every npm lockfile package (161); requirements-bootstrap and requirements-dev; Node.js 24.22.3; Chromium 159.0.8154.6 (revision 1255) driven by Playwright 1.65.2 |
 | `analysis`    |     5 | tools/analysis-requirements.txt                                                                                                                                                       |
 | `platform`    |     3 | Windows, Edge or Chrome, Outlook: City-provided and not pinned here                                                                                                                    |
 
