@@ -2,6 +2,8 @@
 /* Accela selection and lookup request coordination. Core retains initialization order. */
 import { WriterState } from "./state.js";
 
+/** Frozen accessor shape; setters still write the current backing store.
+ * @type {Pick<import("./state.js").WriterStore, "ACC_SELECTION_SERIAL" | "LOOKUP_BUSY" | "LOOKUP_CONTROLLER" | "LOOKUP_ERROR" | "LOOKUP_SERIAL">} */
 export const importsState = Object.freeze({
   get ACC_SELECTION_SERIAL() {
     return WriterState.ACC_SELECTION_SERIAL;

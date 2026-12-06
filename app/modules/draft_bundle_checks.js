@@ -8,14 +8,17 @@
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** @param {unknown} value */
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 const hasId = (value) => isRecord(value) && typeof value.id === "string" && !!value.id.trim();
 
 /** @param {unknown} value */
 const optionalRecord = (value) => !value || isRecord(value);
 
 /** @param {unknown} list */
-const recordsWithIds = (list) => !list || (Array.isArray(list) && list.every(hasId));
+const recordsWithIds = (list) =>
+  !list ||
+  (Array.isArray(list) &&
+    list.every((value) => hasId(value) && (value.items == null || (Array.isArray(value.items) && value.items.every(isRecord)))));
 
 /** @param {unknown} work */
 function workValid(work) {

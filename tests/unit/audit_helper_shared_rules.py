@@ -145,6 +145,14 @@ class LockBlockingRule(unittest.TestCase):
         self.assertFalse(path.exists(), "a lock whose metadata is incomplete is removed by its file identity")
         store_files._remove_owned(path, "me")  # already gone: no error
 
+    def test_damaged_owner_metadata_is_left_for_recovery_without_a_cleanup_error(self):
+        path = self.locks / "damaged.lock"
+        for raw in ("[]", "null", "3", '"text"', "{torn", '{"owner":"someone-else"}'):
+            with self.subTest(raw=raw):
+                path.write_text(raw, encoding="utf-8")
+                store_files._remove_owned(path, "me")
+                self.assertEqual(path.read_text(encoding="utf-8"), raw)
+
     def test_a_failed_metadata_write_removes_that_same_file(self):
         with patch.object(store_files.os, "fsync", side_effect=OSError("disk full")):
             with self.assertRaisesRegex(OSError, "disk full"), store_files.file_lock(self.folder, "case:qa-1", wait=0):

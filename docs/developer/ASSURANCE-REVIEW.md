@@ -1,0 +1,46 @@
+# Current assurance review
+
+Owner-directed review of remaining-improvements items 1–4, then development of 6–9. **Item 5 is on hold:** no new
+native Windows/SMB interruption exercise is authorized by this task. Existing mandatory Windows CI remains required.
+No release, deployment or certification is authorized or implied.
+
+## Reviewed baseline and PRs
+
+Baseline main: `8b73ed6258768d7d6cf078ec5ae81319e17f13de` (December 5, 2026). The existing checkout was clean.
+GitHub confirms that the exact heads of #652, #653, #654, #655 and #656 were merged with passing Full gate,
+CodeQL, Windows recovery and PR format checks. Their scopes correspond to backlog items 1, 2, 3 (including the
+follow-on restore correction) and 4. Dated reports retain their original source/counts; fast evidence never approves
+merging. Current measurements and the new assessment must name their own source and denominators.
+
+## Confirmed corrections
+
+1. **Damaged draft restore can still apply partial state.** The #655 preflight accepts non-list integrity records,
+   null integrity entries, and null violation items. Integrity restore or prohibited-citation cleanup then throws after
+   earlier context/case/history changes. The integrity owner now exposes a restore-envelope preflight, called before context replacement; the draft
+   shape owner checks optional draft item containers/entries. This preflight does not verify cryptographic trust or reject a structurally usable
+   record merely for a failed chain: the existing integrity owner still owns that decision. Damaged stored data stays
+   available for recovery. Four additional damaged-bundle variants assert no state/reference/storage changes and no
+   integrity/project/render/toast calls; the real producer and legacy/absent-part scenarios remain.
+2. **Malformed lock owner metadata escapes cleanup.** The extracted `_remove_owned` calls `.get` on any decoded
+   JSON. Valid JSON arrays, null, numbers and strings raise `AttributeError`. Cleanup now removes by recorded owner
+   only for a JSON object. Malformed/unknown ownership stays untouched for administrator recovery. The new regression
+   exercises six damaged/foreign forms; existing post-write gate, identity cleanup and failed-write scenarios remain.
+   This inherited gap is not evidence that extraction changed the protocol.
+3. **Two writable state views are typed read-only.** The #654 recovery accessor correction did not cover the import
+   and catalog views introduced in #650. A valid numeric lookup serial and text catalog error are rejected with
+   TS2540. Apply the same explicit writable `Pick<WriterStore, ...>` boundary and add valid setter calls to the
+   existing positive composition probe. Existing wrong-type probes still must fail at their own caller.
+
+The new failure scenarios were reproduced before each correction. Targeted strict contracts, draft-restore,
+import/catalog live-state, helper shared-rule and complexity checks pass after correction. Full GitHub verification
+remains mandatory on the submitted exact head; its actual result belongs to the PR.
+
+## Continued work
+
+- Item 6: scoped threat model, control-to-test map and adversarial HTTP/file boundary tests.
+- Item 7: source-bound serial long-session and large-workspace diagnostics with explicit duration/resource evidence.
+- Item 8: isolated recovery drill and dependency/SBOM/provenance review, with recovery and advisory limits reported.
+- Item 9: current measurements and the unchanged twenty-criterion rubric, with independent-review status explicit.
+
+These are engineering checks using synthetic data. They do not establish City/native/staff/legal acceptance, a
+whole-program security certificate, or protection against a malicious account already able to rewrite protected data.
