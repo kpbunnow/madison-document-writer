@@ -224,6 +224,21 @@ async function restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, 
   return true;
 }
 
+// Validate the restore envelope before callers install context/history; cryptographic verification remains below.
+function validateIntegrityRestore(values) {
+  if (values && !(Array.isArray(values) && values.every((file) => file !== null && typeof file === "object" && !Array.isArray(file))))
+    throw new Error("Saved workspace contains damaged integrity records. Stored data has been kept for recovery.");
+}
+
+async function restoreIntegrityRecords(values, stillCurrent, verify, context) {
+  validateIntegrityRestore(values);
+  if (!stillCurrent) {
+    for (const file of values || []) await verify(file);
+    return;
+  }
+  return restoreVerifiedRecords(values, stillCurrent, context);
+}
+
 export function initRecordIntegrity(R) {
   const store = R.store || R;
   // Each field is read through the boundary that owns it; a single combined store remains accepted.
@@ -266,13 +281,8 @@ export function initRecordIntegrity(R) {
       s = status(k);
     return integrityBannerHTML(R, s);
   }
-  async function restore(values, stillCurrent) {
-    if (!stillCurrent) {
-      for (const f of values || []) await verify(f);
-      return;
-    }
-    return restoreVerifiedRecords(values, stillCurrent, { proofs, statuses, records, serials, advance: () => verificationRevision++ });
-  }
+  const restore = (values, stillCurrent) =>
+    restoreIntegrityRecords(values, stillCurrent, verify, { proofs, statuses, records, serials, advance: () => verificationRevision++ });
   async function refresh() {
     if (!startup.HELPER?.ok || !workspace.CASEDIR?.helper) return;
     const queue = workspace.CASES.slice();
@@ -299,6 +309,7 @@ export function initRecordIntegrity(R) {
     blocked,
     banner,
     restore,
+    validateRestore: validateIntegrityRestore,
     refresh,
     snapshot: () => Array.from(records.values()),
     verificationRevision: () => verificationRevision,
