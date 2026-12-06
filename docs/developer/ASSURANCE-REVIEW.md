@@ -66,3 +66,10 @@ The review found diagnostic evidence gaps and corrected them in the same PR:
 zero-exit without fresh output, wrong run/source/runtime/mode/version/scenario metadata and interruption after a
 prior passing report. The existing SBOM and recovery drill assertions remain unchanged. Item 5 stays on hold;
 mandatory Windows CI and the explicitly portable device-form harness do not close that hold.
+
+Independent review additionally reproduced valid JavaScript imports missed by the regex reachability scan (a leading
+comment, same-line statement and a dynamic template literal). `tools/browser_imports.cjs` now uses the existing pinned
+Acorn parser without evaluating inspected code. It scans modules and JavaScript assets, includes static re-exports,
+literal dynamic imports and require calls, ignores import-like strings/comments, and reports unresolved dynamic
+references instead of treating them as inventoried. The old public API and assertions remain; new syntax cases cover
+this independent finding. This is a static import inventory, not proof of all possible runtime code execution.
