@@ -251,6 +251,7 @@ jobs:
         run: |
           npm ci
           python -m pip install --require-hashes -r requirements-bootstrap.txt
+          python -c "import pip; assert pip.__version__ == '26.3', pip.__version__"
           python -m pip install --require-hashes -r requirements-dev.txt
           DW_TEST_BUILD=1 python tools/build.py
       - name: Collect the module reports
