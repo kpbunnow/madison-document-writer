@@ -9,7 +9,7 @@ For a full local verification or release-evidence run from a fresh source copy:
     python3 tools/build.py
     python3 tools/verify_release.py
 
-For development PRs, run targeted local checks for the changed behavior before submission; a local full-gate or baseline run is optional. GitHub's Full gate and PR format must pass on the exact head of the PR merged into main. Approved, related review PRs may share one integration PR under INTEGRATION-BATCHES.md; constituent PRs do not need repeated full gates as main advances. The automatic merged-main gate may continue asynchronously; report pending status and investigate failures when reported. Release packaging still requires current passing full-gate evidence for the exact source/runtime. See DEVELOPMENT-STANDARD.md for the merge policy.
+For development PRs, run targeted local checks for the changed behavior before submission; a local full-gate run is optional. The merge rules (exact-head Full gate, integration batches, post-merge follow-up) are in [DEVELOPMENT-STANDARD.md](DEVELOPMENT-STANDARD.md#verification-and-merge-review). Release packaging still requires current passing full-gate evidence for the exact source/runtime.
 
 Playwright is pinned in package-lock.json. On an offline development machine, set `DW_BROWSER` to an independently installed compatible Chromium executable instead of downloading a browser. The runner launches the selected browser before any suite. A missing or unusable browser produces one message naming both setup options. A browser download failure is not a passing check; use the documented alternative only if a usable browser is actually available.
 
