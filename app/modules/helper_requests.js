@@ -11,7 +11,13 @@ export function createHelperRequests(services) {
       body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
     );
     /** @type {unknown} */
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch (error) {
+      // An HTML error page or an empty body can follow a committed write: treat it like any other unreadable answer.
+      if (!(error instanceof SyntaxError)) throw error;
+    }
     if (!isObject(data)) throw new Error("The local helper returned an incomplete response. Keep pending work and retry.");
     if (!response.ok || !data.ok) {
       const error = Object.assign(new Error(String(("error" in data && data.error) || "The local helper could not complete that action")), {
