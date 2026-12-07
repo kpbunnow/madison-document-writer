@@ -1,6 +1,6 @@
 # Current maintenance architecture assessment
 
-**Current assessment:** [December 7, 2026](MAINTAINABILITY-ASSESSMENT-2026-12-07.md), source `2af8aff`, 89/100 on the unchanged rubric, with one coverage target missed and the first generated mutation result recorded. The counts below are from the earlier assessment.
+**Current assessment:** [December 7, 2026](MAINTAINABILITY-ASSESSMENT-2026-12-07.md), source `2af8aff`, 89/100 on the unchanged rubric, with one coverage target missed and generated mutation results recorded separately from the hand-seeded pilot. The counts below are from the earlier assessment.
 
 Earlier assessed source `902be70db582a66ec54a0e2e747b880db5b852e2`. **Independent strict score 90/100**, original75 and Phase7 87. Original target90, dimension minimum17 and criterion minimum3: **met**. The [full twenty-criterion assessment](MAINTAINABILITY-FINAL-2026-11-15.md) records all evidence and deductions. [F1–F4](MAINTAINABILITY-FOLLOWUP-2026-11-15.md) are implemented through #528–#530; historical assessments remain dated evidence, not current counts. Exact delivery checks/merge status belong to the respective PRs and external delivery receipt.
 

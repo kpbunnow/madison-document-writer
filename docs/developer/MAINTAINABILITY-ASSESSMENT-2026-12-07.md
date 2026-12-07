@@ -1,7 +1,7 @@
 # Maintainability assessment, December 7, 2026
 
 Assessed source: main `2af8aff2430edb9a9a9ac1a449d2c1ba334eb320` (tree `5056d851fec07dc8054d3e4763802c4504f95f9e`), clean.
-Identity unchanged: R87, helper 2026.11.30.88, authoring version 16, case schema 5. Rubric: the unchanged
+Identity at this source: R87, helper 2026.11.30.88, authoring version 16, case schema 5. Rubric: the unchanged
 twenty-criterion rubric of [MAINTAINABILITY-FINAL-2026-11-15.md](MAINTAINABILITY-FINAL-2026-11-15.md) (five
 dimensions, four criteria each, 1–5 points). A score of 90 or more was not a target of this work.
 
@@ -11,7 +11,7 @@ Modifiability 18, Testability 18. Lowest criterion 4/5.
 The code measurements improved, but two pieces of evidence the November score relied on no longer hold:
 
 - One coverage target is now missed: JavaScript runtime statements, 84.4% against 85%.
-- The first generated mutation run left many survivors in one Core module.
+- Generated mutation testing shows survivors the hand-seeded pilot did not: five Core modules are below the 80% minimum, `admin_rules` lowest at 52.1%.
 
 ## Measurements
 
@@ -36,25 +36,33 @@ Statements and branches are reported separately, as raw numerators and denominat
 The unexecuted JavaScript files are the two page entry points, `app_entry.js` (2 statements) and
 `reports_entry.js` (1). The unexecuted Python files are `check_format.py` and `sync_version.py`. Code running inside
 Chromium and developer JavaScript in `tools/*.cjs` are not measured. The largest uncovered JavaScript files are
-DOM event owners exercised mainly in the browser suites:
+mostly exercised through the browser suites, where coverage is not collected:
 
 - `reports_core.js`: 72 of 203 statements covered;
 - `document_pagination.js`: 183 of 303;
 - `catalog_events.js`: 148 of 245.
 
-The groups changed since November 15: JavaScript runtime grew from 167 to 236 files after the file splits, and
-Python runtime from 38 to 62.
+The groups changed since November 15, both by file splits and by redefinition:
+
+- JavaScript runtime grew from 167 to 236 files, and JavaScript high-risk from 15 to 16.
+- Python runtime grew from 38 to 62 files, and Python developer from 33 to 40.
+- Python high-risk grew from 24 to 50 files, including older files newly classified as high-risk, such as
+  `helper_session`, `desktop_launch` and `launch`.
+
+Group rates are therefore only roughly comparable with November.
 
 ### Mutation
 
 | Kind | Scope | Result |
 | --- | --- | --- |
-| Hand-seeded (`mutation_pilot.py`, `tools/mutation-pilot.json`) | 101 critical regressions chosen by reviewers | 101 killed, 0 survived, 0 timeouts, 0 baseline failures |
-| Generated (mutmut 3.10.0, GitHub run 47702160520) | `admin_rules` only, source `01df5f3`, manually dispatched | 197 of 378 killed (52.1%); 181 survived |
+| Hand-seeded (`mutation_pilot.py`, `tools/mutation-pilot.json`), source `2af8aff` | 101 critical regressions chosen by reviewers | 101 killed, 0 survived, 0 timeouts, 0 baseline failures |
+| Generated, local full baseline ([MUTATION-TESTING.md](MUTATION-TESTING.md)), source `aa1f5a4` | Every grouped module; workflow batch stopped at the 2-hour local limit | Core 5,920 of 7,311 killed (81.0%); workflow 1,894 of 2,430 tested (77.9%), projection modules only partly tested. Five Core modules below the 80% minimum run on floors at their measured score |
+| Generated, first GitHub run (mutmut 3.10.0, run 47702160520), source `01df5f3` | `admin_rules` only | 197 of 378 killed (52.1%); 181 survived. Passed only against its recorded floor of 52.1%, not the Core minimum of 80% |
 
-The two are not comparable. Hand-seeded mutants test what reviewers chose to protect. Generated mutants sample every
-operator and show that many changes to `admin_rules` would pass the tests. No weekly program-wide generated run has
-happened yet; reviewing the first one is a separate workstream.
+The kinds are not comparable. Hand-seeded mutants test what reviewers chose to protect. Generated mutants sample
+every operator. Their survivors are not yet triaged for equivalent mutants, so the survival rates are upper bounds on
+missing tests. `helper/admin_rules.py` is unchanged between `01df5f3` and `2af8aff`. The first weekly program-wide
+GitHub run was due on December 7; reviewing it is a separate workstream.
 
 ### Structure (`measure_maintainability.py`, `measure_duplication.py`)
 
@@ -64,8 +72,8 @@ happened yet; reviewing the first one is a separate workstream.
 | JavaScript functions above complexity 10 / above 20 / max | 131 / 0 / – | 134 / 0 / 19 |
 | JavaScript functions over 80 logic lines | 30 | 0 |
 | Import cycles | 0 | 0 |
-| Cross-area references / directional pairs | 669 / 52 | 394 / 45 |
-| Type-checked JavaScript | 11 files, 460 lines (1.47%) | 44 files, 3,310 lines (9.53%) |
+| Cross-area references / directional pairs (method changed, see note) | 669 / 52 | 394 / 45 |
+| Type-checked JavaScript (in-scope files, excluding declarations) | 11 files, 460 lines (1.47%) | 38 files, 3,310 lines (9.53%) |
 | Python functions above 10 (Radon CLI series) / max | 136 / 32 | 128 / 21 |
 | Python runtime above 10 / max | 106 / 25 | 85 / 16 |
 | Python files with code-only MI zero | 5 | 3 (`case_projection`, `case_store`, `server`) |
@@ -73,14 +81,18 @@ happened yet; reviewing the first one is a separate workstream.
 | Exact lexical clone candidates | 1 | 1 |
 | Whole-app evaluator test files | 62 | 62 |
 
+November figures come from [MAINTAINABILITY-FINAL-2026-11-15.md](MAINTAINABILITY-FINAL-2026-11-15.md); the Python runtime row and the evaluator count come from the `902be70` table in [MAINTAINABILITY-ASSESSMENT.md](MAINTAINABILITY-ASSESSMENT.md).
+
+**Note on cross-area references.** On November 30, `tools/service_areas.cjs` changed from counting every reference to counting distinct services per area pair, and area modules now import `app_base.js` directly, so `-> base` pairs are no longer counted. The drop from 52 to 45 pairs is exactly those seven pairs. The two figures are not a like-for-like improvement.
+
 ## Scores
 
 | Dimension | Criterion | Nov 15 | Dec 7 | Evidence and deduction |
 | --- | --- | ---: | ---: | --- |
 | Modularity | Import boundaries and cycle control | 5 | 5 | Zero cycles. Acyclic imports are not behavioral independence |
 | | Feature ownership and cohesion | 4 | 4 | Code-only MI zero fell from 5 files to 3; store, server and projection owners remain broad |
-| | State encapsulation | 4 | 4 | Workspace store narrowed into owned slices; shared mutable workspace and imperative coordinators remain |
-| | Behavioral decoupling | 4 | 4 | Cross-area references 669 → 394, pairs 52 → 45; whole-workflow independence not shown |
+| | State encapsulation | 4 | 4 | Remaining area and root reads now go through the existing state boundaries; shared mutable workspace and imperative coordinators remain |
+| | Behavioral decoupling | 4 | 4 | The reference counting method changed (see note), so no improvement is credited; whole-workflow independence not shown |
 | Reusability | Shared calculations and presentation helpers | 5 | 5 | Pure owners keep independent consumers and parity tests |
 | | Explicit consumer contracts | 4 | 4 | Checked JavaScript 1.47% → 9.53%; most coordinators and all Python boundaries unchecked |
 | | Cross-runtime policy maintenance | 4 | 4 | Parity inventory retained; mirrors still need coordinated changes |
@@ -88,26 +100,31 @@ happened yet; reviewing the first one is a separate workstream.
 | Analysability | Navigation and developer documentation | 5 | 5 | Process text consolidated into one standard; moved-file map; history separated |
 | | Static analysis and debt inventory | 5 | 5 | Fresh source-bound metrics, three MI variants and clone scan; debt listed by function |
 | | Failure diagnostics and reproducibility | 5 | 5 | Source-bound diagnostics refuse drifted or incomplete evidence |
-| | Measured change impact | 5 | **4** | One of ten coverage targets now missed (JavaScript runtime statements, 91 short). Generated mutation shows 47.9% survivors in `admin_rules`; the November maximum rested on all thresholds passing and only hand-seeded mutants |
+| | Measured change impact | 5 | **4** | One of ten coverage targets now missed (JavaScript runtime statements, 91 short). Generated mutation shows five Core modules below 80%, `admin_rules` at 52.1%. The November evidence cited all thresholds passing and limited the 5 to the hand-seeded pilot |
 | Modifiability | Controlled changes and regression protection | 5 | 5 | Exact-head gate, protected merges; Windows recovery now always reports |
 | | Local control-flow simplicity | 4 | 4 | Long functions 30 → 0; Python max 32 → 21; JavaScript above 10 still 134 and Python 128 |
 | | Change locality and static type assurance | 4 | 4 | 9.53% checked is a real gain but not broad assurance |
-| | Compatibility and independently versioned contracts | 5 | 5 | Identities, formats, frozen references and historical renderers unchanged |
-| Testability | Behavioral and differential test strength | 4 | 4 | 101 hand-seeded mutants killed. Generated `admin_rules` survivors confirm the 4 is not a 5 |
+| | Compatibility and independently versioned contracts | 5 | 5 | Independently versioned formats, frozen references and historical renderers unchanged |
+| Testability | Behavioral and differential test strength | 4 | 4 | 101 hand-seeded mutants killed. Generated survivors in five Core modules confirm the 4 is not a 5 |
 | | Unit isolation and accessible seams | 4 | 4 | 62 whole-app evaluator files remain integration-class |
-| | Reproducible verification and evidence | 5 | 5 | Frozen installs; every measurement bound to source and tool versions |
+| | Reproducible verification and evidence | 5 | 5 | Frozen installs; every measurement names its source and tool versions (the generated mutation results are on earlier sources) |
 | | Failure, interruption and recovery tests | 5 | 5 | Recovery drill, interruption suites and the new earlier-launch-secret refusal tests |
 
 ## Independent review
 
-AI review (Claude, a separate read-only agent), not human review: see the PR for this document. The reviewer
-checked the arithmetic, the comparison with the November 15 figures and whether each score follows the unchanged
-rubric. Its findings and the changes made in response are recorded in that PR.
+AI review (Claude, a separate read-only agent), not human review. It confirmed the arithmetic, the dimension sums,
+the total and the one deduction, and found no score inflated or too harsh. Its corrections are applied here:
+
+- the cross-area method change;
+- the type-checked file count (38 in scope, not 44);
+- the redefined coverage groups;
+- the omitted local generated baseline and the `admin_rules` floor;
+- wording on equivalent mutants, state boundaries and identities.
 
 ## Limits
 
 - Measurements cover synthetic Linux runs. Browser-executed code, native Windows, City hardware, SMB, Outlook,
   printing and accessibility acceptance are not measured.
-- Generated mutation evidence covers one module from one manual run on an earlier source.
-- November 15 and December 7 file groups differ after file splits; compare rates, not raw counts.
+- Generated mutation evidence is a local baseline and one GitHub module run, both on earlier sources, with survivors not yet triaged.
+- November 15 and December 7 coverage groups differ in membership; compare with care.
 - This assessment is not release approval. No release is assigned, packaged or deployed.
