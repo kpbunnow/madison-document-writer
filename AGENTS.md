@@ -23,7 +23,7 @@ bypass protection.
 
 Before submitting a development PR, run targeted local checks for the changed
 behavior and record their actual results. A local full gate is optional. GitHub's
-Full gate and PR format must pass on the exact current head merged into main; the
+Full gate, PR format, Windows recovery and CodeQL must pass on the exact current head merged into main; the
 merge, integration-batch and post-merge rules are in DEVELOPMENT-STANDARD.md.
 
 Run the existing full gate before proposing a release. Keep measured browser runs

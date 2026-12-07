@@ -4,7 +4,7 @@ The Windows recovery workflow runs on actual GitHub-hosted Windows Server 2022 e
 
 ## Run and evidence
 
-The workflow runs for changes to runtime source, build/policy/dependency inputs, its harness and shared fixture inputs, on PRs and main; it can also be dispatched manually. This includes low-level workspace database/startup owners and new runtime modules without maintaining a fragile list of individual filenames. Its checkout uses the exact source head and preserves source bytes. The ordinary required Full gate and PR format remain unchanged. A delivery affecting these scenarios also needs Windows recovery to pass on its exact head before merging.
+The Windows job runs for changes to runtime source, build/policy/dependency inputs, its harness and shared fixture inputs, on PRs and main; it can also be dispatched manually. On every PR a scope job decides this from the changed files, and a non-matrix **Windows recovery** job always reports the result (see [DEVELOPMENT-STANDARD.md](DEVELOPMENT-STANDARD.md)). This includes low-level workspace database/startup owners and new runtime modules without maintaining a fragile list of individual filenames. Its checkout uses the exact source head and preserves source bytes. **Windows recovery** is a required check on main, alongside Full gate, PR format and CodeQL.
 
 The workflow first installs the bundled cp314 parser offline into an isolated temporary target, then loads it in a fresh isolated interpreter and checks a PO Box. It verifies the loaded packages came from that target, rather than accepting globally installed development dependencies. The child exits before target cleanup so Windows can release its loaded extension DLL.
 

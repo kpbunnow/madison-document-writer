@@ -6,41 +6,34 @@ on December 7, 2026. A change counts as applied only when a later read-back reco
 
 ## Settings: current and proposed
 
-| Setting | Current (read December 7, 2026) | Proposed | Why | Status |
+| Setting | Current (read December 7, 2026, 01:37 UTC) | Proposed | Why | Status |
 | --- | --- | --- | --- | --- |
 | Visibility | Public | Unchanged | Public on purpose (owner confirmation, December 6, 2026) | Kept |
 | Pull request before merging | Required, 0 approvals, stale approvals dismissed | Unchanged | A single owner cannot approve their own PR; owner authorization stays a process rule | Kept |
-| Required checks | **Full gate**, **PR format** (GitHub Actions, app 15368); branch must be up to date | Add **Windows recovery** (the always-reported aggregate, app 15368) and **CodeQL** (GitHub Advanced Security, app 57789) | Both report on every PR; a PR could merge with either failing. The aggregate reported on main `bca12d1`, `2af8aff` and on PRs #665–#667 | **Approved, not yet applied** |
+| Required checks | **Full gate**, **PR format**, **Windows recovery** (GitHub Actions, app 15368) and **CodeQL** (GitHub Advanced Security, app 57789); branch must be up to date | — | Windows recovery and CodeQL report on every PR; before December 7 a PR could merge with either failing | **Applied** December 7, 2026 (read back 01:37 UTC) |
 | Enforce for administrators | On | Unchanged | No administrator bypass | Kept |
 | Conversation resolution | Required | Unchanged | | Kept |
 | Force push, deletion of main | Blocked | Unchanged | | Kept |
 | Linear history, signed commits | Off | Unchanged | The process uses merge commits; signing is not yet set up | Kept |
-| Merge methods | Merge, squash and rebase allowed | Merge commits only | Squash or rebase breaks the integration-batch member-ancestry checks | **Approved, not yet applied** |
+| Merge methods | Merge commits only | — | Squash or rebase breaks the integration-batch member-ancestry checks | **Applied** December 7, 2026 |
 | Auto-merge | Off | Unchanged | Merges stay explicit, with the expected-head guard | Kept |
 | Delete branch after merge | On | Unchanged | Check stacked batches before merging a base branch | Kept |
 | Secret scanning | On | Unchanged | | Kept |
-| Secret scanning push protection | Off | On | Blocks a pushed secret before it reaches the public repository | **Approved, not yet applied** |
+| Secret scanning push protection | On | — | Blocks a pushed secret before it reaches the public repository | **Applied** December 7, 2026 |
 | Dependabot security updates | On | Unchanged | | Kept |
 | Rulesets | None | None | Classic protection covers the rules | Kept |
 | Actions permissions and default workflow token | Not readable through this session's proxy (HTTP 403) | Default token read-only; workflows declare their own permissions | Every workflow already declares `permissions:` | **Unverified.** The owner reads this in Settings → Actions |
 
-## Approved changes awaiting application
+## Change record
 
-The owner approved the four changes marked **Approved, not yet applied** on December 7, 2026. The agent session could
-not apply them: its network proxy refuses repository-settings writes (HTTP 403). Nothing was changed. A read-back at
-01:28 UTC on December 7 confirmed every row above is still at its current value. The owner applies them in GitHub:
+On December 7, 2026 the owner approved four changes: merge commits only, secret-scanning push protection, and
+requiring **Windows recovery** and **CodeQL**. The agent session could not apply them, because its network proxy
+refuses repository-settings writes (HTTP 403). The owner applied them in GitHub. A read-back through the API at
+01:37 UTC confirmed all four. It also confirmed that the rest of protection is unchanged: strict up-to-date branch,
+enforced for administrators, conversation resolution, no force push or deletion, 0 required approvals, no rulesets.
 
-1. **Settings → General → Pull Requests:** keep **Allow merge commits**; clear **Allow squash merging** and **Allow
-   rebase merging**.
-2. **Settings → Code security → Secret Protection:** turn on **Push protection**.
-3. **Settings → Branches → main → Edit → Require status checks to pass:** keep **Full gate** and **PR format**, and
-   add **Windows recovery** and **CodeQL**. For each, choose the source shown on a recent PR's checks: GitHub Actions
-   for Windows recovery, GitHub Advanced Security for CodeQL. Do not add `Windows recovery (3.14.10)` or **Mutation
-   score**.
-
-After applying, read the settings back (or ask a session that can read them) and change each row's status to
-**Applied** with the read-back date. If a PR then waits on a required check that never reports, remove that check
-rather than adding a bypass.
+If a PR waits on a required check that never reports, remove that check from the required list rather than adding
+a bypass, and record the change here.
 
 Never require the scheduled **Mutation score** check, or a matrix job's own name such as `Windows recovery (3.14.10)`:
 a check that does not report on every PR blocks merging indefinitely. Avoid changes that would lock out the owner or
