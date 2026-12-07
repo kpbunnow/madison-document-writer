@@ -81,7 +81,7 @@ const assert = require("node:assert/strict"),
       sharedSavesWaiting: 2,
       recordActionsAwaitingConfirmation: 1,
       pdfOutbox: 3,
-      lastSharedSave: { result: "not saved or not confirmed", at: "2026-12-07T15:04:05.000Z", bytes: 51234 },
+      lastSharedSave: { result: "not saved or not confirmed", at: "2026-12-07T15:04:05.000Z", textUnits: 51234 },
     },
   });
 
@@ -98,15 +98,46 @@ const assert = require("node:assert/strict"),
   assert.equal(big.program.length, 200);
   assert.equal(big.helper, "Unavailable");
   assert.equal(big.browser, "Other");
-  assert.deepEqual(
-    Object.entries(big.checks)[0].map((s) => s.length),
-    [200, 200],
-  );
+  assert.deepEqual(big.checks, {}, "unknown check labels are excluded, even when their text is bounded");
   assert.equal(big.work.sharedSavesWaiting, 9999);
   assert.equal(big.work.pdfOutbox, null);
-  assert.deepEqual(big.work.lastSharedSave, { result: "saved", at: "", bytes: null });
+  assert.deepEqual(big.work.lastSharedSave, { result: "saved", at: "", textUnits: null });
   assert.ok(JSON.stringify(big).length < 2000, "the copied text stays small");
   assert.equal(supportDiagnostics({ ...input, lastWrite: null }).work.lastSharedSave, "none this session");
+
+  // Anchor health can return a reason from the shared anchor-status.json. Neither that reason nor arbitrary check
+  // labels/values belong in copied support text. The authorized on-screen table remains a separate presentation.
+  for (const secret of secrets) {
+    const privateCheck = supportDiagnostics({
+      ...input,
+      checks: [
+        ["External integrity anchor", secret],
+        ["Report server connection", secret],
+        [secret, "Available"],
+        ["Checked at", secret],
+      ],
+    });
+    assert.ok(!JSON.stringify(privateCheck).includes(secret), "check text must not copy: " + secret);
+    assert.deepEqual(privateCheck.checks, {
+      "External integrity anchor": "Not confirmed",
+      "Report server connection": "Not confirmed",
+      "Checked at": "Unavailable",
+    });
+  }
+  const unicode = "é😀";
+  const size = supportDiagnostics({ ...input, lastWrite: { ok: true, at: input.lastWrite.at, bytes: unicode.length } }).work.lastSharedSave;
+  assert.equal(size.textUnits, 3, "report the retained writer's actual UTF-16 unit count");
+  assert.notEqual(size.textUnits, Buffer.byteLength(unicode, "utf8"));
+  assert.ok(!Object.hasOwn(size, "bytes"), "do not mislabel string length as request bytes");
+  const malformedTime = "2026-12-07T" + "1".repeat(10000) + "Z";
+  const times = supportDiagnostics({
+    ...input,
+    checks: [["Checked at", malformedTime]],
+    lastWrite: { ok: true, at: malformedTime },
+  });
+  assert.equal(times.checks["Checked at"], "Unavailable");
+  assert.equal(times.work.lastSharedSave.at, "");
+  assert.ok(JSON.stringify(times).length < 2000, "malformed timestamps cannot defeat the bound");
 
   assert.equal(browserFamily("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.70"), "Edge 131");
   assert.equal(browserFamily("Mozilla/5.0 Firefox/133.0"), "Other");

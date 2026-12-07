@@ -17,17 +17,20 @@ no case content.
 | `program` | Release label built into the page | 200 characters |
 | `helper` | Helper version reported by the running helper, or `Unavailable` | 200 characters |
 | `browser` | `Chrome` or `Edge` and the major version, otherwise `Other`. The rest of the user-agent string is left out | Fixed form |
-| `checks` | The rows of the Connection and installation checks table | 200 characters per label and per value |
+| `checks` | Known Connection and installation check labels with approved status values; arbitrary values become `Not confirmed`, unknown labels are excluded | At most 12 known labels; bounded statuses and timestamps |
 | `work.sharedSavesWaiting` | Number of shared case saves waiting on this device | Whole number up to 9,999 |
 | `work.recordActionsAwaitingConfirmation` | Drafts holding an issuance or record change whose shared save is not yet confirmed | Whole number up to 9,999 |
 | `work.pdfOutbox` | PDFs waiting in the helper's local outbox | Whole number up to 9,999 |
-| `work.lastSharedSave` | Most recent shared case write in this browser session: `saved` or `not saved or not confirmed`, its time and its request size in bytes | Size up to 1 GB; a time that is not the program's own timestamp is dropped |
+| `work.lastSharedSave` | Most recent shared case write in this browser session: `saved` or `not saved or not confirmed`, its time and `textUnits` (the writer's retained JavaScript string length) | Up to 1 billion UTF-16 code units; malformed or unbounded timestamps are dropped |
 
-The whole text is about 1–2 KB.
+The whole text is about 1–2 KB. The authorized on-screen table may show an anchor reason from the shared status file;
+copied diagnostics replace free-form reasons with a status so private text cannot leak through a check value.
+`textUnits` is not UTF-8 bytes or the size of the HTTP request, which includes a separately serialized envelope.
+Do not use it to decide whether a case approaches the helper's request-size limit.
 
 ## Never included
 
-The following are never read by the owner, so they cannot be copied:
+The following are excluded from copied diagnostics, including free-form check text:
 
 - case numbers, addresses, parcels and owner or recipient names and addresses;
 - document text, legal narratives and document HTML;
@@ -35,9 +38,9 @@ The following are never read by the owner, so they cannot be copied:
 - the shared folder, output folder and any other filesystem path;
 - the session token, the bootstrap secret and any other credential or key.
 
-`tests/unit/audit_support_diagnostics.js` plants synthetic values of each kind in every input and checks that none of
-them reaches the copied text. It also checks the exact allowlist, the bounds, and that building the text changes
-nothing. `audit_browser.js` checks the production panel.
+`tests/unit/audit_support_diagnostics.js` plants synthetic values in case/error fields and check labels/values and
+checks that none reaches the copied text. It also checks the exact allowlist, Unicode size units, timestamp bounds,
+and that building the text changes nothing. `audit_browser.js` checks the production panel.
 
 ## Reading it
 
@@ -45,8 +48,8 @@ nothing. `audit_browser.js` checks the production panel.
 | --- | --- | --- |
 | `sharedSavesWaiting` above 0 and `Shared folder reachable: Unavailable` | Work is saved on this device but has not reached the shared folder | Reconnect the share, then open Saved work and use **Review and retry queued shared saves**. Nothing needs to be re-entered |
 | `recordActionsAwaitingConfirmation` above 0 | An issuance or record change was sent, but its result was never confirmed. It may already be on the share | Open the draft and use **Confirm save**. The program resends the same request, which cannot create a second document |
-| `lastSharedSave.result: not saved or not confirmed` | The last shared write in this session failed or was not confirmed. The size is recorded only for successful writes | Check `recordActionsAwaitingConfirmation` and the Saved work panel for the action to take |
-| `lastSharedSave.bytes` above about 25,000,000 after a successful save | That case record is approaching the helper's 32 MB request limit | Refer the case to an administrator before more documents are added to it |
+| `lastSharedSave.result: not saved or not confirmed` | The last shared write in this session failed or was not confirmed. The text length is available only when the existing writer recorded it | Check `recordActionsAwaitingConfirmation` and the Saved work panel for the action to take |
+| `lastSharedSave.textUnits` | Length of the last recorded case-save text, useful for comparing growth; not wire bytes, and not recorded by every save path | Use the actual helper refusal and Saved work state for recovery; this value alone cannot establish remaining capacity |
 | `pdfOutbox` above 0 | Issued PDFs are waiting in the local outbox | Reconnect the share, then use **Review PDF outbox** |
 | `Program/helper versions: Mismatch or helper unavailable` | The page and helper come from different releases | Open the program from the installed desktop shortcut |
 
