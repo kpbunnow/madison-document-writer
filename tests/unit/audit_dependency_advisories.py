@@ -1,9 +1,11 @@
 """Dependency advisory monitoring covers every manifest and never reports an unreadable source as clean (synthetic, offline)."""
 
+import http.server
 import json
 from pathlib import Path
 import re
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -61,6 +63,30 @@ class Responses:
         raise AssertionError("unexpected URL " + url)
 
 
+def alert(name):
+    return {"dependency": {"package": {"name": name}, "manifest_path": "requirements-dev.txt"}, "security_advisory": {"ghsa_id": "GHSA-" + name}}
+
+
+def next_link(cursor, host="api.github.com", repository="owner/repo"):
+    base = "https://" + host + "/repos/" + repository + "/dependabot/alerts?state=open&per_page=100"
+    return "<" + base + "&after=" + cursor + '>; rel="next", <' + base + '>; rel="first"'
+
+
+class Pages:
+    """Synthetic alert pages: each answer is (body or exception, Link header)."""
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def __call__(self, url, headers):
+        self.calls.append((url, headers))
+        body, link = self.answers.pop(0)
+        if isinstance(body, Exception):
+            raise body
+        return body, link
+
+
 class DependencyAdvisories(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
@@ -82,6 +108,18 @@ class DependencyAdvisories(unittest.TestCase):
         self.assertEqual(advisories.workflow_pins(ROOT, "node-version"), ["24.22.3"])
         with self.assertRaises(ValueError):
             advisories.python_pins("requests>=2\n")
+
+    def test_packages_shared_by_development_and_analysis_are_pinned_alike(self):
+        # Intentional alignment (DEPENDENCY-SECURITY.md, "Coupled updates"): coverage.py measures both mutation runs
+        # (requirements-dev.txt) and diagnostic coverage (tools/analysis-requirements.txt), so the two must agree.
+        def pins(name):
+            return dict(advisories.python_pins((ROOT / name).read_text(encoding="utf-8")))
+
+        development, analysis = pins("requirements-dev.txt"), pins("tools/analysis-requirements.txt")
+        self.assertIn("coverage", set(development) & set(analysis))
+        for name in sorted(set(development) & set(analysis)):
+            with self.subTest(package=name):
+                self.assertEqual(development[name], analysis[name])
 
     def test_advisories_and_newer_security_releases_are_findings(self):
         vulnerable = {"info": {"version": "0.17.6"}, "vulnerabilities": [{"id": "GHSA-x", "aliases": ["CVE-1"], "fixed_in": ["0.17.7"]}]}
@@ -162,9 +200,92 @@ class DependencyAdvisories(unittest.TestCase):
                 self.assertTrue(advisories.report(self.folder, Responses(**{key: answer}))["unavailable"])
         for answer in ({}, [None]):
             with self.subTest(dependabot=answer):
-                status = advisories.dependabot_status(Responses(**{"dependabot": answer}), "owner/repo", "token")
+                status = advisories.dependabot_status(Pages([(answer, None)]), "owner/repo", "token")
                 self.assertFalse(status["available"])
                 self.assertNotIn("openAlerts", status)
+
+    def test_every_page_of_dependabot_alerts_is_read(self):
+        pages = Pages([([alert("a"), alert("b")], next_link("Y3Vyc29yMQ%3D%3D")), ([alert("c")], next_link("Y3Vyc29yMg")), ([], None)])
+        status = advisories.dependabot_status(pages, "owner/repo", "token")
+        self.assertTrue(status["available"])
+        self.assertEqual([a["package"] for a in status["openAlerts"]], ["a", "b", "c"])
+        base = advisories.DEPENDABOT.format(repository="owner/repo")
+        self.assertEqual([url for url, _ in pages.calls], [base, base + "&after=Y3Vyc29yMQ%3D%3D", base + "&after=Y3Vyc29yMg"])
+        # A single page without a next link is the whole list.
+        self.assertEqual(
+            advisories.dependabot_status(Pages([([alert("a")], '<https://api.github.com/x>; rel="first"')]), "owner/repo", "token")["openAlerts"][0][
+                "package"
+            ],
+            "a",
+        )
+
+    def test_a_failure_or_malformed_later_page_is_not_a_partial_clean_list(self):
+        for second in (advisories.Unavailable("HTTP 502"), {}, [None], [{"dependency": {}}]):
+            with self.subTest(second=second):
+                status = advisories.dependabot_status(Pages([([alert("a")], next_link("c1")), (second, None)]), "owner/repo", "token")
+                self.assertFalse(status["available"])
+                self.assertNotIn("openAlerts", status)
+
+    def test_pagination_links_off_the_alert_endpoint_are_never_followed(self):
+        for link in (
+            next_link("c1", host="evil.example"),
+            next_link("c1", repository="other/repo"),
+            next_link("c1").replace("https://", "http://"),
+            next_link("c1").replace("/dependabot/alerts", "/dependabot/secrets"),
+            '<https://api.github.com/repos/owner/repo/dependabot/alerts?page=2>; rel="next"',
+            next_link(""),
+            42,
+        ):
+            with self.subTest(link=link):
+                pages = Pages([([alert("a")], link), ([], None)])
+                status = advisories.dependabot_status(pages, "owner/repo", "token")
+                self.assertFalse(status["available"])
+                self.assertEqual(len(pages.calls), 1)
+                self.assertNotIn("token", status["reason"])
+
+    def test_a_repeating_or_endless_list_is_reported_as_truncated(self):
+        status = advisories.dependabot_status(Pages([([alert("a")], next_link("same")), ([alert("b")], next_link("same"))]), "owner/repo", "token")
+        self.assertEqual(status, {"available": False, "reason": "GitHub repeated a pagination link; the list was not read completely"})
+        endless = Pages([([alert(str(n))], next_link("c" + str(n))) for n in range(advisories.DEPENDABOT_MAX_PAGES + 1)])
+        status = advisories.dependabot_status(endless, "owner/repo", "token")
+        self.assertFalse(status["available"])
+        self.assertIn("not read completely", status["reason"])
+        self.assertEqual(len(endless.calls), advisories.DEPENDABOT_MAX_PAGES)
+
+    def test_the_authenticated_alert_request_never_follows_a_redirect(self):
+        class Redirect(http.server.BaseHTTPRequestHandler):
+            seen = []
+
+            def do_GET(self):
+                Redirect.seen.append(self.headers.get("Authorization"))
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:%d/elsewhere" % self.server.server_port)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Redirect)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with self.assertRaises(advisories.Unavailable) as raised:
+                advisories.fetch_alert_page("http://127.0.0.1:%d/alerts" % server.server_port, {"Authorization": "Bearer secret-value"})
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(Redirect.seen, ["Bearer secret-value"])
+        self.assertNotIn("secret-value", str(raised.exception))
+        self.assertIn("not followed", str(raised.exception))
+
+    def test_the_command_line_reads_alerts_page_by_page(self):
+        with mock.patch.object(
+            advisories, "report", return_value={"findings": [], "unavailable": [], "dependabot": {"available": True, "openAlerts": []}}
+        ) as report:
+            with mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_TOKEN": "t"}), mock.patch("sys.argv", ["x"]):
+                with mock.patch("builtins.print"), self.assertRaises(SystemExit):
+                    advisories.main()
+        self.assertIs(report.call_args.args[4], advisories.fetch_alert_page)
 
 
 if __name__ == "__main__":

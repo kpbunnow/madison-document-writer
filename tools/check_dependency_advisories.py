@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +31,8 @@ NODE_INDEX = "https://nodejs.org/dist/index.json"
 PYTHON_VERSIONS = "https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json"
 NPM_BULK = "https://registry.npmjs.org/-/npm/v1/security/advisories/bulk"
 DEPENDABOT = "https://api.github.com/repos/{repository}/dependabot/alerts?state=open&per_page=100"
+# 100 pages of 100 alerts. A longer list is reported as not read completely, never as a complete one.
+DEPENDABOT_MAX_PAGES = 100
 
 
 class Unavailable(Exception):
@@ -167,15 +170,51 @@ def leaflet_findings(root, fetch):
     ]
 
 
-def dependabot_status(fetch, repository, token):
-    """Open Dependabot alerts, or an explicit statement that they could not be read."""
-    if not repository or not token:
-        return {"available": False, "reason": "no repository token was provided"}
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """The alert request carries the token, so it is never sent on to another address."""
+
+    def redirect_request(self, *_redirect):
+        raise Unavailable("GitHub redirected the alert request; it was not followed")
+
+
+def fetch_alert_page(url, headers):
+    """One page of alerts and its Link header. Redirects are refused, and errors never include the token."""
+    request = urllib.request.Request(url, headers={"User-Agent": "dependency-advisory-check", **headers})
     try:
-        alerts = fetch(DEPENDABOT.format(repository=repository), None, {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
-    except Unavailable as error:
-        return {"available": False, "reason": str(error)}
-    if not isinstance(alerts, list) or any(
+        with urllib.request.build_opener(_RefuseRedirect).open(request, timeout=60) as response:
+            return json.load(response), response.headers.get("Link")
+    except urllib.error.HTTPError as error:
+        raise Unavailable(url + ": HTTP " + str(error.code)) from error
+    except (OSError, http.client.HTTPException, json.JSONDecodeError) as error:
+        raise Unavailable(url + ": " + str(error)) from error
+
+
+def next_alert_page(link, repository):
+    """The next page on the fixed alert endpoint, or None on the last page.
+
+    Only the cursor is taken from GitHub's Link header. The address is rebuilt from DEPENDABOT, so a link to another
+    host, repository or path is refused rather than followed with the token.
+    """
+    if link is None:
+        return None
+    if not isinstance(link, str):
+        raise Unavailable("GitHub returned an unreadable pagination link")
+    for part in link.split(","):
+        target, _, params = part.partition(";")
+        if not re.search(r'\brel="next"', params):
+            continue
+        parsed = urllib.parse.urlsplit(target.strip().removeprefix("<").removesuffix(">"))
+        query = urllib.parse.parse_qs(parsed.query)
+        expected = "/repos/" + repository + "/dependabot/alerts"
+        cursors = query.get("after", [])
+        if (parsed.scheme, parsed.netloc, parsed.path) != ("https", "api.github.com", expected) or len(cursors) != 1 or not cursors[0]:
+            raise Unavailable("GitHub returned an unexpected pagination link; it was not followed")
+        return DEPENDABOT.format(repository=repository) + "&after=" + urllib.parse.quote(cursors[0], safe="")
+    return None
+
+
+def _valid_alerts(alerts):
+    return isinstance(alerts, list) and not any(
         not isinstance(a, dict)
         or not isinstance(a.get("dependency"), dict)
         or not isinstance(a["dependency"].get("package"), dict)
@@ -183,8 +222,29 @@ def dependabot_status(fetch, repository, token):
         or not isinstance(a.get("security_advisory"), dict)
         or not isinstance(a["security_advisory"].get("ghsa_id"), str)
         for a in alerts
-    ):
-        return {"available": False, "reason": "GitHub returned invalid Dependabot alert data"}
+    )
+
+
+def dependabot_status(fetch_page, repository, token):
+    """Every open Dependabot alert across all pages, or an explicit statement that they could not all be read."""
+    if not repository or not token:
+        return {"available": False, "reason": "no repository token was provided"}
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"}
+    url, alerts, seen = DEPENDABOT.format(repository=repository), [], set()
+    try:
+        while url is not None:
+            if len(seen) == DEPENDABOT_MAX_PAGES:
+                return {"available": False, "reason": "more than " + str(DEPENDABOT_MAX_PAGES) + " pages of alerts; the list was not read completely"}
+            if url in seen:
+                return {"available": False, "reason": "GitHub repeated a pagination link; the list was not read completely"}
+            seen.add(url)
+            page, link = fetch_page(url, headers)
+            if not _valid_alerts(page):
+                return {"available": False, "reason": "GitHub returned invalid Dependabot alert data"}
+            alerts.extend(page)
+            url = next_alert_page(link, repository)
+    except Unavailable as error:
+        return {"available": False, "reason": str(error)}
     return {
         "available": True,
         "openAlerts": [
@@ -198,7 +258,7 @@ def dependabot_status(fetch, repository, token):
     }
 
 
-def report(root, fetch, repository=None, token=None):
+def report(root, fetch, repository=None, token=None, fetch_page=None):
     findings, unavailable = [], []
     for label, check in (
         ("PyPI advisories", lambda: python_findings(root, fetch)),
@@ -210,7 +270,12 @@ def report(root, fetch, repository=None, token=None):
             findings.extend(check())
         except Unavailable as error:
             unavailable.append(label + ": " + str(error))
-    dependabot = dependabot_status(fetch, repository, token)
+    if fetch_page is None:
+        # A fetch without response headers sees one page; the synthetic tests use this form.
+        def fetch_page(url, headers):
+            return fetch(url, None, headers), None
+
+    dependabot = dependabot_status(fetch_page, repository, token)
     findings.extend({"kind": "dependabot-alert", **alert} for alert in dependabot.get("openAlerts", []))
     return {"findings": findings, "unavailable": unavailable, "dependabot": dependabot}
 
@@ -219,7 +284,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="also write the JSON report here")
     args = parser.parse_args()
-    result = report(ROOT, fetch_json, os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN"))
+    result = report(ROOT, fetch_json, os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN"), fetch_alert_page)
     text = json.dumps(result, indent=2)
     if args.output:
         args.output.write_text(text + "\n", encoding="utf-8")
