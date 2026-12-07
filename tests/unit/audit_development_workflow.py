@@ -172,6 +172,13 @@ class DevelopmentWorkflow(unittest.TestCase):
         self.assertNotIn("DW_FAST=1", commands)
         self.assertEqual(next(s for s in steps if "upload-artifact@" in s.get("uses", ""))["if"], "always()")
 
+    def test_advisory_workflow_reads_alerts_read_only_and_never_on_pull_requests(self):
+        workflow = self.workflow("dependency-advisories.yml")
+        self.assertNotIn("pull_request", workflow["on"])
+        self.assertNotIn("pull_request_target", workflow["on"])
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        self.assertEqual(workflow["jobs"]["advisories"]["permissions"], {"contents": "read", "security-events": "read"})
+
     def test_pr_title_is_data_and_missing_sections_fail(self):
         workflow = self.workflow("pr-format.yml")
         self.assertNotIn("pull_request_target", workflow["on"])
