@@ -61,6 +61,76 @@ class DevelopmentWorkflow(unittest.TestCase):
         self.assertIn("'@ | & $cityPython -", offline)
         self.assertNotIn("requirements-bootstrap.txt", offline)
 
+    def test_windows_recovery_always_reports_one_result(self):
+        # A required check must report on every pull request; a skipped matrix job never reports its expanded name.
+        import windows_recovery_scope as scope
+
+        workflow = self.workflow("windows-recovery.yml")
+        self.assertEqual(workflow["on"]["pull_request"], "", "pull requests are never filtered out by path")
+        self.assertEqual(tuple(workflow["on"]["push"]["paths"]), scope.PATHS)
+        jobs = workflow["jobs"]
+        self.assertEqual(jobs["scope"]["permissions"], {"contents": "read", "pull-requests": "read"})
+        self.assertIn("python -I tools/windows_recovery_scope.py", jobs["scope"]["steps"][-1]["run"])
+        self.assertEqual(jobs["windows-recovery"]["needs"], "scope")
+        self.assertEqual(jobs["windows-recovery"]["if"], "needs.scope.outputs.run == 'true'")
+        result = jobs["result"]
+        self.assertEqual(result["name"], "Windows recovery")
+        self.assertNotIn("strategy", result)
+        self.assertEqual(result["needs"], ["scope", "windows-recovery"])
+        self.assertEqual(result["if"], "always()")
+        guard = result["steps"][-1]
+        outcomes = ["success", "failure", "cancelled", "skipped", ""]
+        for scope_result in outcomes:
+            for run in ["true", "false", ""]:
+                for windows in outcomes:
+                    with self.subTest(scope=scope_result, run=run, windows=windows):
+                        completed = subprocess.run(
+                            ["bash", "-c", guard["run"]],
+                            env={**os.environ, "SCOPE_RESULT": scope_result, "RUN": run, "WINDOWS_RESULT": windows},
+                            capture_output=True,
+                            encoding="utf-8",
+                        )
+                        passed = scope_result == "success" and (run, windows) in {("true", "success"), ("false", "skipped")}
+                        self.assertEqual(completed.returncode == 0, passed)
+
+    def test_windows_recovery_scope_runs_unless_a_pull_request_touches_nothing_relevant(self):
+        import windows_recovery_scope as scope
+
+        self.assertFalse(scope.decide("pull_request", ["docs/developer/THREAT-MODEL.md", "tests/unit/audit_sbom.py"]))
+        self.assertFalse(scope.decide("pull_request", []))
+        self.assertFalse(scope.decide("pull_request", ["apps/x.js", "helperx/y.py", "tools.md"]), "prefixes match folders only")
+        for name in ["helper/server.py", "app/modules/a.js", "tests/windows/x.cjs", "tools/build.py", "version.json"]:
+            self.assertTrue(scope.decide("pull_request", ["README.md", name]), name)
+        self.assertTrue(scope.decide("pull_request", ["docs/a.md"] * scope.LISTING_LIMIT), "a possibly truncated list runs")
+        for event in ["push", "workflow_dispatch"]:
+            self.assertTrue(scope.decide(event, []), event)
+        with tempfile.TemporaryDirectory() as folder:
+            listing = Path(folder) / "changed.txt"
+            # The workflow lists a renamed file's earlier name too, so moving a file out of helper/ still runs.
+            listing.write_text("docs/moved.py\nhelper/moved.py\n", encoding="utf-8")
+            for event, expected in [("pull_request", "run=true"), ("push", "run=true")]:
+                completed = subprocess.run(
+                    [sys.executable, "-I", str(ROOT / "tools/windows_recovery_scope.py"), event, str(listing)],
+                    capture_output=True,
+                    encoding="utf-8",
+                    check=True,
+                )
+                self.assertEqual(completed.stdout.strip(), expected)
+            listing.write_text("docs/only.md\n", encoding="utf-8")
+            completed = subprocess.run(
+                [sys.executable, "-I", str(ROOT / "tools/windows_recovery_scope.py"), "pull_request", str(listing)],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            )
+            self.assertEqual(completed.stdout.strip(), "run=false")
+            missing = subprocess.run(
+                [sys.executable, "-I", str(ROOT / "tools/windows_recovery_scope.py"), "pull_request", str(Path(folder) / "absent.txt")],
+                capture_output=True,
+                encoding="utf-8",
+            )
+            self.assertNotEqual(missing.returncode, 0, "an unreadable list fails rather than skipping Windows")
+
     def test_every_action_is_pinned_to_a_full_sha_with_its_exact_release(self):
         lines = [line for path in sorted((ROOT / ".github/workflows").glob("*.yml")) for line in path.read_text(encoding="utf-8").splitlines()]
         uses = [line.split("uses:", 1)[1].strip() for line in lines if re.match(r"^\s*(?:- )?uses:", line)]

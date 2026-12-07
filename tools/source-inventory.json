@@ -1551,6 +1551,7 @@
     "tools/tsconfig.checked.json",
     "tools/verify_release.py",
     "tools/version_schema.py",
+    "tools/windows_recovery_scope.py",
     "tools/workflow-locality.json",
     "tools/workflow_locality.cjs",
     "version.json"
