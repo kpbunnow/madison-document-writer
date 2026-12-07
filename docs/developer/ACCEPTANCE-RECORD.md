@@ -328,6 +328,16 @@ The owner's tester ran fresh clones of main on synthetic data. None of this clos
 - **S65-1 and S65-2:** open cases by inspector (soonest deadline first, Continue case) and both Reinspection results (corrected items ruled through, due dates unchanged) passed on synthetic cases in the R66 round; the case-file-could-not-be-included note and the wording approval remain City and division checks.
 - **Owner decisions of 2026-11-01:** a correction cannot add new items; a case that exists only as an unissued draft is not listed in Open cases by inspector; a completely blank Violator row is dropped when Recipients is closed. See 03-DOMAIN-RULES.md.
 
+## R88 release acceptance — OPEN
+
+| ID | City/staff check | Required result |
+| --- | --- | --- |
+| S88-1 | Install R88 from the shared release folder over R87 on a PC that uses the shared case folder, restart Document Writer once (Exit Document Writer, then the desktop icon), then start a PC still on R87 against the same share | The helper starts and Writer opens; Tools & settings → Connection & setup shows Program/helper versions Match; the R87 PC is told to restart and cannot save to the share |
+| S88-2 | On a City PC used by more than one Windows account, start Document Writer from the desktop icon as one user while another signed-in user's Document Writer is already running | Writer opens only for a helper that proves it holds this user's session; otherwise the launcher shows that a program on port 8777 could not prove it is your Document Writer, and no session is handed over |
+| S88-3 | With a draft open, use Tools & settings → Connection & setup → Copy diagnostics and paste the result into a new email to the program administrator | The text shows program and helper versions, the connection checks and work counts, and no case number, address, name, file name or document text |
+
+All R88 items remain OPEN, together with the R87, R86, R85, R84 and R83 items, SSRS-1 to SSRS-7 and the carried items. S87-1 is superseded by S88-1.
+
 ## R87 release acceptance — OPEN
 
 | ID | City/staff check | Required result |

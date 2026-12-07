@@ -73,7 +73,7 @@ version.json is authoritative. `tools/version_schema.py` validates actual dates,
 | authoringVersion                            | New authored format only; preserve historical renderer cutoffs and issued versions |
 | caseSchema / summaryVersion / backupVersion | Change only their own compatibility contract with reader/migration/parity tests    |
 
-R87 with helper build 88 is the current assigned release. Earlier identities and how each was authorized are in [docs/history/RELEASE-IDENTITY-HISTORY.md](../history/RELEASE-IDENTITY-HISTORY.md). New ordinary documents use authoring 16; scoped orders retain 13. Constants such as historical authoring 12/13/14/15/16 are capabilities, not values to globally replace during a release bump. The independently pinned per-family test expectations remain separate from application implementation.
+R88 with helper build 89 is the current assigned release. Earlier identities and how each was authorized are in [docs/history/RELEASE-IDENTITY-HISTORY.md](../history/RELEASE-IDENTITY-HISTORY.md). New ordinary documents use authoring 16; scoped orders retain 13. Constants such as historical authoring 12/13/14/15/16 are capabilities, not values to globally replace during a release bump. The independently pinned per-family test expectations remain separate from application implementation.
 
 ## Publication and package structure
 

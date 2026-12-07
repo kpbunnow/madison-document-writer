@@ -1,6 +1,6 @@
 # Current architecture
 
-The runtime overview and latest ownership sections describe the current program. Intermediate extraction sections retain their stage-specific ownership/counts as provenance; MAINTAINABILITY-ASSESSMENT.md records the current independent follow-up assessment and links the preserved historical architecture audit. Release-by-release history is in CHANGELOG.md, the current release review ([R87](R87-REVIEW.md); earlier ones are in docs/history/) and docs/history/DOCUMENTATION-RELEASE-NARRATIVE.md.
+The runtime overview and latest ownership sections describe the current program. Intermediate extraction sections retain their stage-specific ownership/counts as provenance; MAINTAINABILITY-ASSESSMENT.md records the current independent follow-up assessment and links the preserved historical architecture audit. Release-by-release history is in CHANGELOG.md, the current release review ([R88](R88-REVIEW.md); earlier ones are in docs/history/) and docs/history/DOCUMENTATION-RELEASE-NARRATIVE.md.
 
 Reports and inspector due-date reads share bounded summary inputs and a complete directory inventory only within one operation. `VerificationContext` retains the same evidence authority; every current case is still read and independently verified. Summary projection computes continuing-item state once per call in both mirrors. See [REPORT-READ-PERFORMANCE.md](REPORT-READ-PERFORMANCE.md) for bounds, encoding/link behavior, measured costs and verification contracts.
 

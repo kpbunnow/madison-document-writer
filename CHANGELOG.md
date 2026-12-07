@@ -1,5 +1,36 @@
 # Release changelog
 
+## 2026-12-07 R88 — Release package
+
+Release package assigned on the owner's request after R87 (helper 2026.12.07.89, build 89; authoring 16, case schema 5, summary 6, backup 2 unchanged). No stored format changes, so no data migration is needed. R88 upgrades R87. Every PC still needs Python 3.14.
+
+### Saving and recovery
+
+- When the helper's answer to a save cannot be read (for example an HTML error page), the draft keeps the retry message and **Confirm save** instead of showing the browser's parser text (PR #669).
+- A damaged device draft bundle is refused before any of it is restored, and damaged drafts are checked before recovery begins (PRs #655, #657, #659).
+- Recovery backups are type-checked from the page to the helper (PR #654).
+
+### Shared case folder and helper
+
+- The helper refuses to write a case file the browser could not open (PR #642).
+- A torn receipt is named, a stuck lock is logged, and stale temporary files are swept (PR #644).
+- The desktop launcher opens Writer only for a helper that proves it holds this user's session, and every launch issues a new bootstrap secret (PRs #645, #649, #664).
+
+### Support
+
+- **Copy diagnostics** adds bounded counts of queued and unconfirmed work from a fixed allowlist, without case content or free-form text, and labels sizes accurately (PRs #670, #672).
+
+### Maintenance
+
+- The helper server, the largest browser files and the most complex functions are split into focused owners, and more modules are type-checked strictly. Behavior is unchanged; retained comparison tests confirm it (PRs #621–#641, #650, #653, #656).
+- Mutation testing of the helper's business rules, risk-weighted coverage, a recovery drill, a CycloneDX SBOM and a provenance review (PRs #652, #658, #660–#662).
+- Development tooling updates: ESLint advisories, the npm development group, and the Python development group (hypothesis, mypy_extensions, typing_extensions, librt, coverage). None is deployed (PRs #646, #648, #651). Dependabot alert reads cover every page (PR #673).
+- Developer records: workflow measurements, maintainability assessment, repository settings, operating limits and the compatibility register (PRs #663, #665–#668, #671).
+
+### Release verification
+
+- The full local gate and GitHub's Full gate passed on the exact release head. Native Windows, City printer and staff checks remain with S88-1 to S88-3.
+
 ## 2026-11-30 R87 — Release package
 
 Release package assigned on the owner's request after R86 (helper 2026.11.30.88, build 88; authoring 16, case schema 5, summary 6, backup 2 unchanged). No stored format changes, so no data migration is needed. R87 upgrades R86. Every PC still needs Python 3.14.
