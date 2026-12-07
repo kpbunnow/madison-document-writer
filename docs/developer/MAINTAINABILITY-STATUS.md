@@ -39,7 +39,7 @@ Phase 5 final evidence: 432 regression suites, 306 axe checks, 69 historical pri
 
 ## Follow-up delivery
 
-F1–F4 were implemented and independently reviewed; see [final assessment](MAINTAINABILITY-FINAL-2026-11-15.md) and [implementation record](MAINTAINABILITY-FOLLOWUP-2026-11-15.md). Original twenty-criterion result: 90/100, dimensions 17/17/20/18/18 (Modularity/Reusability/Analysability/Modifiability/Testability), minimum criterion 4/5; target **met**. All measured coverage targets are evaluated using raw counts; Chromium execution/developer JavaScript remain outside collection. Full GitHub merge evidence is separate from diagnostics.
+F1–F4 were implemented and independently reviewed; see [final assessment](MAINTAINABILITY-FINAL-2026-11-15.md) and [implementation record](MAINTAINABILITY-FOLLOWUP-2026-11-15.md). Original twenty-criterion result: 90/100, dimensions 17/17/20/18/18 (Modularity/Reusability/Analysability/Modifiability/Testability), minimum criterion 4/5; target **met**. All measured coverage targets are evaluated using raw counts; Chromium execution/developer JavaScript remain outside collection. Full GitHub merge evidence is separate from diagnostics. The [December 7, 2026 assessment](MAINTAINABILITY-ASSESSMENT-2026-12-07.md) re-scores the same rubric at 89/100.
 
 ## Remaining evidence and debt
 
