@@ -12,6 +12,8 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Security boundaries, actual negative tests and open transport/deployment risks |
 | [REPOSITORY-SETTINGS.md](REPOSITORY-SETTINGS.md) | GitHub settings that enforce the standard, proposed changes and the credential model |
 | [WORKFLOW-PERFORMANCE-2026-12-07.md](WORKFLOW-PERFORMANCE-2026-12-07.md) | Current measurements of inspector workflows, with links to earlier before/after work |
+| [ROBUSTNESS-REVIEW-2026-12-07.md](ROBUSTNESS-REVIEW-2026-12-07.md) | Workflow-to-test map, supported-format matrix and save outcome/message map |
+| [OPERATING-LIMITS.md](OPERATING-LIMITS.md), [COMPATIBILITY-REGISTER.md](COMPATIBILITY-REGISTER.md) | Hard limits, measured capacity and open capacity decisions; retained compatibility paths with their retirement conditions |
 | [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md) | Current follow-up review, confirmed corrections and item 5 hold |
 | [TYPE-CHECKING.md](TYPE-CHECKING.md), [REMAINING-IMPROVEMENTS.md](REMAINING-IMPROVEMENTS.md) | Current checked interface cohorts and the remaining maintainability, robustness and security backlog |
 | [MODULE-CLEANUP.md](MODULE-CLEANUP.md) | Authorized cleanup increments, dependency boundaries and completion criteria |
