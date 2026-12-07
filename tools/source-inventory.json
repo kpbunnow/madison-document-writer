@@ -347,6 +347,7 @@
     "docs/developer/RECOVERY-DRILL-2026-12-05.md",
     "docs/developer/REMAINING-IMPROVEMENTS.md",
     "docs/developer/REPORT-READ-PERFORMANCE.md",
+    "docs/developer/REPOSITORY-SETTINGS.md",
     "docs/developer/RESULT-OPERATION-READS.md",
     "docs/developer/RISK-COVERAGE-2026-12-05.md",
     "docs/developer/RULE-PARITY-REVIEW.md",
@@ -1552,6 +1553,7 @@
     "tools/tsconfig.checked.json",
     "tools/verify_release.py",
     "tools/version_schema.py",
+    "tools/windows_recovery_scope.py",
     "tools/workflow-locality.json",
     "tools/workflow_locality.cjs",
     "version.json"
