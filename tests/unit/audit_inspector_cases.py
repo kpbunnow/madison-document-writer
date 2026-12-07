@@ -415,6 +415,19 @@ class InspectorCaseTests(unittest.TestCase):
         cases.LISTS.release()
 
 
+class SummarySizeLimitTests(unittest.TestCase):
+    def test_a_summary_is_read_at_the_size_limit_and_refused_one_byte_over(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "summary.json"
+            path.write_text(json.dumps({"summaryVersion": 6, "case": {"number": "QA-SIZE"}}), encoding="utf-8")
+            size = path.stat().st_size
+            with patch.object(cases, "MAX_SUMMARY_BYTES", size):
+                raw, value = cases._read_json(path)
+                self.assertEqual((len(raw), value["case"]["number"]), (size, "QA-SIZE"))
+            with patch.object(cases, "MAX_SUMMARY_BYTES", size - 1), self.assertRaisesRegex(ValueError, "too large"):
+                cases._read_json(path)
+
+
 class HttpInspectorCaseTests(unittest.TestCase):
     def test_routes_guard_and_request_contract(self):
         http = server.socketserver.ThreadingTCPServer(("127.0.0.1", 0), server.Handler)
