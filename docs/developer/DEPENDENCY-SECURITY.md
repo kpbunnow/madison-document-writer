@@ -4,6 +4,108 @@ Living record of dependency security reviews, advisory applicability and monitor
 commit it started from. Release and helper identities are unchanged by dependency maintenance until a release is
 separately assigned.
 
+## Package roles, manifests and coupled updates
+
+Living guidance. The SBOM (`python tools/sbom.py --check`) is the authoritative component list and count; the tables
+below name roles and consumers, not totals.
+
+| Manifest | Role | Installed where | Consumers | Update path |
+| --- | --- | --- | --- | --- |
+| `helper/requirements-runtime.txt` and `helper/vendor/` wheels | **Deployed** | City PCs, offline, from the vendored wheels | The helper: `rfc8785`, `usaddress` (with `python-crfsuite`, `probableparsing`) | Security alerts and security PRs only (Dependabot limit 0). A bump must replace the vendored wheels in the same PR and needs a release |
+| `requirements-bootstrap.txt` | Development installer | Development machines and CI, before any other manifest | pip itself | Reviewed by hand whenever pip publishes a release (bundled urllib3) |
+| `requirements-dev.txt` | Development | Development machines, CI, the full gate | Ruff, vulture, PyYAML and openpyxl tooling; Hypothesis property suites; the strict checker (`mypy`, `mypy_extensions`, `typing_extensions`, `librt`, `pathspec`); mutmut and pytest with coverage.py | Dependabot `python-development` group, monthly, minor and patch |
+| `tools/analysis-requirements.txt` | Analysis | A separate venv outside the checkout; never the gate | `tools/measure_maintainability.py` (Radon, mando), `tools/measure_coverage.py` (coverage.py) | Same group (directory `/tools`). `mando >= 0.8` is ignored while Radon 6.0.1 requires `<0.8` |
+| `package-lock.json` | Development | Development machines and CI (`npm ci`) | ESLint, Prettier, TypeScript checks, Playwright. The page ships no npm code | Dependabot `npm-development` group, monthly |
+| `app/assets/leaflet.*`, vendored rfc8785 source | **Deployed** (vendored) | Inside the page and helper | Map view; canonical JSON | By hand, with byte comparison against the upstream release |
+
+**Coupled updates.** These packages move together or not at all:
+
+- **Strict checker chain.** `mypy`, `mypy_extensions`, `typing_extensions` and `librt` are one unit. librt 0.17.0
+  requires `mypy_extensions>=1.2.0`, and mypy 1.19.1 requires `librt>=0.6.2`. Validate the unit together: `pip check`,
+  the configured checker on the host and with `--platform win32`, and `tests/unit/audit_checked_python.py`. A mypy
+  major version needs its own review of the checked cohort.
+- **coverage.py.** It is pinned in both `requirements-dev.txt` (mutation runs) and `tools/analysis-requirements.txt`
+  (diagnostic coverage). The two pins are kept equal on purpose, so both measurements use one collector.
+  `audit_dependency_advisories.py` fails when any package pinned in both manifests differs. Confirm a collector update
+  with `tools/measure_coverage.py --analysis-python <venv>` on representative suites, and compare with the previous pin.
+- **Radon and mando.** Radon 6.0.1 requires `mando>=0.6,<0.8`; the Dependabot ignore rule stays until Radon changes.
+- **Helper runtime and vendored wheels.** One PR, one release (above).
+
+**Validation outside the checkout.** Install a proposed manifest into a disposable venv outside the repository:
+hash-pinned bootstrap first, then `python -m pip install --require-hashes -r <manifest>`, then `pip check`. Never
+disable hashes or fall back to a source build. If a package fails, keep its pin, record why, and land the rest.
+
+**Monitoring.** Grouping stays monthly and nothing auto-merges. Every dependency PR, Dependabot's included, uses the
+repository template; there is no bot exemption from the PR format check.
+
+### Dependency PR checklist
+
+When Dependabot opens a group, first bring main in with the update-branch API (never a force push). Then replace its
+body with the five template sections, and keep the bot's release notes below them. Example:
+
+```markdown
+## Problem and resulting behavior
+
+Monthly python-development group. | Package | From → to | Manifest | Role (deployed/development/analysis) |
+
+## Scope and rule ownership
+
+Manifests touched; coupled units (checker chain, coverage alignment, Radon/mando); deployed files untouched.
+
+## Version decision
+
+No identity change (or the release that carries a runtime change).
+
+## Verification
+
+- Reviewed head: <full SHA after update-branch>
+- Targeted local checks: disposable-venv install with hashes; pip check; checker host + win32;
+  audit_checked_python.py; property suites; coverage collector comparison; advisory check; npm audit.
+- Delivery path / GitHub full gate / Toolchain / Coverage / Regression: as the template asks.
+
+## Acceptance and readiness
+
+Ready after Full gate, PR format, Windows recovery and CodeQL pass on the exact head. Merge is not deployment.
+
+---
+
+### Dependabot release notes (preserved)
+```
+
+**Dependabot alert reads.** `tools/check_dependency_advisories.py` reads every page of open alerts. It follows only
+the cursor from GitHub's `rel="next"` link, and rebuilds the address on the fixed alert endpoint. Any other link, a
+repeated link, more than 100 pages, or a malformed or failed page is reported as "not read completely", never as a
+shorter list. The authenticated request never follows a redirect, and the token never appears in a message.
+
+## 2026-12-07 review: Dependabot python-development group
+
+Starting main: `9a160f7d6c144da3c2e5247a95e5a9d4a35a4abd`. Proposal: PR #651.
+
+| Package | From → to | Manifest | Role |
+| --- | --- | --- | --- |
+| hypothesis | 6.170.17 → 6.170.27 | `requirements-dev.txt` | Development |
+| mypy_extensions | 1.1.0 → 1.2.0 | `requirements-dev.txt` | Development (checker chain) |
+| typing_extensions | 4.15.0 → 4.16.0 | `requirements-dev.txt` | Development (checker chain) |
+| librt | 0.6.2 → 0.17.0 | `requirements-dev.txt` | Development (checker chain) |
+| coverage | 7.17.5 → 7.18.0 | `tools/analysis-requirements.txt` | Analysis; now equal to the development pin |
+
+**Validation** (Python 3.14.10, disposable venvs outside the checkout):
+
+- Hash-checked installs of both manifests succeeded; `pip check` found no broken requirement.
+- The strict checker found no issues on the host or with `--platform win32`; `audit_checked_python.py` passed.
+- `audit_properties_helper.py` passed with Hypothesis 6.170.27.
+- `tools/measure_coverage.py` on five representative suites gave identical figures with coverage 7.17.5 and 7.18.0, so
+  the measurement method did not change. Radon 6.0.1 and mando 0.7.1 ran unchanged.
+
+**Advisories.** `tools/check_dependency_advisories.py`: no findings and no unavailable source, for main and for the
+proposal. `npm audit --package-lock-only`: 0. Dependabot alerts were **read** (HTTP 200), through the paginated
+reader: 0 open, and 0 fixed or dismissed.
+
+**Not changed.** The helper runtime, bootstrap pip, the npm lockfile, vendored files, mando (0.7.1), pathspec
+(0.12.1) and mypy (1.19.1; the 2.x major needs its own review).
+
+**SBOM.** `python tools/sbom.py --check` passes. The deployed component set is unchanged.
+
 ## 2026-12-05 SBOM, reachability and provenance review
 
 Starting main: `8b73ed6258768d7d6cf078ec5ae81319e17f13de`. This is item 8 of the December 5 remaining-improvements
