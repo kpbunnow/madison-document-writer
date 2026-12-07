@@ -114,7 +114,14 @@ const assert = require("node:assert/strict"),
   global.fetch = async (url, options) => {
     traces.push("fetch");
     requests.push(JSON.parse(options.body));
-    return { ok: status === 200, status, json: async () => payload };
+    return {
+      ok: status === 200,
+      status,
+      json: async () => {
+        if (payload instanceof Error) throw payload;
+        return payload;
+      },
+    };
   };
   const draft = { id: "draft", recordKey: "record", publicationEvents: [] };
   const attempt = {
@@ -187,6 +194,22 @@ const assert = require("node:assert/strict"),
   payload = { ok: false, error: "uncertain" };
   assert.equal(await api.commitAmendment("case", attempt, draft), false);
   assert.equal(draft.pendingAmendment, attempt);
+  // An unreadable answer (an HTML error page, an empty body) can also follow a committed write. The exact request is
+  // retained and the inspector reads the plain retry message, never the browser's parser text.
+  for (const unreadable of [
+    new SyntaxError(`Unexpected token '<', "<html>Bad "... is not valid JSON`),
+    new SyntaxError("Unexpected end of JSON input"),
+  ]) {
+    for (const code of [200, 502]) {
+      status = code;
+      payload = unreadable;
+      s.state.amendmentError = "";
+      assert.equal(await api.commitAmendment("case", attempt, draft), false);
+      assert.equal(draft.pendingAmendment, attempt);
+      assert.match(s.state.amendmentError, /incomplete response\. Keep pending work and retry/);
+      assert.doesNotMatch(s.state.amendmentError, /JSON|token/);
+    }
+  }
   status = 409;
   payload = { ok: false, error: "conflict" };
   assert.equal(await api.commitAmendment("case", attempt, draft), false);
@@ -214,6 +237,13 @@ const assert = require("node:assert/strict"),
     payload = malformed;
     await assert.rejects(transport.helperJSON("/synthetic", {}), /incomplete response/);
   }
+  for (const unreadable of [new SyntaxError("Unexpected end of JSON input")]) {
+    payload = unreadable;
+    await assert.rejects(transport.helperJSON("/synthetic", {}), /incomplete response/);
+  }
+  // A body that fails to arrive is a network failure, not an unreadable answer: it keeps its own error.
+  payload = new TypeError("Failed to fetch");
+  await assert.rejects(transport.helperJSON("/synthetic", {}), /Failed to fetch/);
   console.log(
     "PASS case-store port: real checked request/verified transport/ack composition, malformed and uncertain retention, exact current retry, later edits",
   );
