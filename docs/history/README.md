@@ -8,7 +8,7 @@ Inert reference material retained for provenance. Nothing here is a runtime buil
 | `R53-BASELINE.md`, `R53-VERIFICATION.json` | How the R53 baseline was imported and its first verification result: the gate failed on three dark-theme contrast nodes, later fixed in kpbunnow/madison-document-writer#2 |
 | `R53-PR-DESCRIPTION.md` | Prepared description for the baseline import pull request, kpbunnow/madison-document-writer#1 |
 | `R54 Development Prompt — Align Best Interest and Vacancy Extensions.md` | The R54 development request, implemented and merged in kpbunnow/madison-document-writer#3 |
-| `R50`–`R86-REVIEW.md`, `R55-IMPLEMENTATION.md`, `R51-DEPLOY-COMPARISON.json` | Each release's change review; the current release's review stays in `docs/developer/`, and moves here when the next release is assigned |
+| `R50`–`R87-REVIEW.md`, `R55-IMPLEMENTATION.md`, `R51-DEPLOY-COMPARISON.json` | Each release's change review; the current release's review stays in `docs/developer/`, and moves here when the next release is assigned |
 | `MAINTENANCE-REVIEW-2026-11-05.md`, `PR-480-482-REVIEW.md`, `ROUND-11-FINDINGS-REVIEW.md` | Completed one-off maintenance and findings reviews |
 | `RELEASE-IDENTITY-HISTORY.md` | How each assigned release identity from R62 onward was authorized, moved from the development standard |
 | `R50`–`R54-PRODUCTION-READINESS.md`, `R51`–`R54-ACCEPTANCE-RECORD.md` | Release-named readiness and acceptance records, superseded by the living `docs/developer/PRODUCTION-READINESS.md` and `ACCEPTANCE-RECORD.md`. Packaging renders those under the current release's names; the R54 copies here are byte-identical to that rendering |
@@ -59,5 +59,6 @@ These files moved here unchanged on December 6, 2026 ([PR #663](https://github.c
 | `docs/developer/R84-REVIEW.md` | [`docs/history/R84-REVIEW.md`](R84-REVIEW.md) |
 | `docs/developer/R85-REVIEW.md` | [`docs/history/R85-REVIEW.md`](R85-REVIEW.md) |
 | `docs/developer/R86-REVIEW.md` | [`docs/history/R86-REVIEW.md`](R86-REVIEW.md) |
+| `docs/developer/R87-REVIEW.md` | [`docs/history/R87-REVIEW.md`](R87-REVIEW.md) |
 
 The module-ownership list from DEVELOPMENT-STANDARD.md moved to the "Module ownership for new work" section of [01-ARCHITECTURE.md](../developer/01-ARCHITECTURE.md). The release-identity narrative moved to [RELEASE-IDENTITY-HISTORY.md](RELEASE-IDENTITY-HISTORY.md).
