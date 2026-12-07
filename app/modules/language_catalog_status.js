@@ -5,6 +5,7 @@ import { html, raw } from "./screen_html.js";
 import { esc } from "./presentation_format.js";
 import { BUILD } from "./data/build_identity.js";
 import { workspaceState as workspace } from "./workspace_state.js";
+import { supportDiagnostics } from "./support_diagnostics.js";
 
 /* Named lazy adapters preserve review/preflight authority and live workspace references. */
 export function savedWorkFocusTarget(dialog, summary, id, data) {
@@ -94,7 +95,7 @@ export async function languageCatalogShowHealth(services, probe = false) {
   ];
   services.A11Y.utility(
     "Connection & setup",
-    html`<table><caption>Connection and installation checks</caption><thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead><tbody>${raw("".concat(fields.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${esc(value)}</td></tr>`).join("")))}</tbody></table><p>${raw("".concat(esc(h.error || "The report server connection is tested by an explicit case lookup. No case content is included in these diagnostics.")))}</p><button class="btn" data-health-probe>Test share write access</button> <button class="btn" data-diagnostics-copy>Copy diagnostics</button><label>IT diagnostics <textarea id="it-diagnostics" readonly rows="8">${raw("".concat(esc(JSON.stringify({ program: BUILD, helper: h.version, checks: Object.fromEntries(fields) }, null, 2))))}</textarea></label>`,
+    html`<table><caption>Connection and installation checks</caption><thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead><tbody>${raw("".concat(fields.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${esc(value)}</td></tr>`).join("")))}</tbody></table><p>${raw("".concat(esc(h.error || "The report server connection is tested by an explicit case lookup. No case content is included in these diagnostics.")))}</p><button class="btn" data-health-probe>Test share write access</button> <button class="btn" data-diagnostics-copy>Copy diagnostics</button><label>IT diagnostics <textarea id="it-diagnostics" readonly rows="8">${raw("".concat(esc(JSON.stringify(supportDiagnostics({ build: BUILD, helper: h, checks: fields, userAgent: navigator.userAgent, pending: workspace.PENDING || [], docs: workspace.DOCS || [], lastWrite: workspace.LASTWRITE }), null, 2))))}</textarea></label>`,
   );
 }
 

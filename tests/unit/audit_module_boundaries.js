@@ -802,8 +802,11 @@ const scopedServices = {
     "./presentation_format.js",
     "./saved_work.js",
     "./screen_html.js",
+    "./support_diagnostics.js",
     "./workspace_state.js",
   ],
+  // The diagnostics allowlist reads only what it is handed; it imports nothing that could reach case content.
+  "support_diagnostics.js": [],
   "language_catalog_shared_change.js": [
     "./calendar.js",
     "./case_file_rules.js",
