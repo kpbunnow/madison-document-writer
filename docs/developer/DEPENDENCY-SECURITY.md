@@ -13,15 +13,16 @@ below name roles and consumers, not totals.
 | --- | --- | --- | --- | --- |
 | `helper/requirements-runtime.txt` and `helper/vendor/` wheels | **Deployed** | City PCs, offline, from the vendored wheels | The helper: `rfc8785`, `usaddress` (with `python-crfsuite`, `probableparsing`) | Security alerts and security PRs only (Dependabot limit 0). A bump must replace the vendored wheels in the same PR and needs a release |
 | `requirements-bootstrap.txt` | Development installer | Development machines and CI, before any other manifest | pip itself | Reviewed by hand whenever pip publishes a release (bundled urllib3) |
-| `requirements-dev.txt` | Development | Development machines, CI, the full gate | Ruff, vulture, PyYAML and openpyxl tooling; Hypothesis property suites; the strict checker (`mypy`, `mypy_extensions`, `typing_extensions`, `librt`, `pathspec`); mutmut and pytest with coverage.py | Dependabot `python-development` group, monthly, minor and patch |
+| `requirements-dev.txt` | Development | Development machines, CI, the full gate | Ruff, vulture, PyYAML and openpyxl tooling; Hypothesis property suites; the strict checker (`mypy`, `mypy_extensions`, `typing_extensions`, `librt`, `pathspec`, `ast_serialize`); mutmut and pytest with coverage.py | Dependabot `python-development` group, monthly, minor and patch |
 | `tools/analysis-requirements.txt` | Analysis | A separate venv outside the checkout; never the gate | `tools/measure_maintainability.py` (Radon, mando), `tools/measure_coverage.py` (coverage.py) | Same group (directory `/tools`). `mando >= 0.8` is ignored while Radon 6.0.1 requires `<0.8` |
 | `package-lock.json` | Development | Development machines and CI (`npm ci`) | ESLint, Prettier, TypeScript checks, Playwright. The page ships no npm code | Dependabot `npm-development` group, monthly |
 | `app/assets/leaflet.*`, vendored rfc8785 source | **Deployed** (vendored) | Inside the page and helper | Map view; canonical JSON | By hand, with byte comparison against the upstream release |
 
 **Coupled updates.** These packages move together or not at all:
 
-- **Strict checker chain.** `mypy`, `mypy_extensions`, `typing_extensions` and `librt` are one unit. librt 0.17.0
-  requires `mypy_extensions>=1.2.0`, and mypy 1.19.1 requires `librt>=0.6.2`. Validate the unit together: `pip check`,
+- **Strict checker chain.** `mypy`, `mypy_extensions`, `typing_extensions`, `librt`, `pathspec` and `ast_serialize` are
+  one unit. librt 0.17.0 requires `mypy_extensions>=1.2.0`; mypy 2.4.1 requires `librt>=0.16.0`, `pathspec>=1.0.0` and
+  `ast_serialize>=0.12.1,<1.0.0`. Validate the unit together: `pip check`,
   the configured checker on the host and with `--platform win32`, and `tests/unit/audit_checked_python.py`. A mypy
   major version needs its own review of the checked cohort.
 - **coverage.py.** It is pinned in both `requirements-dev.txt` (mutation runs) and `tools/analysis-requirements.txt`
@@ -76,6 +77,22 @@ Ready after Full gate, PR format, Windows recovery and CodeQL pass on the exact 
 the cursor from GitHub's `rel="next"` link, and rebuilds the address on the fixed alert endpoint. Any other link, a
 repeated link, more than 100 pages, or a malformed or failed page is reported as "not read completely", never as a
 shorter list. The authenticated request never follows a redirect, and the token never appears in a message.
+
+## 2026-12-07 review: mypy 2.x
+
+Starting main: `25033ab3ff7bb5c1030190bdf1573b407105e0f1`. A deliberate major-version change, outside the Dependabot group
+(which takes minor and patch updates only).
+
+| Package | From → to | Manifest | Role |
+| --- | --- | --- | --- |
+| mypy | 1.19.1 → 2.4.1 | `requirements-dev.txt` | Development (checker chain) |
+| pathspec | 0.12.1 → 1.1.1 | `requirements-dev.txt` | Development (checker chain; mypy 2 requires 1.x) |
+| ast_serialize | new, 0.13.1 | `requirements-dev.txt` | Development (checker chain; new mypy 2 requirement, MIT, from the mypyc project) |
+
+Hashes are every file PyPI publishes for each version; none is yanked. A hash-checked install of the whole manifest and
+`pip check` succeeded. The configured strict checker found no issues on the host or with `--platform win32`, with no
+deprecation warning and no configuration change, and `audit_checked_python.py` passed. The advisory check found nothing.
+The SBOM gains one development component. Nothing deployed changes.
 
 ## 2026-12-07 review: Dependabot python-development group
 
