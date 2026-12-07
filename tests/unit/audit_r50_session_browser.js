@@ -83,8 +83,18 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await start();
   const next = JSON.parse(fs.readFileSync(path.join(work, ".helper-session.json"), "utf8"));
   assert.notEqual(next.token, first.token);
-  assert.equal(next.bootstrap, first.bootstrap);
+  // Every launch issues a new bootstrap secret, so one stored during an earlier launch opens nothing.
+  assert.notEqual(next.bootstrap, first.bootstrap);
   assert.equal((await fetch(base + "/cases/list", { headers: { "X-DocWriter-Token": first.token } })).status, 403);
+  await page.reload();
+  await page.getByText("This helper session could not be opened. Use the installed desktop shortcut.", { exact: true }).waitFor();
+  assert.equal(await page.locator("meta[name=docwriter-token]").getAttribute("content"), "");
+  // The launcher's new window stores the current secret; the open tab then recovers by reloading.
+  const launched = await context.newPage();
+  launched.on("pageerror", (e) => errors.push(e.message));
+  await launched.goto(base + "/#session=" + next.token);
+  await launched.waitForFunction(() => typeof WriterState.HELPER !== "undefined" && WriterState.HELPER?.ok && WriterState.WRITER_READY === true);
+  await launched.close();
   await page.reload();
   await page.waitForFunction(
     () => typeof WriterState.HELPER !== "undefined" && WriterState.HELPER?.ok && WriterState.CASES.some((k) => k.id === "r50-kept"),
@@ -104,7 +114,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.equal(await publicPage.locator("meta[name=docwriter-token]").getAttribute("content"), "");
   await stranger.close();
   assert.deepEqual(errors, []);
-  console.log("PASS real browser token bootstrap, restart refusal, reload recovery and retained device work");
+  console.log(
+    "PASS real browser token bootstrap, restart refusal, earlier-launch secret refusal, reload recovery after the launcher window and retained device work",
+  );
 })()
   .catch((error) => {
     console.error(error);
