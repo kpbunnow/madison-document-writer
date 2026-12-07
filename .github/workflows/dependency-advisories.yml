@@ -31,11 +31,6 @@ jobs:
     name: Dependency advisories
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Read-only. security-events lets the run's token read Dependabot alerts; if GitHub still refuses, the report says
-    # the alerts were not read (never an empty list). This workflow never runs on pull requests.
-    permissions:
-      contents: read
-      security-events: read
     steps:
       - name: Check out the reviewed head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +53,11 @@ jobs:
         id: report
         continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          # The run's own token cannot read Dependabot alerts (HTTP 403, even with security-events: read). The owner may
+          # add DEPENDABOT_ALERTS_TOKEN: a fine-grained token for this repository with only "Dependabot alerts: Read".
+          # It reaches this step only; the workflow never runs on pull requests. Without it the report says the alerts
+          # were not read, never that there are none.
+          GITHUB_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN || github.token }}
         run: python tools/check_dependency_advisories.py
       - name: Fail when any finding or unchecked source remains
         if: steps.npm.outcome != 'success' || steps.report.outcome != 'success'
