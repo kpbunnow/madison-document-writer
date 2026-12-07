@@ -1,21 +1,8 @@
 name: Windows interruption and recovery
 
 on:
+  # Every pull request reports one "Windows recovery" result; the scope job decides whether the slow job runs.
   pull_request:
-    paths:
-      - '.github/workflows/windows-recovery.yml'
-      - 'tests/windows/**'
-      - 'tests/unit/audit_r28_helper.py'
-      - 'tests/unit/audit_workflow.py'
-      - 'app/**'
-      - 'helper/**'
-      - 'policy/**'
-      - 'tools/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'requirements-bootstrap.txt'
-      - 'requirements-dev.txt'
-      - 'version.json'
   push:
     branches: [main]
     paths:
@@ -42,8 +29,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Windows recovery scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Check out the reviewed head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Decide whether the Windows exercise applies
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          listing="$RUNNER_TEMP/changed-files.txt"
+          : > "$listing"
+          if [ "$EVENT" = "pull_request" ]; then
+            # Both names of a renamed file count, so moving a file out of a watched folder still runs the exercise.
+            gh api --paginate "repos/$REPOSITORY/pulls/$PULL/files" --jq '.[] | .filename, (.previous_filename // empty)' > "$listing"
+          fi
+          python -I tools/windows_recovery_scope.py "$EVENT" "$listing" | tee -a "$GITHUB_OUTPUT"
+
   windows-recovery:
     name: Windows recovery (${{ matrix.python }})
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
     runs-on: windows-2022
     timeout-minutes: 25
     strategy:
@@ -150,3 +175,31 @@ jobs:
           retention-days: 14
           overwrite: true
           if-no-files-found: error
+
+  result:
+    # The single status to require: it fails unless the Windows job passed, or was deliberately skipped by scope.
+    name: Windows recovery
+    needs: [scope, windows-recovery]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.10'
+      - name: Require a passed Windows run or a deliberate skip
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          RUN: ${{ needs.scope.outputs.run }}
+          WINDOWS_RESULT: ${{ needs.windows-recovery.result }}
+        run: |
+          echo "scope=$SCOPE_RESULT run=$RUN windows=$WINDOWS_RESULT"
+          if [ "$SCOPE_RESULT" = "success" ] && [ "$RUN" = "true" ] && [ "$WINDOWS_RESULT" = "success" ]; then
+            echo "Windows recovery passed."
+          elif [ "$SCOPE_RESULT" = "success" ] && [ "$RUN" = "false" ] && [ "$WINDOWS_RESULT" = "skipped" ]; then
+            echo "No Windows-relevant files changed; the Windows exercise was not needed."
+          else
+            echo "::error::Windows recovery did not pass (scope=$SCOPE_RESULT run=$RUN windows=$WINDOWS_RESULT)"
+            exit 1
+          fi

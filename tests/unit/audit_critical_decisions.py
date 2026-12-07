@@ -198,8 +198,10 @@ class SessionFile(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
         path.write_text(json.dumps({"token": "t" * 43, "bootstrap": "m" * 43}), encoding="utf-8")
         os.chmod(path, 0o600)
-        self.assertEqual(helper_session.prepare("n" * 43, self.folder), "m" * 43, "a valid master survives a new session")
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"token": "n" * 43, "bootstrap": "m" * 43})
+        # A valid file is accepted, but each launch issues a new bootstrap secret (THREAT-MODEL.md: abandoned origin).
+        master = helper_session.prepare("n" * 43, self.folder)
+        self.assertNotEqual(master, "m" * 43, "an earlier launch's master never survives a new session")
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"token": "n" * 43, "bootstrap": master})
 
 
 class LauncherReadiness(unittest.TestCase):

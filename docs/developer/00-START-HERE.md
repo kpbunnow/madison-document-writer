@@ -8,8 +8,12 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | --- | --- |
 | [01-ARCHITECTURE.md](01-ARCHITECTURE.md) | Runtime, modules, import, documents and authoring versions, helper storage, PDFs, security, installation and build |
 | [02-CODE-MAP.md](02-CODE-MAP.md) | Which module owns what |
-| [MAINTAINABILITY-ASSESSMENT.md](MAINTAINABILITY-ASSESSMENT.md) | Current independent strict 90/100 assessment, historical snapshots and remaining evidence limits |
+| [MAINTAINABILITY-ASSESSMENT-2026-12-07.md](MAINTAINABILITY-ASSESSMENT-2026-12-07.md), [MAINTAINABILITY-ASSESSMENT.md](MAINTAINABILITY-ASSESSMENT.md) | Current 89/100 assessment on the unchanged rubric; earlier snapshots and remaining evidence limits |
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Security boundaries, actual negative tests and open transport/deployment risks |
+| [REPOSITORY-SETTINGS.md](REPOSITORY-SETTINGS.md) | GitHub settings that enforce the standard, proposed changes and the credential model |
+| [WORKFLOW-PERFORMANCE-2026-12-07.md](WORKFLOW-PERFORMANCE-2026-12-07.md) | Current measurements of inspector workflows, with links to earlier before/after work |
+| [ROBUSTNESS-REVIEW-2026-12-07.md](ROBUSTNESS-REVIEW-2026-12-07.md) | Workflow-to-test map, supported-format matrix and save outcome/message map |
+| [OPERATING-LIMITS.md](OPERATING-LIMITS.md), [COMPATIBILITY-REGISTER.md](COMPATIBILITY-REGISTER.md) | Hard limits, measured capacity and open capacity decisions; retained compatibility paths with their retirement conditions |
 | [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md) | Current follow-up review, confirmed corrections and item 5 hold |
 | [TYPE-CHECKING.md](TYPE-CHECKING.md), [REMAINING-IMPROVEMENTS.md](REMAINING-IMPROVEMENTS.md) | Current checked interface cohorts and the remaining maintainability, robustness and security backlog |
 | [MODULE-CLEANUP.md](MODULE-CLEANUP.md) | Authorized cleanup increments, dependency boundaries and completion criteria |
@@ -21,7 +25,7 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | [../../tests/README.md](../../tests/README.md) | Every suite by feature, with former suite names |
 | [CLOUD-DEVELOPMENT.md](CLOUD-DEVELOPMENT.md), [DESKTOP-LAUNCH.md](DESKTOP-LAUNCH.md) | Cloud setup and validation; the desktop launch and exit design |
 | [ACCEPTANCE-RECORD.md](ACCEPTANCE-RECORD.md), [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md) | Living acceptance and readiness records (see Release documents) |
-| [R87-REVIEW.md](R87-REVIEW.md), [R86-REVIEW.md](R86-REVIEW.md), [R85-REVIEW.md](R85-REVIEW.md), [R84-REVIEW.md](R84-REVIEW.md), [R83-REVIEW.md](R83-REVIEW.md), [R82-REVIEW.md](R82-REVIEW.md), [R81-REVIEW.md](R81-REVIEW.md), [R80-REVIEW.md](R80-REVIEW.md), [R79-REVIEW.md](R79-REVIEW.md), [R78-REVIEW.md](R78-REVIEW.md), [R77-REVIEW.md](R77-REVIEW.md), [R76-REVIEW.md](R76-REVIEW.md), [R75-REVIEW.md](R75-REVIEW.md), [R74-REVIEW.md](R74-REVIEW.md), [R73-REVIEW.md](R73-REVIEW.md), [R72-REVIEW.md](R72-REVIEW.md), [R71-REVIEW.md](R71-REVIEW.md), [R70-REVIEW.md](R70-REVIEW.md), [R69-REVIEW.md](R69-REVIEW.md), [R68-REVIEW.md](R68-REVIEW.md), [R67-REVIEW.md](R67-REVIEW.md), [R66-REVIEW.md](R66-REVIEW.md), [R65-REVIEW.md](R65-REVIEW.md), [R64-REVIEW.md](R64-REVIEW.md), [R63-REVIEW.md](R63-REVIEW.md), [R62-REVIEW.md](R62-REVIEW.md), [R61-REVIEW.md](R61-REVIEW.md), [R60-REVIEW.md](R60-REVIEW.md), [R59-REVIEW.md](R59-REVIEW.md) | The current and recent release reviews; older reviews are in [../history/](../history/README.md) |
+| [R87-REVIEW.md](R87-REVIEW.md) | The current release review; earlier reviews and a map of moved files are in [../history/](../history/README.md) |
 | [SCREEN-VISUAL-REVIEW.md](SCREEN-VISUAL-REVIEW.md) | Technical PNG difference review, evidence limits and native acceptance status |
 | [SCREEN-SHELL.md](SCREEN-SHELL.md) | Current screen-shell reference, reviewed CSS decisions and visual comparison workflow |
 | [CONSOLIDATION-PROMPT.md](CONSOLIDATION-PROMPT.md), [CSS-CANDIDATES.md](CSS-CANDIDATES.md) | The consolidation plan and its unused-CSS inventory |
@@ -47,7 +51,7 @@ The [Phase 5 rule/compatibility inventory](MAINTAINABILITY-PHASE5-2026-11-14.md)
 
 The [maintainer handoff](MAINTAINER-HANDOFF.md) supplies clean Python 3.14 setup, correct fixture/production builds and synthetic failure exercises. [Current plan status](MAINTAINABILITY-STATUS.md), [hotspot register](HOTSPOT-REGISTER.md) and [measurement procedure](MAINTENANCE-MEASUREMENTS.md) keep delivery and evidence limits explicit.
 
-The [final follow-up and all 20 criteria](MAINTAINABILITY-FINAL-2026-11-15.md) records the current independent assessment and original-rubric result. The historical [Phase 7 audit and all 20 criteria](MAINTAINABILITY-PHASE7-2026-11-14.md) records the corrected measurement series, independent review, coverage limits and explicit below-target [follow-up](MAINTAINABILITY-90-GAP-FOLLOWUP-2026-11-14.md).
+The [November final follow-up and all 20 criteria](MAINTAINABILITY-FINAL-2026-11-15.md) records the earlier independent assessment and original-rubric result. The [December assessment](MAINTAINABILITY-ASSESSMENT-2026-12-07.md) is the latest source-bound score. The historical [Phase 7 audit and all 20 criteria](MAINTAINABILITY-PHASE7-2026-11-14.md) records the corrected measurement series, independent review, coverage limits and explicit below-target [follow-up](MAINTAINABILITY-90-GAP-FOLLOWUP-2026-11-14.md).
 
 ## Maintenance rules
 

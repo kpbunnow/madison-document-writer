@@ -61,6 +61,20 @@ class LookupTests(unittest.TestCase):
                 with self.assertRaises(lookup.CaseLookupError):
                     lookup.lookup(self.root, "QA-2")
 
+    def test_row_count_and_answer_size_limits_at_their_boundaries(self):
+        row = dict(self.row, CaseNumber="QA-2")
+        with patch.object(lookup, "run_query", return_value={"rows": [row] * 1000}):
+            self.assertEqual(len(lookup.lookup(self.root, "QA-2")["rows"]), 1000)
+        size = len(json.dumps([row]).encode("utf-8"))
+        for limit, accepted in ((size, True), (size - 1, False)):
+            with self.subTest(limit=limit), patch.object(lookup, "LIMIT", limit):
+                with patch.object(lookup, "run_query", return_value={"rows": [row]}):
+                    if accepted:
+                        self.assertEqual(lookup.lookup(self.root, "QA-2")["rows"], [row])
+                    else:
+                        with self.assertRaisesRegex(lookup.CaseLookupError, "too large. Nothing was imported"):
+                            lookup.lookup(self.root, "QA-2")
+
     def test_concurrent_lookup_rejected_and_failure_releases_slot(self):
         lookup.LOOKUPS.acquire()
         try:
