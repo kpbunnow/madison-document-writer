@@ -103,14 +103,33 @@ class SessionSecurity(unittest.TestCase):
             self.assertEqual(json.loads(raw)["token"], server.SESSION_TOKEN)
         self.assertEqual(self.request("/cases/list", {"X-DocWriter-Bootstrap": server.SESSION_BOOTSTRAP})[0], 403)
 
-    def test_profile_secret_is_private_and_restart_keeps_only_bootstrap(self):
+    def test_a_bootstrap_secret_from_an_earlier_launch_is_refused(self):
+        # Threat model: after the helper stops, another local process may claim the loopback port and serve a page
+        # at the same origin, which can read the profile's stored bootstrap secret. That secret must not open a
+        # session on any later launch of the real helper; the secret issued by the current launch still does.
+        bootstrap = {"Content-Type": "application/json"}
+        with tempfile.TemporaryDirectory() as folder, patch.object(server, "SESSION_BOOTSTRAP", server.SESSION_BOOTSTRAP):
+            with patch.object(server, "SESSION_TOKEN", "a" * 43):
+                server.start_session(folder)
+                stolen = server.SESSION_BOOTSTRAP
+            with patch.object(server, "SESSION_TOKEN", "b" * 43):
+                server.start_session(folder)
+                self.assertEqual(self.request("/session/bootstrap", {**bootstrap, "X-DocWriter-Bootstrap": stolen}, {})[0], 403)
+                code, raw, _ = self.request("/session/bootstrap", {**bootstrap, "X-DocWriter-Bootstrap": server.SESSION_BOOTSTRAP}, {})
+                self.assertEqual(code, 200)
+                self.assertEqual(json.loads(raw)["token"], "b" * 43)
+                self.assertEqual(json.loads(raw)["bootstrap"], server.SESSION_BOOTSTRAP)
+
+    def test_profile_secret_is_private_and_restart_replaces_token_and_bootstrap(self):
         import os
         import helper_session
 
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"LOCALAPPDATA": folder}):
             master = helper_session.prepare("a" * 43)
             self.assertEqual(helper_session.launch_token(), "a" * 43)
-            self.assertEqual(helper_session.prepare("b" * 43), master)
+            renewed = helper_session.prepare("b" * 43)
+            self.assertNotEqual(renewed, master, "each launch issues a new bootstrap secret")
+            self.assertEqual(len(renewed), 43)
             self.assertEqual(helper_session.launch_token(), "b" * 43)
             if os.name != "nt":
                 path = helper_session.profile_folder() / helper_session.NAME
