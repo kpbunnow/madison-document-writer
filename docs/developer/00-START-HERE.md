@@ -51,7 +51,7 @@ The [Phase 5 rule/compatibility inventory](MAINTAINABILITY-PHASE5-2026-11-14.md)
 
 The [maintainer handoff](MAINTAINER-HANDOFF.md) supplies clean Python 3.14 setup, correct fixture/production builds and synthetic failure exercises. [Current plan status](MAINTAINABILITY-STATUS.md), [hotspot register](HOTSPOT-REGISTER.md) and [measurement procedure](MAINTENANCE-MEASUREMENTS.md) keep delivery and evidence limits explicit.
 
-The [final follow-up and all 20 criteria](MAINTAINABILITY-FINAL-2026-11-15.md) records the current independent assessment and original-rubric result. The historical [Phase 7 audit and all 20 criteria](MAINTAINABILITY-PHASE7-2026-11-14.md) records the corrected measurement series, independent review, coverage limits and explicit below-target [follow-up](MAINTAINABILITY-90-GAP-FOLLOWUP-2026-11-14.md).
+The [November final follow-up and all 20 criteria](MAINTAINABILITY-FINAL-2026-11-15.md) records the earlier independent assessment and original-rubric result. The [December assessment](MAINTAINABILITY-ASSESSMENT-2026-12-07.md) is the latest source-bound score. The historical [Phase 7 audit and all 20 criteria](MAINTAINABILITY-PHASE7-2026-11-14.md) records the corrected measurement series, independent review, coverage limits and explicit below-target [follow-up](MAINTAINABILITY-90-GAP-FOLLOWUP-2026-11-14.md).
 
 ## Maintenance rules
 

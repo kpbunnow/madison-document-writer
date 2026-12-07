@@ -94,7 +94,7 @@ November figures come from [MAINTAINABILITY-FINAL-2026-11-15.md](MAINTAINABILITY
 | | State encapsulation | 4 | 4 | Remaining area and root reads now go through the existing state boundaries; shared mutable workspace and imperative coordinators remain |
 | | Behavioral decoupling | 4 | 4 | The reference counting method changed (see note), so no improvement is credited; whole-workflow independence not shown |
 | Reusability | Shared calculations and presentation helpers | 5 | 5 | Pure owners keep independent consumers and parity tests |
-| | Explicit consumer contracts | 4 | 4 | Checked JavaScript 1.47% → 9.53%; most coordinators and all Python boundaries unchecked |
+| | Explicit consumer contracts | 4 | 4 | Checked JavaScript 1.47% → 9.53%; most coordinators and Python boundaries outside the three-module strict cohort remain unchecked |
 | | Cross-runtime policy maintenance | 4 | 4 | Parity inventory retained; mirrors still need coordinated changes |
 | | Composable component and harness reuse | 4 | 4 | Actual-owner fixtures retained; broad import and integration fixtures remain |
 | Analysability | Navigation and developer documentation | 5 | 5 | Process text consolidated into one standard; moved-file map; history separated |
@@ -109,6 +109,11 @@ November figures come from [MAINTAINABILITY-FINAL-2026-11-15.md](MAINTAINABILITY
 | | Unit isolation and accessible seams | 4 | 4 | 62 whole-app evaluator files remain integration-class |
 | | Reproducible verification and evidence | 5 | 5 | Frozen installs; every measurement names its source and tool versions (the generated mutation results are on earlier sources) |
 | | Failure, interruption and recovery tests | 5 | 5 | Recovery drill, interruption suites and the new earlier-launch-secret refusal tests |
+
+**Review clarification (December 7).** The assessed source already strictly checks `json_numbers.py`,
+`runtime_paths.py` and `helper_session.py` under `tools/mypy.ini`, as documented in [TYPE-CHECKING.md](TYPE-CHECKING.md).
+The earlier claim that all Python boundaries were unchecked was incorrect. This editorial correction does not
+change the recorded measurements, criterion scores or 89/100 total, and is not a new independent assessment.
 
 ## Independent review
 
