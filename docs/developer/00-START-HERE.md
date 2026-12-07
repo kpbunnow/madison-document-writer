@@ -10,6 +10,8 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | [02-CODE-MAP.md](02-CODE-MAP.md) | Which module owns what |
 | [MAINTAINABILITY-ASSESSMENT.md](MAINTAINABILITY-ASSESSMENT.md) | Current independent strict 90/100 assessment, historical snapshots and remaining evidence limits |
 | [THREAT-MODEL.md](THREAT-MODEL.md) | Security boundaries, actual negative tests and open transport/deployment risks |
+| [REPOSITORY-SETTINGS.md](REPOSITORY-SETTINGS.md) | GitHub settings that enforce the standard, proposed changes and the credential model |
+| [WORKFLOW-PERFORMANCE-2026-12-07.md](WORKFLOW-PERFORMANCE-2026-12-07.md) | Current measurements of inspector workflows, with links to earlier before/after work |
 | [ASSURANCE-REVIEW.md](ASSURANCE-REVIEW.md) | Current follow-up review, confirmed corrections and item 5 hold |
 | [TYPE-CHECKING.md](TYPE-CHECKING.md), [REMAINING-IMPROVEMENTS.md](REMAINING-IMPROVEMENTS.md) | Current checked interface cohorts and the remaining maintainability, robustness and security backlog |
 | [MODULE-CLEANUP.md](MODULE-CLEANUP.md) | Authorized cleanup increments, dependency boundaries and completion criteria |
@@ -21,7 +23,7 @@ Madison Building Inspection Document Writer is an offline Windows browser applic
 | [../../tests/README.md](../../tests/README.md) | Every suite by feature, with former suite names |
 | [CLOUD-DEVELOPMENT.md](CLOUD-DEVELOPMENT.md), [DESKTOP-LAUNCH.md](DESKTOP-LAUNCH.md) | Cloud setup and validation; the desktop launch and exit design |
 | [ACCEPTANCE-RECORD.md](ACCEPTANCE-RECORD.md), [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md) | Living acceptance and readiness records (see Release documents) |
-| [R87-REVIEW.md](R87-REVIEW.md) | The current release review; earlier reviews are in [../history/](../history/README.md) |
+| [R87-REVIEW.md](R87-REVIEW.md) | The current release review; earlier reviews and a map of moved files are in [../history/](../history/README.md) |
 | [SCREEN-VISUAL-REVIEW.md](SCREEN-VISUAL-REVIEW.md) | Technical PNG difference review, evidence limits and native acceptance status |
 | [SCREEN-SHELL.md](SCREEN-SHELL.md) | Current screen-shell reference, reviewed CSS decisions and visual comparison workflow |
 | [CONSOLIDATION-PROMPT.md](CONSOLIDATION-PROMPT.md), [CSS-CANDIDATES.md](CSS-CANDIDATES.md) | The consolidation plan and its unused-CSS inventory |

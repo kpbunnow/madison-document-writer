@@ -21,3 +21,43 @@ Inert reference material retained for provenance. Nothing here is a runtime buil
 R54 screenshots remain alongside its review in r54-images/. CONSOLIDATION-2026-10-21.md is explicitly retrospective, reconstructed from Git and the supplied handoff.
 
 - [Post-consolidation review](POST-CONSOLIDATION-REVIEW.md): baseline findings following PR #42; follow-up implementation is recorded in the current changelog and development standard.
+
+## Moved from docs/developer
+
+These files moved here unchanged on December 6, 2026 ([PR #663](https://github.com/kpbunnow/madison-document-writer/pull/663)). Links inside the repository were rewritten; for an older link, replace `docs/developer/` with `docs/history/`.
+
+| Former path | Current path |
+| --- | --- |
+| `docs/developer/MAINTENANCE-REVIEW-2026-11-05.md` | [`docs/history/MAINTENANCE-REVIEW-2026-11-05.md`](MAINTENANCE-REVIEW-2026-11-05.md) |
+| `docs/developer/PR-480-482-REVIEW.md` | [`docs/history/PR-480-482-REVIEW.md`](PR-480-482-REVIEW.md) |
+| `docs/developer/ROUND-11-FINDINGS-REVIEW.md` | [`docs/history/ROUND-11-FINDINGS-REVIEW.md`](ROUND-11-FINDINGS-REVIEW.md) |
+| `docs/developer/R59-REVIEW.md` | [`docs/history/R59-REVIEW.md`](R59-REVIEW.md) |
+| `docs/developer/R60-REVIEW.md` | [`docs/history/R60-REVIEW.md`](R60-REVIEW.md) |
+| `docs/developer/R61-REVIEW.md` | [`docs/history/R61-REVIEW.md`](R61-REVIEW.md) |
+| `docs/developer/R62-REVIEW.md` | [`docs/history/R62-REVIEW.md`](R62-REVIEW.md) |
+| `docs/developer/R63-REVIEW.md` | [`docs/history/R63-REVIEW.md`](R63-REVIEW.md) |
+| `docs/developer/R64-REVIEW.md` | [`docs/history/R64-REVIEW.md`](R64-REVIEW.md) |
+| `docs/developer/R65-REVIEW.md` | [`docs/history/R65-REVIEW.md`](R65-REVIEW.md) |
+| `docs/developer/R66-REVIEW.md` | [`docs/history/R66-REVIEW.md`](R66-REVIEW.md) |
+| `docs/developer/R67-REVIEW.md` | [`docs/history/R67-REVIEW.md`](R67-REVIEW.md) |
+| `docs/developer/R68-REVIEW.md` | [`docs/history/R68-REVIEW.md`](R68-REVIEW.md) |
+| `docs/developer/R69-REVIEW.md` | [`docs/history/R69-REVIEW.md`](R69-REVIEW.md) |
+| `docs/developer/R70-REVIEW.md` | [`docs/history/R70-REVIEW.md`](R70-REVIEW.md) |
+| `docs/developer/R71-REVIEW.md` | [`docs/history/R71-REVIEW.md`](R71-REVIEW.md) |
+| `docs/developer/R72-REVIEW.md` | [`docs/history/R72-REVIEW.md`](R72-REVIEW.md) |
+| `docs/developer/R73-REVIEW.md` | [`docs/history/R73-REVIEW.md`](R73-REVIEW.md) |
+| `docs/developer/R74-REVIEW.md` | [`docs/history/R74-REVIEW.md`](R74-REVIEW.md) |
+| `docs/developer/R75-REVIEW.md` | [`docs/history/R75-REVIEW.md`](R75-REVIEW.md) |
+| `docs/developer/R76-REVIEW.md` | [`docs/history/R76-REVIEW.md`](R76-REVIEW.md) |
+| `docs/developer/R77-REVIEW.md` | [`docs/history/R77-REVIEW.md`](R77-REVIEW.md) |
+| `docs/developer/R78-REVIEW.md` | [`docs/history/R78-REVIEW.md`](R78-REVIEW.md) |
+| `docs/developer/R79-REVIEW.md` | [`docs/history/R79-REVIEW.md`](R79-REVIEW.md) |
+| `docs/developer/R80-REVIEW.md` | [`docs/history/R80-REVIEW.md`](R80-REVIEW.md) |
+| `docs/developer/R81-REVIEW.md` | [`docs/history/R81-REVIEW.md`](R81-REVIEW.md) |
+| `docs/developer/R82-REVIEW.md` | [`docs/history/R82-REVIEW.md`](R82-REVIEW.md) |
+| `docs/developer/R83-REVIEW.md` | [`docs/history/R83-REVIEW.md`](R83-REVIEW.md) |
+| `docs/developer/R84-REVIEW.md` | [`docs/history/R84-REVIEW.md`](R84-REVIEW.md) |
+| `docs/developer/R85-REVIEW.md` | [`docs/history/R85-REVIEW.md`](R85-REVIEW.md) |
+| `docs/developer/R86-REVIEW.md` | [`docs/history/R86-REVIEW.md`](R86-REVIEW.md) |
+
+The module-ownership list from DEVELOPMENT-STANDARD.md moved to the "Module ownership for new work" section of [01-ARCHITECTURE.md](../developer/01-ARCHITECTURE.md). The release-identity narrative moved to [RELEASE-IDENTITY-HISTORY.md](RELEASE-IDENTITY-HISTORY.md).
